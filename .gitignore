@@ -5,3 +5,4 @@ __pycache__/
 # дані живуть в окремій гілці `data`, а не в main
 data/
 *.db
+_site/

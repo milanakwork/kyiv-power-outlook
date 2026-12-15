@@ -1,12 +1,11 @@
-# Збір даних кожні 30 хвилин.
+# Збір даних і публікація сайту кожні 30 хвилин.
 #
 # Runner GitHub Actions після кожного запуску стирається, тож дані треба
 # десь зберігати. Тримаємо їх в окремій гілці `data`: історія main лишається
 # чистою (її бачить рекрутер), а дані накопичуються поруч.
 #
-# Чому 30, а не 15 хв: у приватному репозиторії безкоштовно 2000 хв/міс.
-# Кожен запуск рахується як мінімум 1 хв: 30 хв → ~1440 хв/міс, 15 хв → ~2880.
-# Після переходу в публічний репозиторій можна поставити */15.
+# Після збору той самий запуск рахує прогноз, збирає статичний сайт і
+# публікує його на GitHub Pages. Сервера немає: Pages віддає готові файли.
 name: collect
 
 on:
@@ -20,6 +19,8 @@ concurrency:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   collect:
@@ -48,14 +49,18 @@ jobs:
           fi
 
       - name: Зібрати
-        env:
-          ALERTS_TOKEN: ${{ secrets.ALERTS_TOKEN }}
         run: python -m src.collect
 
       # Звіт лежить у гілці data як REPORT.md: GitHub показує його як сторінку.
       - name: Звіт «що зібрано»
         if: always()
         run: python -m src.report --out data/REPORT.md > /dev/null
+
+      # --save записує прогноз у базу ДО того, як стане відомий результат:
+      # саме так його потім можна чесно перевірити.
+      - name: Прогноз і сайт
+        if: always()
+        run: python -m src.build_site --out _site --save
 
       - name: Зберегти в гілку data
         if: always()
@@ -68,3 +73,19 @@ jobs:
             git commit -q -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
             git push origin HEAD:data
           fi
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
+  deploy:
+    needs: collect
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

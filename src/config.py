@@ -35,9 +35,16 @@ ALERTS_TOKEN = os.getenv("ALERTS_TOKEN") or None  # з'явиться після
 ALERTS_API = os.getenv("ALERTS_API", "https://api.alerts.in.ua")
 # 31 = м. Київ. Можна додати 14 (Київська область) через кому.
 ALERTS_UIDS = [u.strip() for u in os.getenv("ALERTS_UIDS", "31").split(",") if u.strip()]
+# Відкритий датасет тривог (MIT), без ключа. Оновлюється раз на добу, час у UTC.
+SIRENS_URL = os.getenv(
+    "SIRENS_URL",
+    "https://raw.githubusercontent.com/Vadimkin/ukrainian-air-raid-sirens-dataset/"
+    "main/datasets/official_data_en.csv",
+)
+SIRENS_REGION = os.getenv("SIRENS_REGION", "Kyiv City")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 TIMEZONE = "Europe/Kyiv"
-HTTP_TIMEOUT = 20
+HTTP_TIMEOUT = int(os.getenv("HTTP_TIMEOUT", "60"))  # датасет тривог ~22 МБ
 HTTP_RETRIES = 3
 USER_AGENT = "kyiv-power-outlook/0.1 (portfolio research project)"

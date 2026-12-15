@@ -1,0 +1,146 @@
+// Kyiv Power Outlook: малює сторінку з data.json. Без бібліотек.
+(function () {
+  "use strict";
+  var TZ = "Europe/Kyiv";
+  var LEVEL = {
+    low: { label: "Низький", lower: "низький", ring: "#6E95FF", text: "#2152E8", bar: "#C7D6FF", box: "#EEF4FF",
+      note: "Найімовірніше, світло вимикатимуть лише в ці години." },
+    medium: { label: "Середній", lower: "середній", ring: "#FFD43B", text: "#946200", bar: "#FFD43B", box: "#FFF8DB",
+      note: "Можливі відключення й у «сірі» години. Тримайте пристрої зарядженими." },
+    high: { label: "Високий", lower: "високий", ring: "#FF6A2B", text: "#C2410C", bar: "#FF6A2B", box: "#FFF4EC",
+      note: "Світло можуть вимкнути й у «сірі» години. Плануйте важливе з запасом." }
+  };
+  var ICONS = {
+    alerts: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+    weather: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>',
+    schedule: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E1B3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+    emergency: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FFD43B" stroke="#C2410C" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>'
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function fmt(iso, opts) { return new Intl.DateTimeFormat("uk-UA", Object.assign({ timeZone: TZ }, opts)).format(new Date(iso)); }
+  function hhmm(min) { var h = Math.floor(min / 60), m = min % 60; return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
+  function temp(t) { t = Math.round(t); return t < 0 ? "−" + (-t) + "°" : t > 0 ? "+" + t + "°" : "0°"; }
+  function plural(n, a, b, c) { var n10 = n % 10, n100 = n % 100; return n10 === 1 && n100 !== 11 ? a : n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14) ? b : c; }
+
+  function renderHeader(d) {
+    var ageMin = (Date.now() - new Date(d.updated_at).getTime()) / 60000;
+    var sameDay = fmt(d.updated_at, { day: "numeric", month: "numeric" }) === fmt(new Date().toISOString(), { day: "numeric", month: "numeric" });
+    $("updated").innerHTML = "Оновлено <span class=\"full\">" + (sameDay ? "сьогодні" : esc(fmt(d.updated_at, { day: "numeric", month: "long" }))) + " о </span>" + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" }));
+    if (ageMin > 120) { document.querySelector(".status .dot").classList.add("stale"); $("updated").insertAdjacentText("beforeend", " · застаріло"); }
+    $("next").textContent = ageMin > 120 ? "затримується" : "о " + fmt(d.next_update_at, { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function renderForecast(f) {
+    var L = LEVEL[f.level], pct = Math.round(f.probability * 100);
+    var target = new Date(f.target_date + "T12:00:00Z");
+    $("target-date").textContent = "Завтра, " + fmt(target.toISOString(), { weekday: "long", day: "numeric", month: "long" }) + " · весь Київ";
+    $("percent").textContent = "≈" + pct + "%";
+    $("ring").setAttribute("aria-label", "Імовірність близько " + pct + " відсотків, ризик " + L.lower);
+    var c = 2 * Math.PI * 70, arc = $("ring-arc");
+    arc.setAttribute("stroke", L.ring);
+    arc.setAttribute("stroke-dasharray", (c * pct / 100).toFixed(1) + " " + c.toFixed(1));
+    $("level").textContent = L.label;
+    $("level").style.color = L.text;
+    $("hint").textContent = f.hint;
+    $("advice").textContent = f.advice;
+    $("reasons").innerHTML = f.reasons.map(function (r) {
+      return '<div class="reason ' + esc(r.kind) + '"><span class="ic">' + (ICONS[r.kind] || "") + '</span><div><p class="t">' + esc(r.title) + '</p><p class="d">' + esc(r.detail) + "</p></div></div>";
+    }).join("");
+  }
+
+  function renderSchedule(s, f) {
+    var sel = $("group"), saved = localStorage.getItem("kpo-group");
+    if (!s.groups.length) { $("schedule-warn").hidden = false; $("schedule-warn").textContent = "Графіки YASNO зараз недоступні. Спробуйте пізніше."; return; }
+    sel.innerHTML = s.groups.map(function (g) { return '<option value="' + esc(g.name) + '">' + esc(g.name) + "</option>"; }).join("");
+    sel.value = s.groups.some(function (g) { return g.name === saved; }) ? saved : s.groups[0].name;
+    var L = LEVEL[f.level];
+
+    function draw() {
+      var g = s.groups.filter(function (x) { return x.name === sel.value; })[0];
+      localStorage.setItem("kpo-group", g.name);
+      var isTomorrow = g.day === "tomorrow";
+      var dayText = g.date ? fmt(g.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) : "";
+      $("schedule-title").textContent = isTomorrow ? "Ваш графік на завтра" : "Ваш графік";
+      $("schedule-sub").textContent = dayText + " · група " + g.name + " · дані YASNO";
+      var warn = $("schedule-warn");
+      warn.hidden = isTomorrow;
+      if (!isTomorrow) warn.textContent = "YASNO ще не опублікувало графік на завтра — зазвичай це стається ввечері. Поки показуємо сьогоднішній.";
+
+      var cells = [], spans = [], total = 0;
+      for (var i = 0; i < 48; i++) {
+        var m = i * 30, off = g.off.some(function (o) { return m >= o[0] && m < o[1]; });
+        cells.push('<span class="' + (off ? "off" : "") + '" title="' + hhmm(m) + "–" + hhmm(m + 30) + (off ? " без світла" : "") + '"></span>');
+      }
+      g.off.forEach(function (o) { spans.push(hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00")); total += o[1] - o[0]; });
+      $("hours").innerHTML = cells.join("");
+      var h = Math.floor(total / 60), mm = total % 60;
+      $("off-text").textContent = spans.length ? "Без світла за графіком: " + spans.join(", ") : "За графіком відключень немає";
+      $("off-total").textContent = spans.length ? "Разом " + h + " год" + (mm ? " " + mm + " хв" : "") + ". Сірі клітинки — світло має бути." : "Усі клітинки сірі: світло має бути весь день.";
+      $("hours").setAttribute("aria-label", $("off-text").textContent);
+    }
+    $("risk-box").style.background = L.box;
+    $("risk-title").textContent = "Ризик понад графік — " + L.lower;
+    $("risk-title").style.color = L.text;
+    $("risk-note").textContent = L.note;
+    sel.addEventListener("change", draw);
+    draw();
+  }
+
+  function renderTrack(t) {
+    var map = { low: LEVEL.low.bar, medium: LEVEL.medium.bar, high: LEVEL.high.bar };
+    $("days").innerHTML = t.days.map(function (d) {
+      var label = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + (d.level ? "прогноз " + LEVEL[d.level].lower : "прогнозу не було") + (d.actual === true ? ", були екстрені відключення" : d.actual === false ? ", лише за графіком" : "");
+      return '<div class="d" title="' + esc(label) + '"><span class="bar" style="background:' + (map[d.level] || "") + '"></span><span class="pt ' + (d.actual ? "yes" : "") + '"></span></div>';
+    }).join("");
+    var pct = Math.min(100, Math.round(100 * t.collected_days / t.days_needed));
+    $("learn-bar").style.width = Math.max(pct, 1) + "%";
+    $("learn-title").textContent = "Модель ще вчиться: зібрано " + t.collected_days + " " + plural(t.collected_days, "день", "дні", "днів") + " із " + t.days_needed;
+    if (!t.checked) {
+      $("track-empty").hidden = false;
+      $("track-empty").textContent = "Перевірених днів ще немає. Проєкт почав збирати дані 15 грудня 2026 року: перший прогноз перевіримо, щойно мине доба, на яку його зробили. Тут нічого не приховано — ця сторінка заповнюватиметься щодня.";
+      $("t-caught-sub").textContent = "Покажемо, коли будуть дні з екстреними відключеннями.";
+      $("nerd").textContent = "Метрика — recall: частка днів з екстреними відключеннями, про які попередили напередодні (рівень «середній» або «високий»). Порівнюємо з інерцією «завтра як сьогодні». Порахуємо, щойно з'являться перевірені дні. Прогнози зберігаються до появи фактичних даних, тож підігнати результат заднім числом неможливо.";
+      return;
+    }
+    $("t-caught").textContent = t.events ? t.caught + " з " + t.events : "—";
+    $("t-caught-sub").textContent = t.events ? "Із " + t.events + " " + plural(t.events, "дня", "днів", "днів") + ", коли світло вимикали понад графік, про " + t.caught + " ми попередили напередодні." : "Днів з екстреними відключеннями поки не було.";
+    $("t-false").textContent = t.false_alarms + " " + plural(t.false_alarms, "день", "дні", "днів");
+    if (t.events) {
+      var diff = t.caught - t.inertia_caught;
+      $("t-base").textContent = diff > 0 ? "Так, на " + diff : diff < 0 ? "Поки гірше" : "Поки так само";
+      $("t-base-sub").textContent = "Правило «завтра буде як сьогодні» вгадало " + t.inertia_caught + " з " + t.events + ".";
+    }
+    $("nerd").textContent = "Перевірено днів: " + t.checked + ". Подій (екстрені відключення): " + t.events + ". Recall формули: " + (t.events ? Math.round(100 * t.caught / t.events) + "%" : "—") + ", recall інерції: " + (t.events ? Math.round(100 * t.inertia_caught / t.events) + "%" : "—") + ". На такій кількості подій похибка дуже велика. Прогнози зберігаються до появи фактичних даних, тож підігнати результат заднім числом неможливо.";
+  }
+
+  function renderWeather(w) {
+    if (w.t_min == null) return;
+    $("weather").textContent = temp(w.t_min) + " … " + temp(w.t_max);
+  }
+
+  // активний пункт меню під час прокрутки
+  function spy() {
+    var ids = ["forecast", "schedule", "accuracy", "how"];
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        document.querySelectorAll(".pills a, .tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id); });
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    ids.forEach(function (id) { io.observe($(id)); });
+  }
+
+  fetch("data.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    renderHeader(d);
+    renderForecast(d.forecast);
+    renderSchedule(d.schedule, d.forecast);
+    renderTrack(d.track);
+    renderWeather(d.weather);
+    spy();
+  }).catch(function () {
+    $("updated").textContent = "Не вдалося завантажити дані";
+    $("level").textContent = "Немає даних";
+  });
+})();

@@ -1,0 +1,101 @@
+"""Збирає статичний сайт: копіює site/ і кладе поруч data.json з прогнозом.
+
+    python -m src.build_site --out _site          # лише зібрати
+    python -m src.build_site --out _site --save   # і записати прогноз у базу (так робить CI)
+
+Сайт не має сервера: GitHub Actions запускає цей скрипт після кожного збору,
+а GitHub Pages просто віддає готові файли.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import shutil
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from src import config, db
+from src.collectors.common import iso, utc_now
+from src.forecast import model
+
+log = logging.getLogger("build_site")
+SITE_SRC = config.ROOT / "site"
+
+
+def group_key(name: str) -> tuple[int, int]:
+    a, _, b = name.partition(".")
+    return int(a), int(b or 0)
+
+
+def schedules(conn) -> dict:
+    """Графік кожної групи з останнього знімка YASNO: завтра, якщо вже
+    опубліковано, інакше сьогодні (сайт про це пише)."""
+    row = conn.execute(
+        "SELECT raw_path, ts_fetched FROM schedule_snapshots ORDER BY ts_fetched DESC LIMIT 1"
+    ).fetchone()
+    if not row:
+        return {"groups": [], "fetched_at": None}
+    path = config.DATA_DIR / row["raw_path"]
+    if not path.exists():
+        log.warning("немає сирого файла %s", path)
+        return {"groups": [], "fetched_at": row["ts_fetched"]}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    groups = []
+    for name in sorted((k for k in payload if isinstance(payload[k], dict)), key=group_key):
+        g = payload[name]
+        tomorrow = g.get("tomorrow") or {}
+        today = g.get("today") or {}
+        use, which = (tomorrow, "tomorrow") if tomorrow.get("slots") else (today, "today")
+        groups.append({
+            "name": name,
+            "day": which,
+            "date": (use.get("date") or "")[:10],
+            "status": use.get("status"),
+            "tomorrow_status": tomorrow.get("status"),
+            "off": [[s["start"], s["end"]] for s in use.get("slots", []) if s.get("type") == "Definite"],
+        })
+    return {"groups": groups, "fetched_at": row["ts_fetched"]}
+
+
+def build(out: Path, save: bool) -> dict:
+    now = utc_now()
+    today = now.astimezone(model.KYIV).date()
+    with db.connect() as conn:
+        model.update_outcomes(conn, today)
+        fc = model.make_forecast(conn, now)
+        if save:
+            model.save_forecast(conn, fc, now)
+        last_ok = conn.execute("SELECT MAX(ts_fetched) FROM fetch_log WHERE ok = 1").fetchone()[0]
+        sirens_last = conn.execute("SELECT MAX(started_at) FROM sirens").fetchone()[0]
+        data = {
+            "generated_at": iso(now),
+            "updated_at": last_ok,
+            "next_update_at": iso(now + timedelta(minutes=30)),
+            "forecast": fc,
+            "weather": {"t_min": fc["signals"]["t_min"], "t_max": fc["signals"]["t_max"]},
+            "schedule": schedules(conn),
+            "track": model.track_record(conn, today),
+            "sources": {"sirens_last": sirens_last},
+        }
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(SITE_SRC, out)
+    (out / "data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    log.info("сайт: %s, прогноз %s %.0f%% на %s", out, fc["level"], fc["probability"] * 100,
+             fc["target_date"])
+    return data
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, default=config.ROOT / "_site")
+    ap.add_argument("--save", action="store_true", help="записати прогноз у таблицю forecasts")
+    args = ap.parse_args()
+    build(args.out, args.save)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

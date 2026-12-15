@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kyiv Power Outlook — чи втримається графік відключень завтра</title>
+<meta name="description" content="Неофіційний прогноз ризику екстрених відключень світла в Києві на завтра. Відкриті дані: YASNO, тривоги, погода.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <a href="#forecast" class="brand">
+    <svg role="img" aria-label="Логотип Kyiv Power Outlook" width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#2152E8"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle cx="83" cy="83" r="8" fill="#FFD43B" stroke="#2152E8" stroke-width="3"/></svg>
+    <span class="wordmark">Kyiv Power <span class="o">O</span><span class="rest">utlook</span></span>
+  </a>
+  <nav class="pills" aria-label="Розділи">
+    <a href="#forecast" class="on">Прогноз</a>
+    <a href="#schedule">Мій графік</a>
+    <a href="#accuracy">Точність</a>
+    <a href="#how">Як це працює</a>
+  </nav>
+  <div class="status">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="updated">Завантажуємо дані…</span>
+    <span class="badge">Неофіційний прогноз</span>
+  </div>
+</header>
+
+<main>
+<section id="forecast" class="row">
+  <div class="card hero">
+    <div>
+      <p class="muted" id="target-date">Завтра · весь Київ</p>
+      <p class="question">Чи втримається графік відключень?</p>
+    </div>
+    <div class="answer">
+      <div class="ring">
+        <svg id="ring" role="img" aria-label="" width="168" height="168" viewBox="0 0 168 168">
+          <circle cx="84" cy="84" r="70" fill="none" stroke="#E3EAF8" stroke-width="16"/>
+          <circle id="ring-arc" cx="84" cy="84" r="70" fill="none" stroke="#E3EAF8" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 440" transform="rotate(-90 84 84)"/>
+        </svg>
+        <div class="ring-label"><span id="percent" class="num">—</span><span class="muted small">за формулою</span></div>
+      </div>
+      <div class="level">
+        <h1 id="level">…</h1>
+        <p class="strong">ризик відключень понад графік</p>
+        <p class="muted" id="hint"></p>
+      </div>
+    </div>
+    <div class="scale" aria-hidden="true">
+      <div class="bars"><span class="lo"></span><span class="mid"></span><span class="hi"></span></div>
+      <div class="labels"><span>Низький<i> · до 25%</i></span><span>Середній<i> · 25–60%</i></span><span>Високий<i> · понад 60%</i></span></div>
+    </div>
+    <div class="advice">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFD43B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M10 10v4"/></svg>
+      <p id="advice"></p>
+    </div>
+    <div class="note">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2152E8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+      <p><strong>Що це означає.</strong> Ми оцінюємо, чи вимикатимуть завтра світло понад графік (екстрені відключення) хоча б десь у Києві. Це прогноз для міста, а не для вашої адреси: свій графік дивіться нижче.</p>
+    </div>
+  </div>
+
+  <div class="card why">
+    <h2>Чому так</h2>
+    <div id="reasons" class="reasons"></div>
+    <p class="muted small foot">Причини складаються автоматично лише з цих чисел. Поки модель вчиться, імовірність рахує прозора формула з трьох сигналів — <a href="#how">як саме</a>.</p>
+  </div>
+</section>
+
+<section id="schedule" class="card">
+  <div class="head">
+    <div>
+      <h2 id="schedule-title">Ваш графік на завтра</h2>
+      <p class="muted" id="schedule-sub">За даними YASNO</p>
+    </div>
+    <div class="picker">
+      <label for="group">Ваша група</label>
+      <select id="group"></select>
+    </div>
+  </div>
+  <p id="schedule-warn" class="warn" hidden></p>
+  <div class="hours" id="hours" role="img" aria-label=""></div>
+  <div class="axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  <div class="row tight">
+    <div class="box off">
+      <span class="sw" aria-hidden="true"></span>
+      <div><p class="strong" id="off-text"></p><p class="muted" id="off-total"></p></div>
+    </div>
+    <div class="box risk" id="risk-box">
+      <p class="strong" id="risk-title"></p>
+      <p class="muted" id="risk-note"></p>
+    </div>
+  </div>
+  <p class="muted">Не знаєте свою групу? Її можна знайти за адресою на <a href="https://yasno.ua" rel="noopener">сайті YASNO</a>. Ми запам'ятаємо вибір у цьому браузері.</p>
+</section>
+
+<section class="row" aria-label="Коротко">
+  <div class="card tile"><span class="muted small">Погода завтра</span><span class="num" id="weather">—</span><span class="muted small">Open-Meteo</span></div>
+  <div class="card tile"><span class="muted small">Наступне оновлення</span><span class="num" id="next">—</span><span class="muted small">Дані перевіряємо кожні 30 хвилин</span></div>
+</section>
+
+<section id="accuracy" class="card">
+  <div class="head">
+    <div>
+      <h2>Наскільки можна вірити</h2>
+      <p class="muted">Ми записуємо кожен прогноз наперед, а наступного дня перевіряємо, що сталося. Нижче — усі останні 30 днів: і вдалі, і невдалі.</p>
+    </div>
+  </div>
+  <div class="days" id="days"></div>
+  <p class="muted small">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
+  <p id="track-empty" class="empty" hidden></p>
+  <div class="row tight">
+    <div class="box"><p class="muted small">Попередили вчасно</p><p class="num" id="t-caught">—</p><p class="muted small" id="t-caught-sub"></p></div>
+    <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false">—</p><p class="muted small">Казали «високий», а світло вимикали лише за графіком.</p></div>
+    <div class="box"><p class="muted small">Чи краще за просте правило</p><p class="num" id="t-base">—</p><p class="muted small" id="t-base-sub">Правило: «завтра буде як сьогодні».</p></div>
+  </div>
+  <div class="learn">
+    <div><p class="strong" id="learn-title">Модель ще вчиться</p><p class="small" id="learn-sub">Приблизно стільки днів потрібно, щоб чесно порівняти її з простим правилом.</p></div>
+    <span class="progress"><span id="learn-bar"></span></span>
+  </div>
+  <details>
+    <summary>Для тих, хто любить цифри</summary>
+    <p id="nerd"></p>
+  </details>
+</section>
+
+<section id="how">
+  <h2>Як це працює</h2>
+  <div class="row">
+    <div class="card step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 30 хвилин: графіки YASNO і прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
+    <div class="card step"><span class="n">02</span><p class="strong">Рахуємо</p><p class="muted">Поки даних мало, працює прозора формула: тривоги минулої доби, мороз уночі, зміни графіка й екстрені відключення сьогодні. Потім її замінить навчена модель.</p></div>
+    <div class="card step"><span class="n">03</span><p class="strong">Пояснюємо</p><p class="muted">Три причини й порада складаються з тих самих чисел, що й прогноз. Нічого не вигадується.</p></div>
+    <div class="card step"><span class="n">04</span><p class="strong">Перевіряємо</p><p class="muted">Кожен прогноз зберігається до того, як стане відомо, що сталося, і потім порівнюється з фактом.</p></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Неофіційний прогноз на основі відкритих даних. Не є джерелом для рішень щодо безпеки. Актуальна інформація — у ДТЕК, YASNO та Укренерго.</p>
+  <p>Графіки: YASNO · Тривоги: <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset" rel="noopener">відкритий датасет тривог (MIT)</a> · <a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a> · <a href="https://github.com/milanakwork/kyiv-power-outlook" rel="noopener">Код проєкту</a></p>
+</footer>
+</div>
+
+<nav class="tabbar" aria-label="Розділи">
+  <a href="#forecast">Прогноз</a>
+  <a href="#schedule">Мій графік</a>
+  <a href="#accuracy">Точність</a>
+  <a href="#how">Як працює</a>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>

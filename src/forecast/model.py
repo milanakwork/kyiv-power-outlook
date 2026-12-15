@@ -1,0 +1,299 @@
+"""Прогноз ризику екстрених відключень на завтра.
+
+Поки даних про сам результат (дні з екстреними відключеннями) майже немає,
+навчати модель нема на чому. Тому версія heuristic-v0 — прозора формула з
+трьох сигналів, ваги якої задані вручну й описані тут. Щойно накопичиться
+~56 днів із відомим результатом, її замінить навчена логістична регресія,
+а цю формулу перевірятимемо так само чесно, як і модель.
+
+Ціль (як у плані): чи буде наступної доби в Києві хоча б одне екстрене
+відключення, тобто відключення понад графік. Ознаку беремо з YASNO: статус
+групи, у назві якого є «Emergency».
+"""
+from __future__ import annotations
+
+import json
+import math
+import sqlite3
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from src import config
+
+KYIV = ZoneInfo(config.TIMEZONE)
+MODEL_VERSION = "heuristic-v0"
+DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
+EMERGENCY_MARKERS = ("emergency",)
+LEVELS = [(0.25, "low"), (0.60, "medium"), (1.01, "high")]
+
+
+def parse_utc(s: str) -> datetime:
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def day_bounds_utc(d: date) -> tuple[datetime, datetime]:
+    """Межі київської доби в UTC (з урахуванням переходу на літній час)."""
+    start = datetime.combine(d, time(0), KYIV).astimezone(timezone.utc)
+    end = datetime.combine(d + timedelta(days=1), time(0), KYIV).astimezone(timezone.utc)
+    return start, end
+
+
+def is_emergency(statuses: str | None) -> bool:
+    return any(m in (statuses or "").lower() for m in EMERGENCY_MARKERS)
+
+
+def level_of(p: float) -> str:
+    return next(name for limit, name in LEVELS if p < limit)
+
+
+# ---------- результат дня ----------
+
+def outcome_for_day(conn: sqlite3.Connection, d: date) -> dict | None:
+    """Чи було того дня хоча б одне екстрене відключення. None — даних немає."""
+    a, b = (x.strftime("%Y-%m-%dT%H:%M:%SZ") for x in day_bounds_utc(d))
+    rows = conn.execute(
+        "SELECT statuses_today FROM schedule_snapshots WHERE ts_fetched >= ? AND ts_fetched < ?",
+        (a, b),
+    ).fetchall()
+    if not rows:
+        return None
+    return {"date": d.isoformat(), "emergency": any(is_emergency(r[0]) for r in rows),
+            "snapshots": len(rows)}
+
+
+def update_outcomes(conn: sqlite3.Connection, today: date) -> None:
+    """Записує результат для кожного завершеного дня, за який є знімки YASNO."""
+    first = conn.execute("SELECT MIN(ts_fetched) FROM schedule_snapshots").fetchone()[0]
+    if not first:
+        return
+    d = parse_utc(first).astimezone(KYIV).date()
+    while d < today:
+        o = outcome_for_day(conn, d)
+        if o:
+            conn.execute(
+                "INSERT OR REPLACE INTO outcomes (date, regime, emergency_flag, source, note)"
+                " VALUES (?, ?, ?, 'yasno', ?)",
+                (o["date"], "emergency" if o["emergency"] else "schedule", int(o["emergency"]),
+                 f"знімків: {o['snapshots']}"),
+            )
+        d += timedelta(days=1)
+    conn.commit()
+
+
+# ---------- ознаки ----------
+
+@dataclass
+class Signals:
+    alerts_day: str | None = None       # київська дата, за яку рахували тривоги
+    alerts_count: int = 0
+    alerts_minutes: int = 0
+    alerts_red: int = 0
+    alerts_avg_minutes: float = 0.0     # середнє за 30 днів до того
+    t_min: float | None = None
+    t_max: float | None = None
+    weather_issued_at: str | None = None
+    schedule_changes_24h: int = 0
+    emergency_today: bool = False
+    extra: dict = field(default_factory=dict)
+
+
+def _alerts_on(conn, d: date) -> tuple[int, int, int]:
+    a, b = day_bounds_utc(d)
+    rows = conn.execute(
+        "SELECT started_at, finished_at, alert_level FROM sirens"
+        " WHERE started_at < ? AND COALESCE(finished_at, started_at) > ?",
+        (b.strftime("%Y-%m-%dT%H:%M:%SZ"), a.strftime("%Y-%m-%dT%H:%M:%SZ")),
+    ).fetchall()
+    minutes = 0
+    for s, f, _ in rows:
+        start = max(parse_utc(s), a)
+        end = min(parse_utc(f) if f else parse_utc(s) + timedelta(minutes=30), b)
+        minutes += max(0, int((end - start).total_seconds() // 60))
+    return len(rows), minutes, sum(1 for r in rows if r[2] == "red")
+
+
+def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
+    sig = Signals()
+    today = now.astimezone(KYIV).date()
+
+    # Тривоги: датасет оновлюється раз на добу, тож беремо останню повну добу,
+    # яку він уже покриває (зазвичай учора).
+    last = conn.execute("SELECT MAX(started_at) FROM sirens").fetchone()[0]
+    if last:
+        d = min(parse_utc(last).astimezone(KYIV).date(), today - timedelta(days=1))
+        sig.alerts_day = d.isoformat()
+        sig.alerts_count, sig.alerts_minutes, sig.alerts_red = _alerts_on(conn, d)
+        hist = [_alerts_on(conn, d - timedelta(days=i))[1] for i in range(1, 31)]
+        sig.alerts_avg_minutes = sum(hist) / len(hist)
+
+    # Погода на завтра: останній прогноз, випущений не пізніше now (без «підглядання»).
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    w = conn.execute(
+        "SELECT t_min, t_max, forecast_issued_at FROM weather_daily"
+        " WHERE date = ? AND forecast_issued_at <= ? ORDER BY forecast_issued_at DESC LIMIT 1",
+        (tomorrow, now.strftime("%Y-%m-%dT%H:%M:%SZ")),
+    ).fetchone()
+    if w:
+        sig.t_min, sig.t_max, sig.weather_issued_at = w[0], w[1], w[2]
+
+    # Зміни графіка за 24 год. Перший знімок узагалі завжди «змінений» — не рахуємо.
+    since = (now - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    first_id = conn.execute("SELECT MIN(id) FROM schedule_snapshots").fetchone()[0]
+    sig.schedule_changes_24h = conn.execute(
+        "SELECT COUNT(*) FROM schedule_snapshots WHERE changed = 1 AND ts_fetched >= ? AND id != ?",
+        (since, first_id or -1),
+    ).fetchone()[0]
+
+    o = outcome_for_day(conn, today)
+    sig.emergency_today = bool(o and o["emergency"])
+    return sig
+
+
+# ---------- формула ----------
+
+def score(sig: Signals) -> tuple[float, dict]:
+    """Повертає імовірність і внесок кожного сигналу (у логітах), щоб пояснення
+    показувало саме те, що вплинуло на число."""
+    parts = {
+        "alerts": 0.35 * min(sig.alerts_minutes / 60, 8) + (0.5 if sig.alerts_red else 0.0),
+        "weather": 0.12 * max(0.0, -(sig.t_min if sig.t_min is not None else 0.0)),
+        "schedule": 0.6 * max(0, sig.schedule_changes_24h - 1),
+        "emergency": 2.0 if sig.emergency_today else 0.0,
+    }
+    z = -1.5 + sum(parts.values())
+    return 1 / (1 + math.exp(-z)), parts
+
+
+def _hm(minutes: int) -> str:
+    h, m = divmod(int(minutes), 60)
+    return f"{h} год {m:02d} хв" if h else f"{m} хв"
+
+
+def temp(t: float) -> str:
+    """−8° з типографським мінусом; 0° і +3° як пишуть у прогнозах."""
+    t = round(t)
+    return f"−{-t}°" if t < 0 else f"+{t}°" if t > 0 else "0°"
+
+
+def _plural(n: int, one: str, few: str, many: str) -> str:
+    n10, n100 = n % 10, n % 100
+    if n10 == 1 and n100 != 11:
+        return one
+    if 2 <= n10 <= 4 and not 12 <= n100 <= 14:
+        return few
+    return many
+
+
+def reasons(sig: Signals, parts: dict) -> list[dict]:
+    """Три причини простою мовою, від найвпливовішої. Лише з чисел, без ШІ."""
+    out = []
+    if sig.alerts_day:
+        d = date.fromisoformat(sig.alerts_day)
+        n = sig.alerts_count
+        title = (f"{n} {_plural(n, 'тривога', 'тривоги', 'тривог')}, {_hm(sig.alerts_minutes)}"
+                 if n else "Тривог не було")
+        avg = sig.alerts_avg_minutes
+        cmp = ("більше, ніж зазвичай" if sig.alerts_minutes > avg * 1.3 else
+               "менше, ніж зазвичай" if sig.alerts_minutes < avg * 0.7 else "як зазвичай")
+        red = f" Серед них червоних: {sig.alerts_red}." if sig.alerts_red else ""
+        out.append({"kind": "alerts", "weight": parts["alerts"], "title": title,
+                    "detail": f"За {d.day} {MONTHS[d.month]} — {cmp} (у середньому {_hm(avg)} на добу).{red}"})
+    if sig.t_min is not None:
+        t = round(sig.t_min)
+        detail = ("Мороз збільшує споживання." if t <= -5 else
+                  "Холодно, але без сильного морозу." if t <= 0 else "Тепло: споживання нижче.")
+        out.append({"kind": "weather", "weight": parts["weather"],
+                    "title": f"Уночі до {temp(t)}",
+                    "detail": f"Прогноз Open-Meteo на завтра. {detail}"})
+    c = sig.schedule_changes_24h
+    out.append({"kind": "schedule", "weight": parts["schedule"],
+                "title": (f"Графік змінювали {c} {_plural(c, 'раз', 'рази', 'разів')}" if c
+                          else "Графік не змінювали"),
+                "detail": "За останні 24 години в YASNO. Часті зміни — ознака напруги в мережі."})
+    if sig.emergency_today:
+        out.append({"kind": "emergency", "weight": parts["emergency"],
+                    "title": "Сьогодні вже були екстрені відключення",
+                    "detail": "YASNO показує екстрений статус хоча б для однієї групи."})
+    out.sort(key=lambda r: -r["weight"])
+    return out[:3]
+
+
+MONTHS = [None, "січня", "лютого", "березня", "квітня", "травня", "червня", "липня",
+          "серпня", "вересня", "жовтня", "листопада", "грудня"]
+
+ADVICE = {
+    "low": "Плануйте день за своїм графіком. Павербанк — як завжди, про запас.",
+    "medium": "Зарядіть телефон і павербанк сьогодні ввечері — про всяк випадок.",
+    "high": "Зарядіть усі пристрої сьогодні ввечері й не відкладайте важливе на години за графіком.",
+}
+HINT = {
+    "low": "Графік, найімовірніше, втримається: сильних сигналів немає.",
+    "medium": "Є кілька тривожних сигналів, але не всі разом.",
+    "high": "Кілька сильних сигналів збіглися одночасно.",
+}
+
+
+def make_forecast(conn: sqlite3.Connection, now: datetime) -> dict:
+    sig = signals(conn, now)
+    p, parts = score(sig)
+    lvl = level_of(p)
+    target = now.astimezone(KYIV).date() + timedelta(days=1)
+    return {
+        "target_date": target.isoformat(),
+        "probability": round(p, 3),
+        "level": lvl,
+        "hint": HINT[lvl],
+        "advice": ADVICE[lvl],
+        "reasons": reasons(sig, parts),
+        "signals": sig.__dict__,
+        "model_version": MODEL_VERSION,
+    }
+
+
+def save_forecast(conn: sqlite3.Connection, fc: dict, now: datetime) -> None:
+    conn.execute(
+        "INSERT INTO forecasts (issued_at, target_date, risk_level, probability, explanation,"
+        " model_version) VALUES (?, ?, ?, ?, ?, ?)",
+        (now.strftime("%Y-%m-%dT%H:%M:%SZ"), fc["target_date"], fc["level"], fc["probability"],
+         json.dumps(fc["reasons"], ensure_ascii=False), fc["model_version"]),
+    )
+    conn.commit()
+
+
+# ---------- перевірка ----------
+
+def track_record(conn: sqlite3.Connection, today: date, days: int = 30) -> dict:
+    """Останній прогноз, зроблений ДО початку цільового дня, проти результату.
+    Інерція: «завтра екстрені будуть, якщо вони були сьогодні»."""
+    out_days = []
+    caught = events = false_alarms = inertia_caught = 0
+    for i in range(days, 0, -1):
+        d = today - timedelta(days=i)
+        start, _ = day_bounds_utc(d)
+        f = conn.execute(
+            "SELECT risk_level FROM forecasts WHERE target_date = ? AND issued_at < ?"
+            " ORDER BY issued_at DESC LIMIT 1",
+            (d.isoformat(), start.strftime("%Y-%m-%dT%H:%M:%SZ")),
+        ).fetchone()
+        o = conn.execute("SELECT emergency_flag FROM outcomes WHERE date = ?",
+                         (d.isoformat(),)).fetchone()
+        prev = conn.execute("SELECT emergency_flag FROM outcomes WHERE date = ?",
+                            ((d - timedelta(days=1)).isoformat(),)).fetchone()
+        level = f[0] if f else None
+        actual = None if o is None else bool(o[0])
+        out_days.append({"date": d.isoformat(), "level": level, "actual": actual})
+        if level is None or actual is None:
+            continue
+        warned = level in ("medium", "high")
+        if actual:
+            events += 1
+            caught += warned
+            inertia_caught += bool(prev and prev[0])
+        elif level == "high":
+            false_alarms += 1
+    checked = sum(1 for x in out_days if x["level"] and x["actual"] is not None)
+    collected = conn.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0]
+    return {"days": out_days, "checked": checked, "events": events, "caught": caught,
+            "false_alarms": false_alarms, "inertia_caught": inertia_caught,
+            "collected_days": collected, "days_needed": DAYS_NEEDED}

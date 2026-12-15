@@ -111,6 +111,14 @@ CREATE TABLE IF NOT EXISTS weather_daily (
     PRIMARY KEY (date, forecast_issued_at)
 );
 
+-- Тривоги в Києві з відкритого датасету (Vadimkin, MIT). Час UTC.
+CREATE TABLE IF NOT EXISTS sirens (
+    started_at   TEXT PRIMARY KEY,
+    finished_at  TEXT,
+    level        TEXT,                -- oblast | raion
+    alert_level  TEXT                 -- red | yellow | NULL (до вересня 2026 невідомо)
+);
+
 CREATE TABLE IF NOT EXISTS outcomes (
     date            TEXT PRIMARY KEY,
     regime          TEXT,
