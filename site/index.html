@@ -20,7 +20,8 @@
     <span class="wordmark">Kyiv Power <span class="o">O</span><span class="rest">utlook</span></span>
   </a>
   <nav class="pills" aria-label="Розділи">
-    <a href="#forecast" class="on">Прогноз</a>
+    <a href="#tomorrow" class="on">Завтра</a>
+    <a href="#forecast">Ризик</a>
     <a href="#schedule">Мій графік</a>
     <a href="#charge">Де зарядитися</a>
     <a href="#accuracy">Точність</a>
@@ -35,6 +36,29 @@
 </header>
 
 <main>
+<section id="tomorrow" class="card tomorrow" aria-labelledby="tomorrow-title">
+  <div class="head">
+    <div>
+      <h2 id="tomorrow-title">Що буде завтра</h2>
+      <p class="muted" id="tomorrow-date">Зводимо разом офіційні повідомлення, графік вашої групи й наш прогноз.</p>
+    </div>
+  </div>
+  <ol class="tm-list">
+    <li class="tm" id="tm-official">
+      <span class="tm-n">1</span>
+      <div><p class="tm-k">Офіційно · Укренерго</p><p class="tm-t" id="tm-official-t">—</p><p class="muted small" id="tm-official-d"></p></div>
+    </li>
+    <li class="tm" id="tm-group">
+      <span class="tm-n">2</span>
+      <div><p class="tm-k" id="tm-group-k">Ваша група · YASNO</p><p class="tm-t" id="tm-group-t">—</p><p class="muted small" id="tm-group-d"></p></div>
+    </li>
+    <li class="tm" id="tm-risk">
+      <span class="tm-n">3</span>
+      <div><p class="tm-k">Наш прогноз · понад графік</p><p class="tm-t" id="tm-risk-t">—</p><p class="muted small" id="tm-risk-d"></p></div>
+    </li>
+  </ol>
+  <div class="tm-news" id="tm-news"></div>
+</section>
 <section id="forecast" class="row">
   <div class="card hero">
     <div>
@@ -72,7 +96,7 @@
   <div class="card why">
     <h2>Чому так</h2>
     <div id="reasons" class="reasons"></div>
-    <p class="muted small foot">Причини складаються автоматично лише з цих чисел. Поки модель вчиться, імовірність рахує прозора формула з трьох сигналів — <a href="#how">як саме</a>.</p>
+    <p class="muted small foot">Причини складаються автоматично лише з цих чисел. Поки модель вчиться, імовірність рахує прозора формула: тривоги, погода, зміни графіка, план Укренерго й новини Києва — <a href="#how">як саме</a>.</p>
   </div>
 </section>
 
@@ -112,7 +136,11 @@
   <div class="head">
     <div>
       <h2>Де підзарядитися</h2>
-      <p class="muted">Публічні місця, де можна зарядити телефон чи павербанк, а часто — ще й попрацювати з інтернетом і погрітися. Суцільні точки — офіційні пункти незламності з переліку міста. Порожнисті кільця — інші кафе, ресторани й ТРЦ з OpenStreetMap: вони існують, але чи є там генератор, невідомо.</p>
+      <p class="muted">Публічні місця, де можна зарядити телефон чи павербанк, а часто — ще й попрацювати з інтернетом і погрітися.</p>
+      <div class="legend">
+        <span><i class="lg-yes"></i>Пункт незламності — місто підтверджує генератор і зарядку</span>
+        <span><i class="lg-maybe"></i>Кафе, ресторан чи ТРЦ — генератор не перевірено</span>
+      </div>
     </div>
   </div>
   <div class="map-tools">
@@ -164,8 +192,8 @@
 <section id="how">
   <h2>Як це працює</h2>
   <div class="steps">
-    <div class="card step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 30 хвилин: графіки YASNO і прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
-    <div class="card step"><span class="n">02</span><p class="strong">Рахуємо</p><p class="muted">Поки даних мало, працює прозора формула: тривоги минулої доби, мороз уночі, зміни графіка й екстрені відключення сьогодні. Потім її замінить навчена модель.</p></div>
+    <div class="card step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 30 хвилин: графіки YASNO, офіційні повідомлення Укренерго й КМДА, прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
+    <div class="card step"><span class="n">02</span><p class="strong">Рахуємо</p><p class="muted">Поки даних мало, працює прозора формула: план Укренерго на завтра (скільки черг), атаки й екстрені відключення в Києві за добу, тривоги, мороз, зміни графіка. Потім її замінить навчена модель.</p></div>
     <div class="card step"><span class="n">03</span><p class="strong">Пояснюємо</p><p class="muted">Три причини й порада складаються з тих самих чисел, що й прогноз. Нічого не вигадується.</p></div>
     <div class="card step"><span class="n">04</span><p class="strong">Перевіряємо</p><p class="muted">Кожен прогноз зберігається до того, як стане відомо, що сталося, і потім порівнюється з фактом.</p></div>
   </div>
@@ -221,7 +249,7 @@
 </div>
 
 <nav class="tabbar" aria-label="Розділи">
-  <a href="#forecast">Прогноз</a>
+  <a href="#tomorrow">Завтра</a>
   <a href="#schedule">Графік</a>
   <a href="#charge">Зарядка</a>
   <a href="#accuracy">Точність</a>

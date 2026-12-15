@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
-MODEL_VERSION = "heuristic-v0"
+MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
 LEVELS = [(0.25, "low"), (0.60, "medium"), (1.01, "high")]
@@ -95,6 +95,11 @@ class Signals:
     weather_issued_at: str | None = None
     schedule_changes_24h: int = 0
     emergency_today: bool = False
+    # Офіційні джерела (Укренерго, КМДА): план на завтра й новини Києва за 24 год
+    plan_outages: bool | None = None       # Укренерго: чи будуть завтра погодинні відключення
+    plan_queues_max: float | None = None   # … і до скількох черг
+    kyiv_damage: bool = False              # після атаки частина Києва знеструмлена
+    kyiv_emergency_announced: bool = False # оголошено екстрені / аварійні відключення в Києві
     extra: dict = field(default_factory=dict)
 
 
@@ -151,6 +156,15 @@ def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
     row = conn.execute("SELECT emergency_flag FROM outcomes WHERE date = ?",
                        (today.isoformat(),)).fetchone()
     sig.emergency_today = bool((o and o["emergency"]) or (row and row[0]))
+
+    from src.processing import announcements  # тут, щоб уникнути циклічного імпорту
+    off = announcements.official(conn, now, today + timedelta(days=1))
+    if off["plan"]:
+        sig.plan_outages = off["plan"]["outages"]
+        sig.plan_queues_max = off["plan"]["queues_max"]
+    sig.kyiv_damage = off["damage"] is not None
+    sig.kyiv_emergency_announced = off["emergency"] is not None
+    sig.extra["official"] = off
     return sig
 
 
@@ -163,7 +177,10 @@ def score(sig: Signals) -> tuple[float, dict]:
         "alerts": 0.35 * min(sig.alerts_minutes / 60, 8) + (0.5 if sig.alerts_red else 0.0),
         "weather": 0.12 * max(0.0, -(sig.t_min if sig.t_min is not None else 0.0)),
         "schedule": 0.6 * max(0, sig.schedule_changes_24h - 1),
-        "emergency": 2.0 if sig.emergency_today else 0.0,
+        "emergency": 2.0 if (sig.emergency_today or sig.kyiv_emergency_announced) else 0.0,
+        # Більше черг у плані Укренерго = більший дефіцит у системі
+        "official": 0.35 * max(0.0, (sig.plan_queues_max or 0.0) - 1),
+        "damage": 0.9 if sig.kyiv_damage else 0.0,
     }
     z = -1.5 + sum(parts.values())
     return 1 / (1 + math.exp(-z)), parts
@@ -187,6 +204,15 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
     if 2 <= n10 <= 4 and not 12 <= n100 <= 14:
         return few
     return many
+
+
+def _short(s: str, n: int = 160) -> str:
+    s = " ".join(s.split())
+    return s if len(s) <= n else s[: n - 1].rsplit(" ", 1)[0] + "…"
+
+
+def _q(x: float) -> str:
+    return (f"{x:.1f}".rstrip("0").rstrip(".")).replace(".", ",")
 
 
 def reasons(sig: Signals, parts: dict) -> list[dict]:
@@ -215,10 +241,26 @@ def reasons(sig: Signals, parts: dict) -> list[dict]:
                 "title": (f"Графік змінювали {c} {_plural(c, 'раз', 'рази', 'разів')}" if c
                           else "Графік не змінювали"),
                 "detail": "За останні 24 години в YASNO. Часті зміни — ознака напруги в мережі."})
-    if sig.emergency_today:
+    off = sig.extra.get("official") or {}
+    if sig.emergency_today or sig.kyiv_emergency_announced:
+        src = off.get("emergency") or {}
         out.append({"kind": "emergency", "weight": parts["emergency"],
-                    "title": "Сьогодні вже були екстрені відключення",
-                    "detail": "YASNO показує екстрений статус хоча б для однієї групи."})
+                    "title": "Сьогодні в Києві екстрені відключення",
+                    "detail": (f"Повідомлення {src['source']}: «{_short(src['quote'])}»" if src
+                               else "YASNO показує екстрений статус хоча б для однієї групи."),
+                    "link": src.get("link")})
+    if sig.plan_queues_max:
+        q = _q(sig.plan_queues_max)
+        out.append({"kind": "official", "weight": parts["official"],
+                    "title": f"Укренерго: завтра до {q} черг",
+                    "detail": "Офіційний план на завтра: графіки погодинних відключень у більшості областей. "
+                              "Що більше черг, то більший дефіцит.",
+                    "link": (off.get("plan") or {}).get("link")})
+    if sig.kyiv_damage:
+        src = off["damage"]
+        out.append({"kind": "damage", "weight": parts["damage"],
+                    "title": "Атака: частина Києва без світла",
+                    "detail": f"Повідомлення {src['source']}: «{_short(src['quote'])}»", "link": src.get("link")})
     out.sort(key=lambda r: -r["weight"])
     return out[:3]
 
@@ -250,7 +292,8 @@ def make_forecast(conn: sqlite3.Connection, now: datetime) -> dict:
         "hint": HINT[lvl],
         "advice": ADVICE[lvl],
         "reasons": reasons(sig, parts),
-        "signals": sig.__dict__,
+        "official": sig.extra.get("official"),
+        "signals": {k: v for k, v in sig.__dict__.items() if k != "extra"},
         "model_version": MODEL_VERSION,
     }
 

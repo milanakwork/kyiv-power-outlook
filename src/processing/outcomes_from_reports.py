@@ -48,7 +48,10 @@ CANCEL = re.compile(
 
 def sentences(text: str) -> list[str]:
     flat = re.sub(r"\s*\n\s*", " ", text)
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[А-ЯІЇЄҐA-Z«])", flat) if s.strip()]
+    # «м. Києві», «вул. Хрещатик», «обл.» — не кінець речення
+    flat = re.sub(r"\b(м|вул|просп|обл|р-н|ст|пров)\.\s+", lambda m: m.group(1) + ".\u2060", flat)
+    parts = re.split(r"(?<=[.!?])\s+(?=[А-ЯІЇЄҐA-Z«])", flat)
+    return [s.replace("\u2060", " ").strip() for s in parts if s.strip()]
 
 
 def label(text: str) -> dict:

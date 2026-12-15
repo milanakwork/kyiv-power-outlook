@@ -94,6 +94,16 @@ CREATE TABLE IF NOT EXISTS osm_places (
     data        TEXT NOT NULL
 );
 
+-- Дописи офіційних Telegram-каналів (Укренерго, КМДА): сирий текст.
+CREATE TABLE IF NOT EXISTS tg_posts (
+    channel    TEXT NOT NULL,
+    post_id    INTEGER NOT NULL,
+    posted_at  TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    PRIMARY KEY (channel, post_id)
+);
+CREATE INDEX IF NOT EXISTS tg_posts_time ON tg_posts (posted_at);
+
 CREATE TABLE IF NOT EXISTS reports_raw (
     id           INTEGER PRIMARY KEY,
     report_date  TEXT NOT NULL,

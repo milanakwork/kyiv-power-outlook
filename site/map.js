@@ -84,16 +84,13 @@
     layer.clearLayers();
     // Спершу непевні (порожнисті кільця), зверху — офіційні (суцільні точки)
     v.extra.forEach(function (p) {
-      var k = KINDS[p.kind] || KINDS.other;
       L.circleMarker([p.lat, p.lon], {
-        radius: 4.5, color: k.color, weight: 1.6, opacity: 0.75, fillColor: "#2B3852", fillOpacity: 0.6
+        radius: 3.2, stroke: false, fillColor: "#DCE4F5", fillOpacity: 0.55
       }).bindPopup(popup(p)).addTo(layer);
     });
     v.official.forEach(function (p) {
-      var k = KINDS[p.kind] || KINDS.other;
       L.circleMarker([p.lat, p.lon], {
-        radius: p.kind === "mall" || p.kind === "cafe" ? 7 : 6,
-        color: "#1F2A40", weight: 1.5, fillColor: k.color, fillOpacity: 0.95
+        radius: 5.5, color: "#1F2A40", weight: 1.5, fillColor: "#FFD43B", fillOpacity: 1
       }).bindPopup(popup(p)).addTo(layer);
     });
     var n = v.official.length, m = v.extra.length;
@@ -124,7 +121,7 @@
     var chips = $("map-kinds");
     var items = [["all", "Усі"]].concat(Object.keys(KINDS).map(function (k) { return [k, KINDS[k].label]; }));
     chips.innerHTML = items.map(function (it) {
-      var dot = it[0] === "all" ? "" : '<i style="background:' + KINDS[it[0]].color + '"></i>';
+      var dot = "";
       return '<button type="button" class="chip' + (it[0] === "all" ? " on" : "") + '" data-kind="' + it[0] + '" aria-pressed="' + (it[0] === "all") + '">' + dot + esc(it[1]) + "</button>";
     }).join("");
     chips.addEventListener("click", function (e) {

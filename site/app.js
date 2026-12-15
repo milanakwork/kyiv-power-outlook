@@ -14,6 +14,8 @@
     alerts: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
     weather: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>',
     schedule: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E1B3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+    official: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2152E8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6h6v6"/></svg>',
+    damage: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6"/><path d="M5 12H2M22 12h-3"/><circle cx="12" cy="14" r="6"/></svg>',
     emergency: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FFD43B" stroke="#C2410C" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>'
   };
 
@@ -46,8 +48,59 @@
     $("hint").textContent = f.hint;
     $("advice").textContent = f.advice;
     $("reasons").innerHTML = f.reasons.map(function (r) {
-      return '<div class="reason ' + esc(r.kind) + '"><span class="ic">' + (ICONS[r.kind] || "") + '</span><div><p class="t">' + esc(r.title) + '</p><p class="d">' + esc(r.detail) + "</p></div></div>";
+      return '<div class="reason ' + esc(r.kind) + '"><span class="ic">' + (ICONS[r.kind] || "") + '</span><div><p class="t">' + esc(r.title) + '</p><p class="d">' + esc(r.detail) + (r.link ? ' <a href="' + esc(r.link) + '" rel="noopener" target="_blank">Джерело</a>' : "") + "</p></div></div>";
     }).join("");
+  }
+
+  function q(x) { return String(x).replace(".", ","); }
+  function planText(p) {
+    if (!p) return null;
+    if (p.outages === false) return "Відключень не планують";
+    if (p.outages) return "Графіки погодинних відключень, від " + q(p.queues_min) + " до " + q(p.queues_max) + " черг";
+    return "Є повідомлення про завтра, але без кількості черг";
+  }
+
+  // «Що буде завтра»: три відповіді з різних джерел одна під одною
+  function renderTomorrow(d, groupName) {
+    var f = d.forecast, off = f.official || {}, L = LEVEL[f.level];
+    var target = fmt(f.target_date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" });
+    $("tomorrow-title").textContent = "Що буде завтра, " + target;
+
+    var p = off.plan, t = off.plan_today;
+    if (p) {
+      $("tm-official-t").textContent = planText(p);
+      $("tm-official-d").innerHTML = "У більшості областей, зокрема в Києві. Повідомлення від " + esc(fmt(p.posted_at, { hour: "2-digit", minute: "2-digit" })) + ' · <a href="' + esc(p.link) + '" rel="noopener" target="_blank">допис Укренерго</a>';
+    } else {
+      $("tm-official-t").textContent = "План на завтра ще не оголосили";
+      $("tm-official-d").innerHTML = "Укренерго зазвичай публікує його ввечері, близько 19:30–20:00." + (t ? " Сьогодні діє: " + esc(planText(t).toLowerCase()) + ' · <a href="' + esc(t.link) + '" rel="noopener" target="_blank">допис</a>' : "");
+    }
+
+    var g = (d.schedule.groups || []).filter(function (x) { return x.name === groupName; })[0];
+    if (g) {
+      $("tm-group-k").textContent = "Ваша група " + g.name + " · YASNO";
+      var spans = g.off.map(function (o) { return hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00"); });
+      var total = g.off.reduce(function (a, o) { return a + o[1] - o[0]; }, 0);
+      if (g.day === "tomorrow") {
+        $("tm-group-t").textContent = spans.length ? "Без світла: " + spans.join(", ") : "Відключень за графіком немає";
+        $("tm-group-d").textContent = spans.length ? "Разом " + Math.floor(total / 60) + " год" + (total % 60 ? " " + total % 60 + " хв" : "") + " за графіком." : "";
+      } else {
+        $("tm-group-t").textContent = "Графік на завтра ще не опублікували";
+        $("tm-group-d").textContent = "Сьогодні у вашої групи: " + (spans.length ? spans.join(", ") : "без відключень") + ". Групу можна змінити нижче, у «Мій графік».";
+      }
+    }
+
+    $("tm-risk-t").textContent = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%";
+    $("tm-risk-t").style.color = L.text;
+    $("tm-risk-d").textContent = "Чи вимикатимуть світло понад графік (екстрені відключення). " + f.advice;
+
+    var news = [];
+    if (off.emergency) news.push(["Екстрені відключення в Києві", off.emergency]);
+    if (off.damage) news.push(["Атака на енергетику", off.damage]);
+    $("tm-news").innerHTML = news.length
+      ? '<p class="strong">За останню добу</p>' + news.map(function (n) {
+          return '<p class="tm-q"><b>' + esc(n[0]) + ".</b> «" + esc(n[1].quote) + '» <a href="' + esc(n[1].link) + '" rel="noopener" target="_blank">' + esc(n[1].source) + ", " + esc(fmt(n[1].posted_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) + "</a></p>";
+        }).join("")
+      : '<p class="muted small">За останню добу Укренерго й КМДА не повідомляли про знеструмлення чи екстрені відключення в Києві.</p>';
   }
 
   function renderSchedule(s, f) {
@@ -60,6 +113,7 @@
     function draw() {
       var g = s.groups.filter(function (x) { return x.name === sel.value; })[0];
       localStorage.setItem("kpo-group", g.name);
+      if (window.KPO_ON_GROUP) window.KPO_ON_GROUP(g.name);
       var isTomorrow = g.day === "tomorrow";
       var dayText = g.date ? fmt(g.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) : "";
       $("schedule-title").textContent = isTomorrow ? "Ваш графік на завтра" : "Ваш графік";
@@ -144,7 +198,7 @@
 
   // активний пункт меню під час прокрутки
   function spy() {
-    var ids = ["forecast", "schedule", "charge", "accuracy", "how", "about"];
+    var ids = ["tomorrow", "forecast", "schedule", "charge", "accuracy", "how", "about"];
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (!e.isIntersecting) return;
@@ -165,6 +219,8 @@
   load().then(function (d) {
     renderHeader(d);
     renderForecast(d.forecast);
+    window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
+    renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast);
     renderTrack(d.track);
     if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
