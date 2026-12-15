@@ -1,0 +1,40 @@
+"""Налаштування проєкту. Усе, що може змінитися, читається зі змінних середовища.
+
+Ключі (GEMINI_API_KEY, ALERTS_TOKEN) тут НЕ зберігаються: лише їхні назви.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+try:  # .env зручно мати локально; у GitHub Actions змінні приходять із Secrets
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:  # пакет необов'язковий
+    pass
+
+ROOT = Path(__file__).resolve().parent.parent
+
+DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
+RAW_DIR = DATA_DIR / "raw"
+DB_PATH = Path(os.getenv("DB_PATH", DATA_DIR / "outlook.db"))
+
+# Київ: регіон 25, оператор 902. Ендпоінт неофіційний, перевірено 15.12.2026.
+YASNO_URL = os.getenv(
+    "YASNO_URL",
+    "https://app.yasno.ua/api/blackout-service/public/shutdowns/"
+    "regions/25/dsos/902/planned-outages",
+)
+
+KYIV_LAT = float(os.getenv("KYIV_LAT", "50.45"))
+KYIV_LON = float(os.getenv("KYIV_LON", "30.52"))
+OPEN_METEO_URL = os.getenv("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
+
+ALERTS_TOKEN = os.getenv("ALERTS_TOKEN")  # з'явиться після заявки на alerts.in.ua
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+TIMEZONE = "Europe/Kyiv"
+HTTP_TIMEOUT = 20
+HTTP_RETRIES = 3
+USER_AGENT = "kyiv-power-outlook/0.1 (portfolio research project)"

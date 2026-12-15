@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+# дані живуть в окремій гілці `data`, а не в main
+data/
+*.db
