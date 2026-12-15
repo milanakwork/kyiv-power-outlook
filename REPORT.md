@@ -1,12 +1,12 @@
 # Що зібрано
 
-Оновлено 2026-12-15 16:00 (Київ). Збір з 2026-12-15 13:45, день 1 із 56.
+Оновлено 2026-12-15 16:07 (Київ). Збір з 2026-12-15 13:45, день 1 із 56.
 
 ## Підсумок
 
 - Пропущені години: **0 із 3** (0.0%). Ціль < 5%: ✓ виконано.
-- Останній вдалий запит YASNO: 2026-12-15 16:00
-- Помилок усього: 4.
+- Останній вдалий запит YASNO: 2026-12-15 16:07
+- Помилок усього: 5.
 - Тривоги: ще не збираються (немає ALERTS_TOKEN).
 - Бачені значення: `Definite`, `NotPlanned`, `ScheduleApplies`, `WaitingForSchedule`.
 
@@ -14,10 +14,11 @@
 
 | Дата | YASNO ✓ | YASNO ✗ | Змін графіка | Погода | Тривоги | Пропущені години |
 |---|---:|---:|---:|---:|---:|---|
-| 2026-12-15 | 12 | 0 | 0 | 1 | 0 | — |
+| 2026-12-15 | 13 | 0 | 0 | 1 | 0 | — |
 
 ## Останні помилки
 
+- 2026-12-15 16:07 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
 - 2026-12-15 15:16 · reports · — · 2026-02-19: PDF недоступний: https://mev.gov.ua/sites/default/files/2026-02/situaciya-v-energosistemi-na-19-lyutogo-2026-roku.pdf
 - 2026-12-15 15:15 · reports · — · 2026-02-18: PDF недоступний: https://mev.gov.ua/sites/default/files/2026-02/situaciya-v-energosistemi-na-18-lyutogo-2026-roku.pdf
 - 2026-12-15 15:11 · reports · — · 2026-01-26: PDF недоступний: https://mev.gov.ua/sites/default/files/2026-01/situaciya-v-energosistemi-na-26-sichnya-2026-roku.pdf
