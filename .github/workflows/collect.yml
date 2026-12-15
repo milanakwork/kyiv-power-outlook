@@ -10,7 +10,8 @@ name: collect
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # Не о :00 і :30: тоді в GitHub пік, і запуски за розкладом відкладаються або губляться
+    - cron: "13,43 * * * *"
   workflow_dispatch: {}
 
 concurrency:
