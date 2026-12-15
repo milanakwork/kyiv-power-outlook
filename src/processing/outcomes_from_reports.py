@@ -17,6 +17,9 @@
 Правило свідомо просте: кожну його помилку видно й можна виправити. Перед
 навчанням його перевіряють вручну на 30 днях (план: збіг ≥ 90%).
 
+Ручні поправки людини лежать у docs/label_overrides.csv (source = 'manual')
+і мають пріоритет над правилом: правило їх ніколи не перезаписує.
+
     python -m src.processing.outcomes_from_reports --review docs/label_review_2026.csv
 """
 from __future__ import annotations
@@ -74,12 +77,38 @@ def apply(conn: sqlite3.Connection) -> dict:
             "INSERT INTO outcomes (date, regime, emergency_flag, source, note) VALUES (?, ?, ?, ?, ?)"
             " ON CONFLICT(date) DO UPDATE SET regime=excluded.regime,"
             " emergency_flag=excluded.emergency_flag, source=excluded.source, note=excluded.note"
-            " WHERE outcomes.source != 'yasno'",
+            " WHERE outcomes.source NOT IN ('yasno', 'manual')",
             (d, {1: "emergency", 0: "schedule", None: "unclear"}[lab["emergency"]],
              lab["emergency"], RULE_VERSION, lab["quote"][:500]),
         )
     conn.commit()
     return {"emergency": counts[1], "schedule": counts[0], "unclear": counts[None]}
+
+
+OVERRIDES = Path(__file__).resolve().parents[2] / "docs" / "label_overrides.csv"
+
+
+def apply_overrides(conn: sqlite3.Connection, path: Path = OVERRIDES) -> int:
+    """Ручні мітки людини (дата, 1/0, коментар) → outcomes з source='manual'."""
+    if not path.exists():
+        return 0
+    n = 0
+    with path.open(encoding="utf-8") as f:
+        reader = csv.reader(f)
+        next(reader, None)
+        for row in reader:
+            if not row or not row[0].strip():
+                continue
+            d, flag, note = row[0].strip(), int(row[1]), (row[2] if len(row) > 2 else "")
+            conn.execute(
+                "INSERT INTO outcomes (date, regime, emergency_flag, source, note) VALUES (?, ?, ?, 'manual', ?)"
+                " ON CONFLICT(date) DO UPDATE SET regime=excluded.regime, emergency_flag=excluded.emergency_flag,"
+                " source='manual', note=excluded.note WHERE outcomes.source != 'yasno'",
+                (d, "emergency" if flag else "schedule", flag, note),
+            )
+            n += 1
+    conn.commit()
+    return n
 
 
 def review_sample(conn: sqlite3.Connection, n: int = 30, seed: int = 2026) -> list[dict]:
@@ -121,7 +150,8 @@ def main() -> int:
     ap.add_argument("--review", type=Path, help="куди записати 30 днів для ручної перевірки")
     args = ap.parse_args()
     with db.connect() as conn:
-        log.info("мітки: %s", apply(conn))
+        log.info("мітки за правилом: %s", apply(conn))
+        log.info("ручних поправок: %d", apply_overrides(conn))
         if args.review:
             rows = review_sample(conn)
             write_review(rows, args.review)

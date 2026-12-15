@@ -79,3 +79,17 @@ def test_apply_and_review_sample(tmp_path):
     path = tmp_path / "review.csv"
     rule.write_review(sample, path)
     assert path.read_text(encoding="utf-8-sig").splitlines()[0].startswith("дата,")
+
+
+def test_manual_overrides_win_over_rule(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    conn.execute("INSERT INTO reports_raw (report_date, text) VALUES"
+                 " ('2026-01-15', 'Найскладнішою є ситуація у Києві.')")
+    ov = tmp_path / "ov.csv"
+    ov.write_text("дата,екстрені (1/0),коментар\n2026-01-15,1,епізод\n2026-01-17,1,вихідний без зведення\n",
+                  encoding="utf-8")
+    rule.apply(conn)
+    assert rule.apply_overrides(conn, ov) == 2
+    rule.apply(conn)  # повторний запуск правила не стирає рішення людини
+    got = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT date, emergency_flag, source FROM outcomes")}
+    assert got == {"2026-01-15": (1, "manual"), "2026-01-17": (1, "manual")}
