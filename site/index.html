@@ -8,18 +8,25 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<script>
-  // Заставка — раз за візит і лише якщо людина не просила менше анімацій
-  (function () {
-    var d = document.documentElement;
-    try {
-      if (sessionStorage.getItem("kpo-intro") || matchMedia("(prefers-reduced-motion: reduce)").matches) d.classList.add("no-intro");
-      else { sessionStorage.setItem("kpo-intro", "1"); d.classList.add("intro-on"); }
-    } catch (e) { d.classList.add("no-intro"); }
-  })();
-</script>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" href="style.css" as="style">
+<style>
+  /* Заставка вбудована в сторінку: малюється з перших байтів HTML, ще до стилів,
+     шрифтів і даних — тож на повільному інтернеті вона і є екраном завантаження. */
+  .intro { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; pointer-events: none; }
+  .intro-bg { position: absolute; inset: 0; background: #F3F2EE; }
+  .intro-mark, .intro-word { position: relative; will-change: transform, opacity; }
+  .intro-mark svg { display: block; width: 132px; height: 132px; }
+  .intro-dot { transform-box: fill-box; transform-origin: center; }
+  .intro-word { margin: 0; font: 700 22px/1 Unbounded, system-ui, sans-serif; letter-spacing: -0.03em; color: #16181D; }
+  .intro-word .o { box-shadow: inset 0 -0.32em 0 #D4F34A; }
+  .intro-on body { overflow: hidden; }
+  .intro-on .page { opacity: 0; }
+  .intro-on .brand svg { visibility: hidden; }
+  .no-intro .intro { display: none; }
+  @media (prefers-reduced-motion: reduce) { .intro { display: none; } .intro-on .page { opacity: 1; } }
+</style>
+<script>document.documentElement.classList.add(matchMedia("(prefers-reduced-motion: reduce)").matches ? "no-intro" : "intro-on");</script>
 </head>
 <body>
 <div id="intro" class="intro" aria-hidden="true">
@@ -27,6 +34,73 @@
   <div class="intro-mark" id="intro-mark"><svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#16181D"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle class="intro-dot" cx="83" cy="83" r="8" fill="#D4F34A" stroke="#16181D" stroke-width="3"/></svg></div>
   <p class="intro-word">Kyiv Power <span class="o">O</span>utlook</p>
 </div>
+<script>
+/* Заставка: поява → «вогник» пульсує, поки вантажаться дані → логотип летить у шапку.
+   Web Animations API, лише transform/opacity — рух іде на відеокарті й не смикається,
+   навіть поки сторінка вантажиться. Шкала (мс), пропорції 3 : 2 : 4:
+     0–540 поява логотипа · 300–660 «вогник» · 360–720 напис
+     далі «вогник» м'яко пульсує, доки не готові дані (мінімум до 900)
+     +0–720 переліт у шапку, напис і фон гаснуть, сайт проявляється */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  if (!root.classList.contains("intro-on")) return;
+  var intro = document.getElementById("intro"), mark = document.getElementById("intro-mark");
+  var logo = mark.querySelector("svg"), dot = mark.querySelector(".intro-dot");
+  var word = intro.querySelector(".intro-word"), bg = intro.querySelector(".intro-bg");
+  var OUT = "cubic-bezier(.22, 1, .36, 1)", MOVE = "cubic-bezier(.65, 0, .35, 1)";
+  var t0 = performance.now(), leaving = false, ended = false, pulse = null;
+  function at(delay, duration, easing, fill) { return { delay: delay, duration: duration, easing: easing || OUT, fill: fill || "both" }; }
+
+  function end() {
+    if (ended) return;
+    ended = true;
+    root.classList.remove("intro-on");
+    var page = document.querySelector(".page");
+    if (page) page.getAnimations().forEach(function (a) { a.cancel(); });
+    intro.remove();
+  }
+  if (!logo.animate) { end(); return; }
+
+  logo.animate([{ opacity: 0, transform: "scale(.84)" }, { opacity: 1, transform: "scale(1)" }], at(0, 540));
+  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1.3)", offset: 0.6 }, { transform: "scale(1)" }], at(300, 360))
+    .finished.then(function () {
+      if (leaving) return;
+      // чекаємо дані: «вогник» дихає (той самий ритм — 900 мс)
+      pulse = dot.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }],
+        { duration: 900, iterations: Infinity, easing: "ease-in-out" });
+    }, function () {});
+  word.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], at(360, 360));
+
+  function leave() {
+    if (leaving) return;
+    leaving = true;
+    var wait = Math.max(0, 900 - (performance.now() - t0));  // повна поява завжди встигає
+    setTimeout(function () {
+      requestAnimationFrame(function () {
+        if (pulse) pulse.cancel();
+        var target = document.querySelector(".brand svg"), flight = "none";
+        if (target) {
+          var a = mark.getBoundingClientRect(), b = target.getBoundingClientRect();
+          flight = "translate(" + ((b.left + b.width / 2) - (a.left + a.width / 2)) + "px," +
+            ((b.top + b.height / 2) - (a.top + a.height / 2)) + "px) scale(" + (b.width / a.width) + ")";
+        }
+        word.animate([{ opacity: 1 }, { opacity: 0 }], at(0, 240, "ease-in", "forwards"));
+        var fly = mark.animate([{ transform: "none" }, { transform: flight }], at(0, 720, MOVE, "forwards"));
+        bg.animate([{ opacity: 1 }, { opacity: 0 }], at(180, 540, "ease-out", "forwards"));
+        var page = document.querySelector(".page");
+        if (page) page.animate([{ opacity: 0 }, { opacity: 1 }], at(180, 540, "ease-out", "forwards"));
+        fly.finished.then(end, end);
+      });
+    }, wait);
+  }
+  // Сайт готовий, коли app.js показав дані (або не зміг); запобіжник — 12 с
+  window.addEventListener("kpo:ready", leave);
+  setTimeout(leave, 12000);
+  setTimeout(end, 14000);
+})();
+</script>
+<link rel="stylesheet" href="style.css">
 <div class="page">
 
 <header class="top">
@@ -332,10 +406,7 @@
   <a href="#about">Про сайт</a>
 </nav>
 
-<!-- data.js створює src/build_site.py: так сторінка працює і з диска (file://), де fetch заборонений -->
-<script src="data.js"></script>
 <script src="app.js"></script>
 <script src="map.js" defer></script>
-<script src="intro.js"></script>
 </body>
 </html>

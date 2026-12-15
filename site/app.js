@@ -248,7 +248,16 @@
     // спершу пробуємо його, а якщо не вийшло — копію з data.js.
     return fetch("data.json", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .catch(function (e) { if (window.KPO_DATA) return window.KPO_DATA; throw e; });
+      .catch(function (e) {
+        // з диска (file://) fetch заборонений — тоді підвантажуємо копію data.js
+        return new Promise(function (ok, fail) {
+          var sc = document.createElement("script");
+          sc.src = "data.js";
+          sc.onload = function () { window.KPO_DATA ? ok(window.KPO_DATA) : fail(e); };
+          sc.onerror = function () { fail(e); };
+          document.head.appendChild(sc);
+        });
+      });
   }
 
   // Автооновлення: кожні 2 хв перевіряємо, чи зібралися нові дані, і тихо оновлюємо
@@ -279,7 +288,9 @@
     if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
     renderWeather(d.weather);
     spy();
+    window.dispatchEvent(new Event("kpo:ready"));  // заставка може йти
   }).catch(function (err) {
+    window.dispatchEvent(new Event("kpo:ready"));
     console.error(err);
     $("updated").textContent = "Не вдалося завантажити дані";
     $("level").textContent = "Немає даних";
