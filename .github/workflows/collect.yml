@@ -52,6 +52,11 @@ jobs:
           ALERTS_TOKEN: ${{ secrets.ALERTS_TOKEN }}
         run: python -m src.collect
 
+      # Звіт лежить у гілці data як REPORT.md: GitHub показує його як сторінку.
+      - name: Звіт «що зібрано»
+        if: always()
+        run: python -m src.report --out data/REPORT.md > /dev/null
+
       - name: Зберегти в гілку data
         if: always()
         run: |
