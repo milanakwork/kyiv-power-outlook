@@ -88,8 +88,6 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     need(bool(s.get("groups")), "немає графіків груп")
     bt = d.get("backtest") or {}
     need(bt.get("n", 0) >= 100, f"бектест замалий: {bt.get('n')}")
-    fx = d.get("factors")
-    need(bool(fx and fx.get("factors")), "немає результатів A/B-тесту факторів")
 
     pl = _get(base, "places.json")
     need(len(pl) > 100_000, "places.json підозріло малий")

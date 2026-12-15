@@ -74,8 +74,9 @@ def official(conn: sqlite3.Connection, now: datetime, target: date) -> dict:
     """Усе, що офіційні джерела сказали до `now`: план на `target` і факти про Київ за 24 год."""
     out = {"plan": None, "plan_today": None, "damage": None, "emergency": None}
     rows = conn.execute(
-        "SELECT channel, post_id, posted_at, text FROM tg_posts WHERE posted_at <= ?"
-        " AND posted_at >= ? ORDER BY posted_at DESC",
+        # Лише офіційні канали: новини медіа (src/processing/news.py) — окремий сигнал
+        "SELECT channel, post_id, posted_at, text FROM tg_posts WHERE channel IN ('Ukrenergo', 'KyivCityOfficial')"
+        " AND posted_at <= ? AND posted_at >= ? ORDER BY posted_at DESC",
         (_iso(now), _iso(now - timedelta(days=2))),
     ).fetchall()
     day_ago = _iso(now - timedelta(hours=24))

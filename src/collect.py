@@ -16,7 +16,7 @@ import os
 from datetime import datetime
 
 from src import db
-from src.collectors import osm_places, places, sirens, telegram, weather, yasno
+from src.collectors import news, osm_places, places, sirens, telegram, weather, yasno
 from src.collectors.common import utc_now
 
 log = logging.getLogger("collect")
@@ -42,6 +42,7 @@ def main() -> int:
     plan = [
         ("yasno", yasno.collect, None),
         ("telegram", telegram.collect, None),
+        ("news", news.collect, None),
         ("weather", weather.collect, WEATHER_EVERY_HOURS),
         ("sirens", sirens.collect, SIRENS_EVERY_HOURS),
         ("places", places.collect, PLACES_EVERY_HOURS),

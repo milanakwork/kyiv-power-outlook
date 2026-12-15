@@ -48,8 +48,9 @@ def candidates(conn: sqlite3.Connection, since: str, until: str | None = None) -
     """Дні (за київським часом), коли офіційні канали писали про аварійні відключення в Києві,
     і наступний день після кожного — щоб перевірити, коли епізод закінчився."""
     hits: dict[str, list[dict]] = {}
+    # Мітки — лише з офіційних каналів, не з новин медіа
     rows = conn.execute("SELECT channel, post_id, posted_at, text FROM tg_posts WHERE posted_at >= ?"
-                        " ORDER BY posted_at", (since,)).fetchall()
+                        " AND channel IN ('Ukrenergo', 'KyivCityOfficial') ORDER BY posted_at", (since,)).fetchall()
     for ch, pid, posted, text in rows:
         d = datetime.fromisoformat(posted.replace("Z", "+00:00")).astimezone(KYIV_TZ)
         if until and d.date().isoformat() > until:

@@ -81,6 +81,9 @@ jobs:
           if python -c "from src import db; raise SystemExit(0 if db.connect().execute('SELECT COUNT(*) FROM tg_posts').fetchone()[0] < 300 else 1)"; then
             python -m src.collectors.telegram --backfill 2026-01-01 || echo "Telegram недоступний, спробуємо пізніше"
           fi
+          # Історія новин (Українська правда, Суспільне Київ) — частинами по 120 сторінок
+          # за запуск, доки не дійдемо до 1 січня; далі команда одразу виходить
+          python -m src.collectors.news --backfill 2026-01-01 --pages 120 || echo "новини недоступні, спробуємо пізніше"
 
       # --save записує прогноз у базу ДО того, як стане відомий результат:
       # саме так його потім можна чесно перевірити.

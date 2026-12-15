@@ -310,15 +310,6 @@ footer p { max-width: 560px; }
   .wk-sum-t { font-size: 16px; }
 }
 
-/* ---------- A/B: зовнішні фактори ---------- */
-.factors { display: flex; flex-direction: column; gap: 10px; }
-.fx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.fx-list li { display: flex; gap: 12px; align-items: flex-start; background: var(--bg); border-radius: 16px; padding: 12px 14px; }
-.fx-chip { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.fx-yes { background: var(--low); color: var(--ink); }
-.fx-bad { background: #FFE0D6; color: #A1300F; }
-.fx-no { background: var(--track); color: var(--grey); }
-@media (max-width: 640px) { .fx-list { grid-template-columns: 1fr; } }
 
 /* ---------- календар перевірки на історії ---------- */
 .days { overflow: visible; }
@@ -336,3 +327,10 @@ footer p { max-width: 560px; }
 .cal-lg .cal-c { width: 16px; height: 16px; aspect-ratio: auto; border-radius: 4px; }
 .cal-lg .cal-dot { width: 6px; }
 @media (max-width: 640px) { .cal { gap: 3px; } }
+
+/* новини медіа про енергетику */
+.tm-media { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.tm-media li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.tm-where { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--track); color: var(--grey); }
+.tm-where.kyiv { background: #FFE0D6; color: #A1300F; }
+.tm-where.kyiv_region { background: #FFF1DC; color: #8A4B00; }

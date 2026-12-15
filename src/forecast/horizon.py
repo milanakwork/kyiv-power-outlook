@@ -53,11 +53,13 @@ def _hist(outcomes: dict[str, int], d0: date) -> tuple[float, float]:
 # Усі ознаки, які ми вміємо порахувати на вечір D0. Перші 4 — модель на сайті;
 # решта — зовнішні фактори, які перевіряє A/B-тест (src/forecast/ab_test.py).
 ALL_FEATURES = FEATURES + ["тривоги за 24 год, год", "червоні тривоги за 24 год", "мороз завтра, °",
-                           "черги Укренерго на завтра", "атака на Київ за добу"]
+                           "черги Укренерго на завтра", "атака на Київ за добу",
+                           "новини: удар по енергетиці Києва/Київщини за 48 год",
+                           "новини: удари по енергетиці України за добу (log)"]
 
 
 def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:
-    from src.processing import live_alerts
+    from src.processing import live_alerts, news
     week, since = _hist(outcomes, d0)
     alerts_week = live_alerts.summary(conn, now, hours=168)[1] / 60 / 7
     return [
@@ -69,6 +71,7 @@ def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -
         max(0.0, -(sig.t_min if sig.t_min is not None else 0.0)),
         sig.plan_queues_max or 0.0,
         1.0 if sig.kyiv_damage else 0.0,
+        *news.features(conn, now),
     ]
 
 
