@@ -79,19 +79,44 @@
     return { official: a, extra: b };
   }
 
+  // Близькі точки об'єднуємо в кружечок із числом: сітка в екранних пікселях
+  // поточного масштабу. Від масштабу 15 (вулиці) показуємо кожне місце окремо.
+  var CELL = 64, CLUSTER_UNTIL = 15;
+  function groups(list) {
+    if (map.getZoom() >= CLUSTER_UNTIL) return list.map(function (p) { return [p]; });
+    var z = map.getZoom(), cells = {};
+    list.forEach(function (p) {
+      var pt = map.project([p.lat, p.lon], z), k = Math.floor(pt.x / CELL) + ":" + Math.floor(pt.y / CELL);
+      (cells[k] = cells[k] || []).push(p);
+    });
+    return Object.keys(cells).map(function (k) { return cells[k]; });
+  }
+  // Один кружечок на клітинку: число — усі місця в ній; лаймовий, якщо серед них
+  // є пункт незламності (тоді він же й показаний дрібним рядком «N офіц.»).
+  function cluster(g) {
+    var lat = 0, lon = 0, off = 0;
+    g.forEach(function (p) { lat += p.lat; lon += p.lon; if (!p.osm) off++; });
+    var n = g.length, size = n < 10 ? 30 : n < 100 ? 36 : 42;
+    L.marker([lat / n, lon / n], {
+      icon: L.divIcon({ className: "map-cl" + (off ? " off" : ""), iconSize: [size, size], html: "<span>" + n + "</span>" }),
+      title: n + " " + plural(n, "місце", "місця", "місць") + (off ? ", з них " + off + " " + plural(off, "пункт", "пункти", "пунктів") + " незламності" : "") + " — наблизити",
+      zIndexOffset: off ? 1000 : 0, keyboard: true
+    }).on("click", function () {
+      map.fitBounds(L.latLngBounds(g.map(function (p) { return [p.lat, p.lon]; })), { padding: [40, 40], maxZoom: CLUSTER_UNTIL });
+    }).addTo(layer);
+  }
+  function dot(p) {
+    var o = p.osm ? { radius: 3.6, stroke: false, fillColor: "#E8E6DF", fillOpacity: 0.7 }
+                   : { radius: 5, color: "#1B1C20", weight: 1.2, fillColor: "#D4F34A", fillOpacity: 0.95 };
+    L.circleMarker([p.lat, p.lon], o).bindPopup(popup(p)).addTo(layer);
+  }
   function render() {
     var v = visible();
     layer.clearLayers();
-    // Спершу непевні (порожнисті кільця), зверху — офіційні (суцільні точки)
-    v.extra.forEach(function (p) {
-      L.circleMarker([p.lat, p.lon], {
-        radius: 3.2, stroke: false, fillColor: "#E8E6DF", fillOpacity: 0.55
-      }).bindPopup(popup(p)).addTo(layer);
-    });
-    v.official.forEach(function (p) {
-      L.circleMarker([p.lat, p.lon], {
-        radius: 4.5, color: "#1B1C20", weight: 1.2, fillColor: "#D4F34A", fillOpacity: 0.92
-      }).bindPopup(popup(p)).addTo(layer);
+    // Непевні (сірі) малюємо першими, щоб офіційні (лаймові) лягали зверху
+    groups(v.extra.concat(v.official)).forEach(function (g) {
+      if (g.length > 1) cluster(g);
+      else dot(g[0]);
     });
     var n = v.official.length, m = v.extra.length;
     $("map-count").textContent = n + " " + plural(n, "пункт незламності", "пункти незламності", "пунктів незламності") + (m ? " і " + m + " " + plural(m, "заклад", "заклади", "закладів") + " без перевірки" : "");
@@ -165,6 +190,7 @@
       map.on("focus", function () { map.scrollWheelZoom.enable(); });
       map.on("blur", function () { map.scrollWheelZoom.disable(); });
       layer = L.layerGroup().addTo(map);
+      map.on("zoomend", function () { render(); });
       var fresh = [];
       if (d.source_updated) fresh.push("Місто востаннє оновило перелік " + day(d.source_updated));
       if (d.fetched_at) fresh.push("ми перевіряємо його щодня, востаннє — " + day(d.fetched_at));
