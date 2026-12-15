@@ -111,6 +111,7 @@
   <nav class="pills" aria-label="Розділи">
     <a href="#tomorrow" class="on">Завтра</a>
     <a href="#forecast">Ризик</a>
+    <a href="#week">Тиждень</a>
     <a href="#schedule">Мій графік</a>
     <a href="#charge">Де зарядитися</a>
     <a href="#accuracy">Точність</a>
@@ -187,6 +188,26 @@
     <h2>Чому так</h2>
     <div id="reasons" class="reasons"></div>
     <p class="muted small foot">Причини складаються автоматично лише з цих чисел. Імовірність рахує навчена модель (логістична регресія) на історії 2026 року; прозора формула лишається для порівняння — <a href="#accuracy">хто точніший</a>.</p>
+  </div>
+</section>
+
+<section id="week" class="card week" hidden>
+  <div class="week-head">
+    <div>
+      <h2>Тиждень наперед</h2>
+      <p class="muted">Ризик відключень понад графік на кожен із наступних 7 днів — щоб планувати заздалегідь.</p>
+    </div>
+    <div class="week-sum">
+      <p class="muted small">Хоча б один день з екстреними за тиждень</p>
+      <p><span class="num" id="wk-any">—</span> <span class="muted small" id="wk-any-iv"></span></p>
+      <p class="muted small" id="wk-any-base"></p>
+    </div>
+  </div>
+  <div class="wk-chart" id="wk-days" role="list"></div>
+  <div class="wk-notes">
+    <p class="muted small" id="wk-state"></p>
+    <p class="muted small" id="wk-skill"></p>
+    <p class="muted small">Погодинний графік вашої групи на ці дні ще не відомий: YASNO публікує його лише на сьогодні й завтра. Тут — імовірність, що світло вимикатимуть <b>понад</b> графік.</p>
   </div>
 </section>
 

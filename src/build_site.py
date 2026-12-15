@@ -19,7 +19,7 @@ from src import config, db
 from src.collectors.common import iso, utc_now
 from src.collectors import osm_places
 from src.collectors import places as places_mod
-from src.forecast import backtest, model
+from src.forecast import backtest, horizon, model
 
 log = logging.getLogger("build_site")
 SITE_SRC = config.ROOT / "site"
@@ -86,6 +86,11 @@ def build(out: Path, save: bool) -> dict:
         trained: dict = {}
         bt = backtest.run(conn, keep_model=trained)
         fc = model.make_forecast(conn, now, trained=trained)
+        week = horizon.outlook(conn, now, trained.get("horizon") or {}, bt.get("horizon"))
+        if week and week["days"] and week["days"][0]["h"] == 1:
+            # Завтра — той самий головний прогноз, що й угорі сторінки (одне число на день)
+            week["days"][0].update({"p": fc["probability"], "interval": fc.get("interval"), "level": fc["level"],
+                                    "main": True})
         if save:
             model.save_forecast(conn, fc, now)
         last_ok = conn.execute("SELECT MAX(ts_fetched) FROM fetch_log WHERE ok = 1").fetchone()[0]
@@ -99,6 +104,7 @@ def build(out: Path, save: bool) -> dict:
             "schedule": schedules(conn),
             "track": model.track_record(conn, today),
             "backtest": bt,
+            "week": week,
             "sources": {"sirens_last": sirens_last},
         }
         places = places_mod.load(conn)

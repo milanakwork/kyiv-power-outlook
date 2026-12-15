@@ -68,6 +68,45 @@
   }
 
   // «Що буде завтра»: три відповіді з різних джерел одна під одною
+  // Тиждень наперед: стовпчик = імовірність, «вус» = 90% інтервал, колір = рівень
+  function renderWeek(w) {
+    if (!w || !w.days || !w.days.length) return;
+    $("week").hidden = false;
+    var pc = function (p) { return Math.round(p * 100); };
+    var iv = function (x) { return x ? pc(x[0]) + "–" + pc(x[1]) + "%" : ""; };
+    var top = Math.max(0.3, Math.max.apply(null, w.days.map(function (d) { return d.interval ? d.interval[1] : d.p; })));
+    $("wk-days").innerHTML = w.days.map(function (d) {
+      var L = LEVEL[d.level], hi = d.interval ? d.interval[1] : d.p, lo = d.interval ? d.interval[0] : d.p;
+      var day = fmt(d.date + "T12:00:00Z", { weekday: "short" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "short" });
+      var t = d.t_min !== null && d.t_min !== undefined ? Math.round(d.t_min) + "°" : "";
+      return '<div class="wk-day' + (d.main ? " main" : "") + '" role="listitem" aria-label="' + esc(fmt(d.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) + ": " + L.lower + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", від " + iv(d.interval) : "")) + '">' +
+        '<p class="wk-p num">' + pc(d.p) + '%</p>' +
+        '<div class="wk-plot"><span class="wk-iv" style="bottom:' + (lo / top * 100) + "%;height:" + ((hi - lo) / top * 100) + '%"></span>' +
+        '<span class="wk-bar" style="height:' + Math.max(3, d.p / top * 100) + "%;background:" + L.ring + '"></span></div>' +
+        '<p class="wk-d strong">' + (d.main ? "Завтра" : esc(day)) + '</p><p class="muted small">' + esc(dm) + "</p>" +
+        '<p class="muted small wk-t" title="Мінімальна температура за прогнозом Open-Meteo">' + (t ? "вночі " + t : "") + "</p></div>";
+    }).join("");
+    if (w.week) {
+      $("wk-any").textContent = "≈" + pc(w.week.p) + "%";
+      $("wk-any-iv").textContent = w.week.interval ? "(" + iv(w.week.interval) + ")" : "";
+      $("wk-any-base").textContent = "Зазвичай у 2026 році — " + pc(w.week.base) + "% тижнів. " +
+        (w.week.p < w.week.base * 0.8 ? "Зараз спокійніше, ніж зазвичай." : w.week.p > w.week.base * 1.2 ? "Зараз напруженіше, ніж зазвичай." : "Приблизно як зазвичай.");
+    }
+    var st = w.state || {};
+    $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +
+      "; за останній тиждень — " + st.emergency_days_week + " " + plural(st.emergency_days_week, "день", "дні", "днів") + " з екстреними" +
+      (st.days_since !== null && st.days_since !== undefined ? "; останні були " + st.days_since + " " + plural(st.days_since, "день", "дні", "днів") + " тому" : "") +
+      ", а також скільки тривог було за тиждень. Що далі в майбутнє, то ближче прогноз до звичайної частоти: сьогоднішній стан дедалі менше каже про той день.";
+    var sk = w.days.map(function (d) { return d.skill; }).filter(function (x) { return x !== null && x !== undefined; });
+    if (sk.length) {
+      var near = w.days.filter(function (d) { return d.h <= 2 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
+      var far = w.days.filter(function (d) { return d.h >= 3 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
+      $("wk-skill").textContent = "Наскільки цьому вірити: на історії 2026 року прогноз на " + (near.length ? "1–2 дні був точнішим за просту «звичайну частоту» на " + near.join(" і ") + "%" : "") +
+        (far.length ? ", на 3–7 днів — лише на " + Math.min.apply(null, far) + "–" + Math.max.apply(null, far) + "%" : "") +
+        ". Тобто на найближчі дні прогноз корисний, на кінець тижня — орієнтир. Атаки модель не передбачає.";
+    }
+  }
+
   function renderTomorrow(d, groupName) {
     var f = d.forecast, off = f.official || {}, L = LEVEL[f.level];
     var target = fmt(f.target_date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" });
@@ -270,6 +309,7 @@
       renderHeader(d);
       renderForecast(d.forecast);
       renderAlert(d.forecast);
+      renderWeek(d.week);
       window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
       renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     }).catch(function () {});
@@ -281,6 +321,7 @@
     renderAlert(d.forecast);
     renderHeader(d);
     renderForecast(d.forecast);
+    renderWeek(d.week);
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
     renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast);

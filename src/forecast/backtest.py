@@ -25,7 +25,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from src import config, db
 from src.collectors.common import FetchError, fetch
-from src.forecast import logreg, model
+from src.forecast import horizon, logreg, model
 
 log = logging.getLogger(__name__)
 ISSUED_MARK = "hist"
@@ -105,7 +105,7 @@ def run(conn, keep_model: dict | None = None) -> dict:
     except (FetchError, KeyError, ValueError) as exc:  # без погоди бектест усе одно має сенс
         log.warning("архів погоди недоступний: %s", exc)
 
-    days, feats = [], {}
+    days, feats, hfeats = [], {}, {}
     for d in dates:
         prev = (d - timedelta(days=1)).isoformat()
         if prev not in outcomes:
@@ -114,6 +114,8 @@ def run(conn, keep_model: dict | None = None) -> dict:
         sig = model.signals(conn, now)
         p, _ = model.score(sig)
         feats[d.isoformat()] = logreg.features(sig)
+        # ознаки для тижневого прогнозу — на той самий вечір D0 = D−1
+        hfeats[prev] = horizon.features(conn, sig, outcomes, d - timedelta(days=1), now)
         actual = int(outcomes[d.isoformat()])
         days.append({
             "date": d.isoformat(), "actual": actual,
@@ -150,6 +152,10 @@ def run(conn, keep_model: dict | None = None) -> dict:
         "model_version": model.MODEL_VERSION,
         "days": days,
     }
+    hkeep = {} if keep_model is not None else None
+    result["horizon"] = horizon.run(conn, outcomes, hfeats, keep=hkeep)
+    if keep_model is not None:
+        keep_model["horizon"] = hkeep
     if keep_model is not None and days:
         sts = sum(1 for y in days if y["start"])
         if len(days) >= MIN_TRAIN and sts >= 2:
@@ -194,6 +200,10 @@ def main() -> int:
             print(f"{k:12}{str(m['recall']):>8}{str(m['precision']):>11}{str(m['brier']):>8}"
                   f"{m['false_alarms']:>7}{m['starts_caught']:>6}/{m['starts']}")
     print("ваги:", mc.get("weights"))
+    print("тиждень наперед (Brier модель / кліматологія / інерція, skill):")
+    for k, h in (r.get("horizon") or {}).get("horizons", {}).items():
+        print(f"  h={k:5} n={h['n']:4} подій={h['events']:3} {h['brier']} / {h['brier_clim']} / {h['brier_inertia']}"
+              f"  skill={h['skill']}  вчасно={h['caught']} хибних={h['false_alarms']}")
     (config.DATA_DIR / "backtest.json").write_text(
         json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0

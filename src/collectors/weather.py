@@ -49,7 +49,7 @@ def collect(conn: sqlite3.Connection) -> bool:
         "longitude": config.KYIV_LON,
         "daily": ",".join(DAILY_VARS),
         "timezone": config.TIMEZONE,
-        "forecast_days": 2,
+        "forecast_days": 8,  # тиждень наперед — для блоку «Тиждень» на сайті
     }
     try:
         resp = fetch(config.OPEN_METEO_URL, params=params)
