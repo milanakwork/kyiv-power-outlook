@@ -156,14 +156,33 @@
         }).join("")
       : '<p class="muted small">За останню добу Укренерго й КМДА не повідомляли про знеструмлення чи екстрені відключення в Києві.</p>';
 
-    // Удари по енергетиці з новин медіа за 48 год — без назв об'єктів (лише масштаб, опис, джерело)
-    var media = d.news || [], WHERE = { kyiv: "Київ", kyiv_region: "Київщина", ukraine: "Інші регіони" };
-    $("tm-media").innerHTML = media.length
-      ? '<p class="strong">Удари по енергетиці · 48 год</p><ul class="tm-media">' + media.map(function (n) {
-          return '<li><span class="tm-where ' + n.scope + '">' + WHERE[n.scope] + '</span><span>' + esc(n.summary) + (n.count > 1 ? " (" + n.count + " " + plural(n.count, "повідомлення", "повідомлення", "повідомлень") + ")" : "") + ' · <a href="' + esc(n.link) + '" rel="noopener" target="_blank">' +
-            esc(n.source) + ", " + esc(fmt(n.posted_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) + "</a></span></li>";
-        }).join("") + "</ul>"
-      : '<p class="muted small">За 48 годин Українська правда й Суспільне Київ не повідомляли про удари по енергетиці.</p>';
+    // Удари по енергетиці з новин медіа за 48 год — три картки, без назв об'єктів.
+    // Картка є завжди, навіть коли тихо: так одним поглядом видно, де щось сталося.
+    var media = d.news || [], by = {};
+    media.forEach(function (n) { by[n.scope] = n; });
+    var STATE = {
+      "Удар по енергетиці, є знеструмлення": ["Є знеструмлення", "hot"],
+      "Удар по енергетиці, є пошкодження": ["Є пошкодження", "warm"],
+      "Удар по енергетиці": ["Повідомляли про удар", "warm"]
+    };
+    function when(iso) {
+      var day = fmt(iso, { year: "numeric", month: "2-digit", day: "2-digit" }), now = new Date();
+      var today = fmt(now.toISOString(), { year: "numeric", month: "2-digit", day: "2-digit" });
+      var yday = fmt(new Date(now - 864e5).toISOString(), { year: "numeric", month: "2-digit", day: "2-digit" });
+      var t = fmt(iso, { hour: "2-digit", minute: "2-digit" });
+      return (day === today ? "сьогодні" : day === yday ? "учора" : fmt(iso, { day: "numeric", month: "long" })) + " о " + t;
+    }
+    $("tm-media").innerHTML = '<p class="strong">Удари по енергетиці за 48 годин</p>' +
+      '<div class="nw">' + [["kyiv", "Київ"], ["kyiv_region", "Київщина"], ["ukraine", "Інші області"]].map(function (a) {
+        var n = by[a[0]];
+        if (!n) return '<div class="nw-c calm"><p class="nw-where">' + a[1] + '</p><p class="nw-state">Не повідомляли</p></div>';
+        var st = STATE[n.summary] || ["Повідомляли про удар", "warm"];
+        var tone = a[0] === "ukraine" ? "far" : st[1];   // інші області — для контексту, не тривожимо червоним
+        return '<div class="nw-c ' + tone + '"><p class="nw-where">' + a[1] + '</p><p class="nw-state">' + st[0] + '</p>' +
+          '<p class="nw-meta">' + when(n.posted_at) + (n.count > 1 ? " · " + n.count + " " + plural(n.count, "повідомлення", "повідомлення", "повідомлень") : "") +
+          '</p><p class="nw-meta"><a class="nw-src" href="' + esc(n.link) + '" rel="noopener" target="_blank">' + esc(n.source) + " ↗</a></p></div>";
+      }).join("") + "</div>" +
+      '<p class="muted small">За новинами Української правди й Суспільного Київ, оновлюється кожні 10 хвилин.</p>';
   }
 
   // Банер «зараз тривога» — за каналом КМДА, оновлюється разом із даними

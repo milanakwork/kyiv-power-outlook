@@ -329,12 +329,28 @@ footer p { max-width: 560px; }
 .cal-lg .cal-dot { width: 6px; }
 @media (max-width: 640px) { .cal { gap: 3px; } }
 
-/* новини медіа про енергетику */
-.tm-media { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.tm-media li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
-.tm-where { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--track); color: var(--grey); }
-.tm-where.kyiv { background: #FFE0D6; color: #A1300F; }
-.tm-where.kyiv_region { background: #FFF1DC; color: #8A4B00; }
+/* удари по енергетиці: три картки */
+.nw { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nw-c { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 14px 18px; border-radius: 16px; background: var(--track); }
+.nw-c::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: #BDBBB4; }
+.nw-c.hot { background: #FFE7DF; } .nw-c.hot::before { background: #FF5A36; }
+.nw-c.warm { background: #FFF1DC; } .nw-c.warm::before { background: #FFB547; }
+.nw-c p { margin: 0; }
+.nw-where { font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--grey); }
+.nw-state { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.nw-c.calm .nw-state { color: var(--grey); font-weight: 600; }
+.nw-meta { font-size: 13px; color: var(--grey); }
+.nw-c.far { background: var(--track); } .nw-c.far::before { background: #FFB547; }
+.nw-c .nw-meta + .nw-meta { margin-top: 4px; }
+.nw-src { font-weight: 600; color: var(--ink, #16181D); text-decoration: none; border-bottom: 1px solid currentColor; white-space: nowrap; }
+@media (max-width: 640px) {
+  .nw { grid-template-columns: 1fr; gap: 6px; }
+  .nw-c { display: grid; grid-template-columns: 92px 1fr; column-gap: 10px; padding: 10px 14px 10px 16px; border-radius: 14px; }
+  .nw-c::before { top: 10px; bottom: 10px; }
+  .nw-where { grid-row: 1 / span 3; padding-top: 3px; }
+  .nw-c > p:not(.nw-where) { grid-column: 2; }
+  .nw-state { font-size: 15px; }
+}
 
 /* кружечки з кількістю місць на карті */
 .map-cl { display: grid; place-items: center; border-radius: 50%; background: rgba(232, 230, 223, .78); color: #16181D;
