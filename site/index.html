@@ -23,14 +23,15 @@
 </head>
 <body>
 <div id="intro" class="intro" aria-hidden="true">
-  <div class="intro-mark" id="intro-mark"><svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#2152E8"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle class="intro-dot" cx="83" cy="83" r="8" fill="#FFD43B" stroke="#2152E8" stroke-width="3"/></svg></div>
+  <div class="intro-bg"></div>
+  <div class="intro-mark" id="intro-mark"><svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#16181D"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle class="intro-dot" cx="83" cy="83" r="8" fill="#D4F34A" stroke="#16181D" stroke-width="3"/></svg></div>
   <p class="intro-word">Kyiv Power <span class="o">O</span>utlook</p>
 </div>
 <div class="page">
 
 <header class="top">
   <a href="#forecast" class="brand">
-    <svg role="img" aria-label="Логотип Kyiv Power Outlook" width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#2152E8"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle cx="83" cy="83" r="8" fill="#FFD43B" stroke="#2152E8" stroke-width="3"/></svg>
+    <svg role="img" aria-label="Логотип Kyiv Power Outlook" width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#16181D"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle cx="83" cy="83" r="8" fill="#D4F34A" stroke="#16181D" stroke-width="3"/></svg>
     <span class="wordmark">Kyiv Power <span class="o">O</span><span class="rest">utlook</span></span>
   </a>
   <nav class="pills" aria-label="Розділи">
@@ -83,8 +84,8 @@
     <div class="answer">
       <div class="ring">
         <svg id="ring" role="img" aria-label="" width="168" height="168" viewBox="0 0 168 168">
-          <circle cx="84" cy="84" r="70" fill="none" stroke="#E3EAF8" stroke-width="16"/>
-          <circle id="ring-arc" cx="84" cy="84" r="70" fill="none" stroke="#E3EAF8" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 440" transform="rotate(-90 84 84)"/>
+          <circle cx="84" cy="84" r="70" fill="none" stroke="#E7E5DE" stroke-width="16"/>
+          <circle id="ring-arc" cx="84" cy="84" r="70" fill="none" stroke="#E7E5DE" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 440" transform="rotate(-90 84 84)"/>
         </svg>
         <div class="ring-label"><span id="percent" class="num">—</span><span class="muted small" id="method">за моделлю</span></div>
       </div>
@@ -99,11 +100,11 @@
       <div class="labels"><span>Низький<i> · до 25%</i></span><span>Середній<i> · 25–60%</i></span><span>Високий<i> · понад 60%</i></span></div>
     </div>
     <div class="advice">
-      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFD43B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M10 10v4"/></svg>
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D4F34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M10 10v4"/></svg>
       <p id="advice"></p>
     </div>
     <div class="note">
-      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2152E8" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
       <p><strong>Що це означає.</strong> Ми оцінюємо, чи вимикатимуть завтра світло понад графік (екстрені відключення) хоча б десь у Києві. Це прогноз для міста, а не для вашої адреси: свій графік дивіться нижче.</p>
     </div>
   </div>
@@ -208,7 +209,7 @@
 <section id="how">
   <h2>Як це працює</h2>
   <div class="steps">
-    <div class="card step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 30 хвилин: графіки YASNO, офіційні повідомлення Укренерго й КМДА, прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
+    <div class="card step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 10 хвилин: графіки YASNO, офіційні повідомлення Укренерго й КМДА, прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
     <div class="card step"><span class="n">02</span><p class="strong">Рахуємо</p><p class="muted">Логістична регресія, навчена на історії 2026 року, зважує сигнали: чи були екстрені сьогодні, тривоги, мороз, план Укренерго на завтра, атаки на Київ. Ваги вона підбирає сама, а не ми.</p></div>
     <div class="card step"><span class="n">03</span><p class="strong">Пояснюємо</p><p class="muted">Три причини й порада складаються з тих самих чисел, що й прогноз. Нічого не вигадується.</p></div>
     <div class="card step"><span class="n">04</span><p class="strong">Перевіряємо</p><p class="muted">Кожен прогноз зберігається до того, як стане відомо, що сталося, і потім порівнюється з фактом.</p></div>
@@ -227,49 +228,49 @@
   <div class="flow">
     <a class="flow-step" href="#tomorrow">
       <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<rect x="18" y="18" width="164" height="84" rx="16" fill="#F2F5FC"/>
-<rect x="30" y="30" width="44" height="60" rx="10" fill="#fff"/><circle cx="42" cy="42" r="5" fill="#0E1B3D"/><rect x="38" y="56" width="28" height="5" rx="2.5" fill="#0E1B3D"/><rect x="38" y="66" width="20" height="4" rx="2" fill="#E3EAF8"/><rect x="38" y="74" width="24" height="4" rx="2" fill="#E3EAF8"/>
-<rect x="78" y="30" width="44" height="60" rx="10" fill="#fff"/><circle cx="90" cy="42" r="5" fill="#0E1B3D"/><rect x="86" y="56" width="28" height="5" rx="2.5" fill="#0E1B3D"/><rect x="86" y="66" width="20" height="4" rx="2" fill="#E3EAF8"/><rect x="86" y="74" width="24" height="4" rx="2" fill="#E3EAF8"/>
-<rect x="126" y="30" width="44" height="60" rx="10" fill="#fff" stroke="#2152E8" stroke-width="2"/><circle cx="138" cy="42" r="5" fill="#2152E8"/><rect x="134" y="56" width="28" height="5" rx="2.5" fill="#2152E8"/><rect x="134" y="66" width="20" height="4" rx="2" fill="#E3EAF8"/><rect x="134" y="74" width="24" height="4" rx="2" fill="#E3EAF8"/></svg></div>
+<rect x="18" y="18" width="164" height="84" rx="16" fill="#F3F2EE"/>
+<rect x="30" y="30" width="44" height="60" rx="10" fill="#fff"/><circle cx="42" cy="42" r="5" fill="#16181D"/><rect x="38" y="56" width="28" height="5" rx="2.5" fill="#16181D"/><rect x="38" y="66" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="38" y="74" width="24" height="4" rx="2" fill="#E7E5DE"/>
+<rect x="78" y="30" width="44" height="60" rx="10" fill="#fff"/><circle cx="90" cy="42" r="5" fill="#16181D"/><rect x="86" y="56" width="28" height="5" rx="2.5" fill="#16181D"/><rect x="86" y="66" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="86" y="74" width="24" height="4" rx="2" fill="#E7E5DE"/>
+<rect x="126" y="30" width="44" height="60" rx="10" fill="#fff" stroke="#16181D" stroke-width="2"/><circle cx="138" cy="42" r="5" fill="#16181D"/><rect x="134" y="56" width="28" height="5" rx="2.5" fill="#16181D"/><rect x="134" y="66" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="134" y="74" width="24" height="4" rx="2" fill="#E7E5DE"/></svg></div>
       <span class="flow-n">01</span>
       <p class="strong">Що буде завтра</p>
       <p class="muted">Одним поглядом — три відповіді: що офіційно оголосив Укренерго, що в графіку вашої групи і наш прогноз понад графік.</p>
     </a>
     <a class="flow-step" href="#forecast">
       <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<circle cx="100" cy="60" r="38" fill="none" stroke="#E3EAF8" stroke-width="12"/>
-<circle cx="100" cy="60" r="38" fill="none" stroke="#9CB8FF" stroke-width="12" stroke-linecap="round" stroke-dasharray="54 239" transform="rotate(-90 100 60)"/>
-<circle cx="100" cy="60" r="38" fill="none" stroke="#2152E8" stroke-opacity=".25" stroke-width="12" stroke-dasharray="0 54 30 239" transform="rotate(-90 100 60)"/>
-<rect x="84" y="52" width="32" height="9" rx="4.5" fill="#0E1B3D"/><rect x="88" y="66" width="24" height="5" rx="2.5" fill="#E3EAF8"/>
-<circle cx="156" cy="34" r="6" fill="#9CB8FF"/><circle cx="168" cy="50" r="6" fill="#FFD43B"/><circle cx="156" cy="66" r="6" fill="#FF6A2B"/></svg></div>
+<circle cx="100" cy="60" r="38" fill="none" stroke="#E7E5DE" stroke-width="12"/>
+<circle cx="100" cy="60" r="38" fill="none" stroke="#D4F34A" stroke-width="12" stroke-linecap="round" stroke-dasharray="54 239" transform="rotate(-90 100 60)"/>
+<circle cx="100" cy="60" r="38" fill="none" stroke="#16181D" stroke-opacity=".25" stroke-width="12" stroke-dasharray="0 54 30 239" transform="rotate(-90 100 60)"/>
+<rect x="84" y="52" width="32" height="9" rx="4.5" fill="#16181D"/><rect x="88" y="66" width="24" height="5" rx="2.5" fill="#E7E5DE"/>
+<circle cx="156" cy="34" r="6" fill="#D4F34A"/><circle cx="168" cy="50" r="6" fill="#FFB547"/><circle cx="156" cy="66" r="6" fill="#FF5A36"/></svg></div>
       <span class="flow-n">02</span>
       <p class="strong">Наскільки ризиковано</p>
-      <p class="muted">Ймовірність і межі похибки, а нижче — три причини з реальних чисел. Колір кільця — рівень: блакитний, жовтий, помаранчевий.</p>
+      <p class="muted">Ймовірність і межі похибки, а нижче — три причини з реальних чисел. Колір кільця — рівень: лаймовий, бурштиновий, червоний.</p>
     </a>
     <a class="flow-step" href="#schedule">
       <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<rect x="24" y="30" width="56" height="12" rx="6" fill="#2152E8"/><rect x="86" y="30" width="32" height="12" rx="6" fill="#E3EAF8"/><rect x="124" y="30" width="32" height="12" rx="6" fill="#E3EAF8"/>
-<rect x="24.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="30.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="37.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="43.5" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="50.0" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="56.5" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="63.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="69.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="76.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="82.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="89.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="95.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="102.0" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="108.5" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="115.0" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="121.5" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="128.0" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="134.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="141.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="147.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="154.0" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="160.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/><rect x="167.0" y="54" width="5" height="22" rx="2.5" fill="#0E1B3D"/><rect x="173.5" y="54" width="5" height="22" rx="2.5" fill="#E3EAF8"/>
-<rect x="24" y="86" width="20" height="4" rx="2" fill="#E3EAF8"/><rect x="92" y="86" width="20" height="4" rx="2" fill="#E3EAF8"/><rect x="156" y="86" width="20" height="4" rx="2" fill="#E3EAF8"/>
-<path d="M60 76 v10" stroke="#FF6A2B" stroke-width="2" stroke-linecap="round"/><circle cx="60" cy="50" r="3" fill="#FF6A2B"/></svg></div>
+<rect x="24" y="30" width="56" height="12" rx="6" fill="#16181D"/><rect x="86" y="30" width="32" height="12" rx="6" fill="#E7E5DE"/><rect x="124" y="30" width="32" height="12" rx="6" fill="#E7E5DE"/>
+<rect x="24.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="30.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="37.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="43.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="50.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="56.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="63.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="69.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="76.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="82.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="89.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="95.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="102.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="108.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="115.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="121.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="128.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="134.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="141.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="147.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="154.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="160.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="167.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="173.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/>
+<rect x="24" y="86" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="92" y="86" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="156" y="86" width="20" height="4" rx="2" fill="#E7E5DE"/>
+<path d="M60 76 v10" stroke="#FF5A36" stroke-width="2" stroke-linecap="round"/><circle cx="60" cy="50" r="3" fill="#FF5A36"/></svg></div>
       <span class="flow-n">03</span>
       <p class="strong">Коли саме без світла</p>
       <p class="muted">Графік вашої черги на сьогодні й завтра по годинах. Група запам'ятовується лише у вашому браузері.</p>
     </a>
     <a class="flow-step" href="#charge">
       <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<rect x="18" y="14" width="164" height="92" rx="16" fill="#2B3852"/>
-<path d="M18 70 C60 58 80 88 120 72 S170 52 182 60" stroke="#3E5378" stroke-width="10" fill="none"/>
-<path d="M70 14 L84 106 M130 14 L118 106 M18 40 H182" stroke="#36486A" stroke-width="3" fill="none"/>
-<circle cx="40" cy="30" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="52" cy="52" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="96" cy="34" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="108" cy="58" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="150" cy="30" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="160" cy="84" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="44" cy="88" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="140" cy="64" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="98" cy="90" r="2.6" fill="#DCE4F5" fill-opacity=".6"/><circle cx="166" cy="46" r="2.6" fill="#DCE4F5" fill-opacity=".6"/>
-<circle cx="62" cy="40" r="5" fill="#FFD43B" stroke="#1F2A40" stroke-width="1.5"/><circle cx="124" cy="46" r="5" fill="#FFD43B" stroke="#1F2A40" stroke-width="1.5"/><circle cx="88" cy="74" r="5" fill="#FFD43B" stroke="#1F2A40" stroke-width="1.5"/><circle cx="150" cy="76" r="5" fill="#FFD43B" stroke="#1F2A40" stroke-width="1.5"/>
-<circle cx="104" cy="60" r="7" fill="#2152E8" stroke="#fff" stroke-width="3"/></svg></div>
+<rect x="18" y="14" width="164" height="92" rx="16" fill="#2A2C31"/>
+<path d="M18 70 C60 58 80 88 120 72 S170 52 182 60" stroke="#3B3E45" stroke-width="10" fill="none"/>
+<path d="M70 14 L84 106 M130 14 L118 106 M18 40 H182" stroke="#34363C" stroke-width="3" fill="none"/>
+<circle cx="40" cy="30" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="52" cy="52" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="96" cy="34" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="108" cy="58" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="150" cy="30" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="160" cy="84" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="44" cy="88" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="140" cy="64" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="98" cy="90" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="166" cy="46" r="2.6" fill="#E8E6DF" fill-opacity=".6"/>
+<circle cx="62" cy="40" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/><circle cx="124" cy="46" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/><circle cx="88" cy="74" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/><circle cx="150" cy="76" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/>
+<circle cx="104" cy="60" r="7" fill="#16181D" stroke="#fff" stroke-width="3"/></svg></div>
       <span class="flow-n">04</span>
       <p class="strong">Де зарядитися</p>
-      <p class="muted">Пункти незламності КМДА — жовті, кафе й ТЦ — світлі. «Поруч зі мною» покаже п'ять найближчих.</p>
+      <p class="muted">Пункти незламності КМДА — лаймові, кафе й ТЦ — світлі. «Поруч зі мною» покаже п'ять найближчих.</p>
     </a>
     <a class="flow-step" href="#accuracy">
-      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true"><rect x="30" y="34" width="9" height="46" rx="4.5" fill="#FF6A2B"/><circle cx="34.5" cy="94" r="3" fill="#0E1B3D"/><rect x="45" y="28" width="9" height="52" rx="4.5" fill="#FF6A2B"/><circle cx="49.5" cy="94" r="3" fill="#0E1B3D"/><rect x="60" y="66" width="9" height="14" rx="4.5" fill="#9CB8FF"/><rect x="75" y="70" width="9" height="10" rx="4.5" fill="#9CB8FF"/><rect x="90" y="44" width="9" height="36" rx="4.5" fill="#FFD43B"/><circle cx="94.5" cy="94" r="3" fill="#0E1B3D"/><rect x="105" y="32" width="9" height="48" rx="4.5" fill="#FF6A2B"/><circle cx="109.5" cy="94" r="3" fill="#0E1B3D"/><rect x="120" y="36" width="9" height="44" rx="4.5" fill="#FF6A2B"/><circle cx="124.5" cy="94" r="3" fill="#0E1B3D"/><rect x="135" y="68" width="9" height="12" rx="4.5" fill="#9CB8FF"/><rect x="150" y="62" width="9" height="18" rx="4.5" fill="#9CB8FF"/><rect x="165" y="70" width="9" height="10" rx="4.5" fill="#9CB8FF"/><rect x="30" y="16" width="70" height="7" rx="3.5" fill="#0E1B3D"/><rect x="30" y="28" width="44" height="5" rx="2.5" fill="#E3EAF8"/></svg></div>
+      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true"><rect x="30" y="34" width="9" height="46" rx="4.5" fill="#FF5A36"/><circle cx="34.5" cy="94" r="3" fill="#16181D"/><rect x="45" y="28" width="9" height="52" rx="4.5" fill="#FF5A36"/><circle cx="49.5" cy="94" r="3" fill="#16181D"/><rect x="60" y="66" width="9" height="14" rx="4.5" fill="#D4F34A"/><rect x="75" y="70" width="9" height="10" rx="4.5" fill="#D4F34A"/><rect x="90" y="44" width="9" height="36" rx="4.5" fill="#FFB547"/><circle cx="94.5" cy="94" r="3" fill="#16181D"/><rect x="105" y="32" width="9" height="48" rx="4.5" fill="#FF5A36"/><circle cx="109.5" cy="94" r="3" fill="#16181D"/><rect x="120" y="36" width="9" height="44" rx="4.5" fill="#FF5A36"/><circle cx="124.5" cy="94" r="3" fill="#16181D"/><rect x="135" y="68" width="9" height="12" rx="4.5" fill="#D4F34A"/><rect x="150" y="62" width="9" height="18" rx="4.5" fill="#D4F34A"/><rect x="165" y="70" width="9" height="10" rx="4.5" fill="#D4F34A"/><rect x="30" y="16" width="70" height="7" rx="3.5" fill="#16181D"/><rect x="30" y="28" width="44" height="5" rx="2.5" fill="#E7E5DE"/></svg></div>
       <span class="flow-n">05</span>
       <p class="strong">Чи можна вірити</p>
       <p class="muted">Кожен прогноз перевіряємо після того, як день минув. Показуємо і влучання, і промахи.</p>
@@ -277,7 +278,7 @@
   </div>
 
   <h3 class="sub">Що робити з прогнозом</h3>
-  <div class="acts"><div class="act"><span class="act-bar" style="background:#9CB8FF"></span><p class="strong">Низький <span class="muted small">· до 25%</span></p><p class="muted">Плануйте день за своїм графіком. Павербанк — як завжди.</p></div><div class="act"><span class="act-bar" style="background:#FFD43B"></span><p class="strong">Середній <span class="muted small">· 25–60%</span></p><p class="muted">Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн.</p></div><div class="act"><span class="act-bar" style="background:#FF6A2B"></span><p class="strong">Високий <span class="muted small">· понад 60%</span></p><p class="muted">Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг. Подивіться найближчі пункти незламності.</p></div></div>
+  <div class="acts"><div class="act"><span class="act-bar" style="background:#D4F34A"></span><p class="strong">Низький <span class="muted small">· до 25%</span></p><p class="muted">Плануйте день за своїм графіком. Павербанк — як завжди.</p></div><div class="act"><span class="act-bar" style="background:#FFB547"></span><p class="strong">Середній <span class="muted small">· 25–60%</span></p><p class="muted">Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн.</p></div><div class="act"><span class="act-bar" style="background:#FF5A36"></span><p class="strong">Високий <span class="muted small">· понад 60%</span></p><p class="muted">Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг. Подивіться найближчі пункти незламності.</p></div></div>
 
   <h3 class="sub">Про проєкт</h3>
   <div class="row tight">

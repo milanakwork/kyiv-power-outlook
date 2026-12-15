@@ -5,12 +5,12 @@
 
   // М'які кольори, що добре видно на темно-синій карті й не ріжуть око.
   var KINDS = {
-    mall:   { label: "ТРЦ і магазини",   color: "#8FB3FF" },
+    mall:   { label: "ТРЦ і магазини",   color: "#C9E45A" },
     cafe:   { label: "Кафе й ресторани", color: "#FFAE8F" },
-    public: { label: "Громадські місця", color: "#FFE29A" },
+    public: { label: "Громадські місця", color: "#FFD9A0" },
     edu:    { label: "Заклади освіти",   color: "#C9C2F2" },
     fuel:   { label: "АЗС",              color: "#9EE0CB" },
-    other:  { label: "Інше",             color: "#B7BFD3" }
+    other:  { label: "Інше",             color: "#BDBBB4" }
   };
   var state = { kind: "all", allday: false, official: false, me: null };
   var map, layer, places = [], extra = [];
@@ -85,12 +85,12 @@
     // Спершу непевні (порожнисті кільця), зверху — офіційні (суцільні точки)
     v.extra.forEach(function (p) {
       L.circleMarker([p.lat, p.lon], {
-        radius: 3.2, stroke: false, fillColor: "#DCE4F5", fillOpacity: 0.55
+        radius: 3.2, stroke: false, fillColor: "#E8E6DF", fillOpacity: 0.55
       }).bindPopup(popup(p)).addTo(layer);
     });
     v.official.forEach(function (p) {
       L.circleMarker([p.lat, p.lon], {
-        radius: 5.5, color: "#1F2A40", weight: 1.5, fillColor: "#FFD43B", fillOpacity: 1
+        radius: 4.5, color: "#1B1C20", weight: 1.2, fillColor: "#D4F34A", fillOpacity: 0.92
       }).bindPopup(popup(p)).addTo(layer);
     });
     var n = v.official.length, m = v.extra.length;

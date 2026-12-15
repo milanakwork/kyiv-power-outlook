@@ -3,20 +3,20 @@
   "use strict";
   var TZ = "Europe/Kyiv";
   var LEVEL = {
-    low: { label: "Низький", lower: "низький", ring: "#6E95FF", text: "#2152E8", bar: "#C7D6FF", box: "#EEF4FF",
+    low: { label: "Низький", lower: "низький", ring: "#B5D62A", text: "#4A5A00", bar: "#E4F59A", box: "#F2F8DC",
       note: "Найімовірніше, світло вимикатимуть лише в ці години." },
-    medium: { label: "Середній", lower: "середній", ring: "#FFD43B", text: "#946200", bar: "#FFD43B", box: "#FFF8DB",
+    medium: { label: "Середній", lower: "середній", ring: "#FFB547", text: "#8A4B00", bar: "#FFB547", box: "#FFF1DC",
       note: "Можливі відключення й у «сірі» години. Тримайте пристрої зарядженими." },
-    high: { label: "Високий", lower: "високий", ring: "#FF6A2B", text: "#C2410C", bar: "#FF6A2B", box: "#FFF4EC",
+    high: { label: "Високий", lower: "високий", ring: "#FF5A36", text: "#C2410C", bar: "#FF5A36", box: "#FFF4EC",
       note: "Світло можуть вимкнути й у «сірі» години. Плануйте важливе з запасом." }
   };
   var ICONS = {
     alerts: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
-    weather: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>',
-    schedule: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E1B3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
-    official: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2152E8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6h6v6"/></svg>',
+    weather: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>',
+    schedule: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+    official: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6h6v6"/></svg>',
     damage: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6"/><path d="M5 12H2M22 12h-3"/><circle cx="12" cy="14" r="6"/></svg>',
-    emergency: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FFD43B" stroke="#C2410C" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>'
+    emergency: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#FFB547" stroke="#C2410C" stroke-width="1.6" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>'
   };
 
   function $(id) { return document.getElementById(id); }
