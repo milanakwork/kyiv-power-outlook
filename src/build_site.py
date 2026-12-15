@@ -17,7 +17,7 @@ from pathlib import Path
 
 from src import config, db
 from src.collectors.common import iso, utc_now
-from src.forecast import model
+from src.forecast import backtest, model
 
 log = logging.getLogger("build_site")
 SITE_SRC = config.ROOT / "site"
@@ -76,6 +76,7 @@ def build(out: Path, save: bool) -> dict:
             "weather": {"t_min": fc["signals"]["t_min"], "t_max": fc["signals"]["t_max"]},
             "schedule": schedules(conn),
             "track": model.track_record(conn, today),
+            "backtest": backtest.run(conn),
             "sources": {"sirens_last": sirens_last},
         }
     if out.exists():

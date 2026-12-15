@@ -111,15 +111,16 @@
   <div class="head">
     <div>
       <h2>Наскільки можна вірити</h2>
-      <p class="muted">Ми записуємо кожен прогноз наперед, а наступного дня перевіряємо, що сталося. Нижче — усі останні 30 днів: і вдалі, і невдалі.</p>
+      <p class="muted">Ми записуємо кожен прогноз наперед, а наступного дня перевіряємо, що сталося. Показуємо всі дні підряд — і вдалі, і невдалі.</p>
     </div>
   </div>
-  <div class="days" id="days"></div>
-  <p class="muted small">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
   <p id="track-empty" class="empty" hidden></p>
+  <h3 id="days-title" class="sub">Останні 30 днів наживо</h3>
+  <div class="days" id="days"></div>
+  <p class="muted small" id="days-legend">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
   <div class="row tight">
     <div class="box"><p class="muted small">Попередили вчасно</p><p class="num" id="t-caught">—</p><p class="muted small" id="t-caught-sub"></p></div>
-    <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false">—</p><p class="muted small">Казали «високий», а світло вимикали лише за графіком.</p></div>
+    <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false">—</p><p class="muted small" id="t-false-sub">Попереджали (середній чи високий ризик), а світло вимикали лише за графіком.</p></div>
     <div class="box"><p class="muted small">Чи краще за просте правило</p><p class="num" id="t-base">—</p><p class="muted small" id="t-base-sub">Правило: «завтра буде як сьогодні».</p></div>
   </div>
   <div class="learn">

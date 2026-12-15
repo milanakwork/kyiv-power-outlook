@@ -30,6 +30,9 @@ YASNO_URL = os.getenv(
 KYIV_LAT = float(os.getenv("KYIV_LAT", "50.45"))
 KYIV_LON = float(os.getenv("KYIV_LON", "30.52"))
 OPEN_METEO_URL = os.getenv("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
+# Архів прогнозів (не фактичної погоди): для бектесту без підглядання в майбутнє.
+OPEN_METEO_HIST_URL = os.getenv(
+    "OPEN_METEO_HIST_URL", "https://historical-forecast-api.open-meteo.com/v1/forecast")
 
 ALERTS_TOKEN = os.getenv("ALERTS_TOKEN") or None  # з'явиться після заявки на alerts.in.ua
 ALERTS_API = os.getenv("ALERTS_API", "https://api.alerts.in.ua")

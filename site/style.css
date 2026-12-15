@@ -96,6 +96,8 @@ main { display: flex; flex-direction: column; gap: 20px; }
 .days .pt { width: 8px; height: 8px; border-radius: 50%; }
 .days .pt.yes { background: var(--ink); }
 .dot-dark { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); vertical-align: middle; }
+.sub { margin: 0; font-family: Unbounded, sans-serif; font-weight: 600; font-size: 16px; letter-spacing: -0.02em; }
+.days .bar.miss { outline: 2px solid var(--ink); outline-offset: 1px; }
 .empty { padding: 14px 18px; border-radius: 16px; background: #EEF4FF; font-size: 14px; }
 #accuracy .box .num { font-size: 26px; margin: 6px 0; }
 .learn { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; border-radius: 20px; background: var(--ink); color: #fff; padding: 20px 24px; }

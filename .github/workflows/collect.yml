@@ -25,7 +25,7 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -55,6 +55,16 @@ jobs:
       - name: Звіт «що зібрано»
         if: always()
         run: python -m src.report --out data/REPORT.md > /dev/null
+
+      # Історія «що було насправді» зі зведень Міненерго: завантажуємо один раз
+      # (архів буває недоступний — тоді спробуємо наступного запуску), а мітки
+      # з правила й ручних поправок перераховуємо щоразу.
+      - name: Історія зі зведень Міненерго
+        if: always()
+        run: |
+          n=$(python -c "from src import db; print(db.connect().execute('SELECT COUNT(*) FROM reports_raw').fetchone()[0])")
+          if [ "$n" = "0" ]; then python -m src.collectors.reports 2026-01 2026-02 || echo "архів недоступний, спробуємо пізніше"; fi
+          python -m src.processing.outcomes_from_reports
 
       # --save записує прогноз у базу ДО того, як стане відомий результат:
       # саме так його потім можна чесно перевірити.

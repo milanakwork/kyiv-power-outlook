@@ -145,8 +145,12 @@ def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
         (since, first_id or -1),
     ).fetchone()[0]
 
+    # Екстрені сьогодні: наш збір YASNO, а для минулих днів — таблиця outcomes
+    # (зведення Міненерго й ручні мітки). Так бектест бачить те саме, що й наживо.
     o = outcome_for_day(conn, today)
-    sig.emergency_today = bool(o and o["emergency"])
+    row = conn.execute("SELECT emergency_flag FROM outcomes WHERE date = ?",
+                       (today.isoformat(),)).fetchone()
+    sig.emergency_today = bool((o and o["emergency"]) or (row and row[0]))
     return sig
 
 
