@@ -24,6 +24,7 @@
     <a href="#schedule">Мій графік</a>
     <a href="#accuracy">Точність</a>
     <a href="#how">Як це працює</a>
+    <a href="#about">Про сайт</a>
   </nav>
   <div class="status">
     <span class="dot" aria-hidden="true"></span>
@@ -133,11 +134,53 @@
 
 <section id="how">
   <h2>Як це працює</h2>
-  <div class="row">
+  <div class="steps">
     <div class="card step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 30 хвилин: графіки YASNO і прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
     <div class="card step"><span class="n">02</span><p class="strong">Рахуємо</p><p class="muted">Поки даних мало, працює прозора формула: тривоги минулої доби, мороз уночі, зміни графіка й екстрені відключення сьогодні. Потім її замінить навчена модель.</p></div>
     <div class="card step"><span class="n">03</span><p class="strong">Пояснюємо</p><p class="muted">Три причини й порада складаються з тих самих чисел, що й прогноз. Нічого не вигадується.</p></div>
     <div class="card step"><span class="n">04</span><p class="strong">Перевіряємо</p><p class="muted">Кожен прогноз зберігається до того, як стане відомо, що сталося, і потім порівнюється з фактом.</p></div>
+  </div>
+</section>
+<section id="about" class="card about">
+  <div class="head">
+    <div>
+      <h2>Про сайт</h2>
+      <p class="lead">Kyiv Power Outlook — неофіційний дослідницький проєкт. Щодня ми оцінюємо, чи втримається завтра графік відключень у Києві, пояснюємо чому і відкрито показуємо, як часто вгадуємо.</p>
+    </div>
+  </div>
+  <div class="row tight">
+    <div class="box">
+      <p class="strong">Навіщо</p>
+      <p class="muted">YASNO показує графік, а міські сервіси — стан енергосистеми зараз. Але ніхто не каже, наскільки завтрашньому графіку можна вірити і чому. Ми пробуємо відповісти на це питання ймовірністю з поясненням.</p>
+    </div>
+    <div class="box">
+      <p class="strong">Що сайт робить</p>
+      <ul>
+        <li>оцінює ризик відключень понад графік на завтра для всього Києва;</li>
+        <li>пояснює оцінку трьома причинами з реальних чисел;</li>
+        <li>показує графік вашої групи з YASNO;</li>
+        <li>перевіряє кожен прогноз після того, як день минув.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <p class="strong">Чого сайт не робить</p>
+      <ul>
+        <li>не прогнозує атак — лише можливі наслідки для світла;</li>
+        <li>не є офіційним джерелом і не замінює ДТЕК, YASNO чи Укренерго;</li>
+        <li>не збирає даних про вас: без реєстрації й куків, обрана група зберігається лише у вашому браузері.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="row tight">
+    <div class="box stage">
+      <p class="strong">Де проєкт зараз</p>
+      <p class="muted">Дані збираємо з 15 грудня 2026 року. Поки прогноз рахує прозора формула. Навчену модель увімкнемо, коли перевіримо історію екстрених відключень зі зведень Міненерго і модель обжене просте правило «завтра як сьогодні». Якщо не обжене — так і напишемо.</p>
+    </div>
+    <div class="box">
+      <p class="strong">Відкритий код і дані</p>
+      <p class="muted">Це портфоліо-проєкт: повний цикл від збору даних до цієї сторінки. Код, план і всі зібрані дані відкриті.</p>
+      <p class="links"><a href="https://github.com/milanakwork/kyiv-power-outlook" rel="noopener">Код на GitHub</a> · <a href="https://github.com/milanakwork/kyiv-power-outlook/blob/main/docs/plan.pdf" rel="noopener">План проєкту</a> · <a href="https://github.com/milanakwork/kyiv-power-outlook/blob/data/REPORT.md" rel="noopener">Що зібрано</a></p>
+    </div>
   </div>
 </section>
 </main>
@@ -153,6 +196,7 @@
   <a href="#schedule">Мій графік</a>
   <a href="#accuracy">Точність</a>
   <a href="#how">Як працює</a>
+  <a href="#about">Про сайт</a>
 </nav>
 
 <!-- data.js створює src/build_site.py: так сторінка працює і з диска (file://), де fetch заборонений -->
