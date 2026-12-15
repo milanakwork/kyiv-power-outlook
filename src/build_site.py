@@ -81,7 +81,10 @@ def build(out: Path, save: bool) -> dict:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE_SRC, out)
-    (out / "data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    payload = json.dumps(data, ensure_ascii=False, indent=1)
+    (out / "data.json").write_text(payload, encoding="utf-8")
+    # Та сама копія як скрипт: сторінка працює, навіть якщо відкрити файл з диска.
+    (out / "data.js").write_text(f"window.KPO_DATA = {payload};\n", encoding="utf-8")
     log.info("сайт: %s, прогноз %s %.0f%% на %s", out, fc["level"], fc["probability"] * 100,
              fc["target_date"])
     return data

@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS reports_raw (
     file_path    TEXT,
     text         TEXT
 );
+-- Одне зведення на дату: повторне завантаження оновлює рядок, а не дублює.
+CREATE UNIQUE INDEX IF NOT EXISTS reports_raw_date ON reports_raw (report_date);
 
 CREATE TABLE IF NOT EXISTS events (
     id                INTEGER PRIMARY KEY,

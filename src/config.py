@@ -42,6 +42,10 @@ SIRENS_URL = os.getenv(
     "main/datasets/official_data_en.csv",
 )
 SIRENS_REGION = os.getenv("SIRENS_REGION", "Kyiv City")
+# Зведення Міненерго «Ситуація в енергосистемі» (PDF). Список адрес беремо з
+# відкритого індексу Wayback Machine, бо каталог на сайті закритий перевіркою «чи ви не бот».
+MEV_FILES_PREFIX = "mev.gov.ua/sites/default/files/"
+WAYBACK_CDX = os.getenv("WAYBACK_CDX", "https://web.archive.org/cdx/search/cdx")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 TIMEZONE = "Europe/Kyiv"

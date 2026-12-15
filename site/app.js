@@ -132,15 +132,25 @@
     ids.forEach(function (id) { io.observe($(id)); });
   }
 
-  fetch("data.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+  function load() {
+    // На GitHub Pages беремо свіжий data.json; з диска fetch заборонений, тож
+    // спершу пробуємо його, а якщо не вийшло — копію з data.js.
+    return fetch("data.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(function (e) { if (window.KPO_DATA) return window.KPO_DATA; throw e; });
+  }
+
+  load().then(function (d) {
     renderHeader(d);
     renderForecast(d.forecast);
     renderSchedule(d.schedule, d.forecast);
     renderTrack(d.track);
     renderWeather(d.weather);
     spy();
-  }).catch(function () {
+  }).catch(function (err) {
+    console.error(err);
     $("updated").textContent = "Не вдалося завантажити дані";
     $("level").textContent = "Немає даних";
+    $("hint").textContent = "Дані ще не зібрані. Запустіть «python -m src.build_site», а потім відкрийте _site/index.html.";
   });
 })();
