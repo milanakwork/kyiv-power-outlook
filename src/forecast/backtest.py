@@ -25,10 +25,12 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from src import config, db
 from src.collectors.common import FetchError, fetch
-from src.forecast import model
+from src.forecast import logreg, model
 
 log = logging.getLogger(__name__)
-ISSUED_MARK = "hist"  # позначка в weather_daily: прогноз з архіву Open-Meteo
+ISSUED_MARK = "hist"
+VERIFIED = {"manual", "mev_rule_v2", "yasno"}
+MIN_TRAIN = 60  # позначка в weather_daily: прогноз з архіву Open-Meteo
 
 
 def backfill_weather(conn, start: date, end: date) -> int:
@@ -73,8 +75,10 @@ def metrics(days: list[dict], key: str) -> dict:
 
 
 def run(conn) -> dict:
-    outcomes = {r[0]: r[1] for r in conn.execute(
-        "SELECT date, emergency_flag FROM outcomes WHERE emergency_flag IS NOT NULL ORDER BY date")}
+    rows = conn.execute("SELECT date, emergency_flag, source FROM outcomes"
+                        " WHERE emergency_flag IS NOT NULL ORDER BY date").fetchall()
+    outcomes = {r[0]: r[1] for r in rows}
+    source = {r[0]: r[2] for r in rows}
     if not outcomes:
         return {"days": [], "n": 0}
     dates = sorted(date.fromisoformat(d) for d in outcomes)
@@ -83,7 +87,7 @@ def run(conn) -> dict:
     except (FetchError, KeyError, ValueError) as exc:  # без погоди бектест усе одно має сенс
         log.warning("архів погоди недоступний: %s", exc)
 
-    days = []
+    days, feats = [], {}
     for d in dates:
         prev = (d - timedelta(days=1)).isoformat()
         if prev not in outcomes:
@@ -91,18 +95,40 @@ def run(conn) -> dict:
         now = datetime.combine(d - timedelta(days=1), time(20), model.KYIV).astimezone(timezone.utc)
         sig = model.signals(conn, now)
         p, _ = model.score(sig)
+        feats[d.isoformat()] = logreg.features(sig)
         actual = int(outcomes[d.isoformat()])
         days.append({
             "date": d.isoformat(), "actual": actual,
             "start": bool(actual and not outcomes[prev]),
             "inertia": float(outcomes[prev]), "formula": round(p, 3),
             "level": model.level_of(p),
+            # перевірено людиною (або наш власний збір) — чи попередня мітка правила Укренерго
+            "verified": source[d.isoformat()] in VERIFIED and source[prev] in VERIFIED,
         })
+    # Walk-forward: модель на день D вчиться лише на днях до D−2 включно
+    # (результат D−1 увечері D−1 ще не остаточний), мінімум MIN_TRAIN днів і 2 епізоди.
+    last_w = None
+    for i, x in enumerate(days):
+        train = [y for y in days[:i] if y["date"] <= (date.fromisoformat(x["date"]) - timedelta(days=2)).isoformat()]
+        starts = sum(1 for y in train if y["start"])
+        if len(train) < MIN_TRAIN or starts < 2:
+            x["model"] = None
+            continue
+        m = logreg.Model().fit([feats[y["date"]] for y in train], [y["actual"] for y in train])
+        x["model"] = round(m.predict(feats[x["date"]]), 3)
+        last_w = m.weights()
+    scored = [x for x in days if x["model"] is not None]
+    ver = [x for x in days if x["verified"]]
     result = {
         "n": len(days),
         "period": [days[0]["date"], days[-1]["date"]] if days else None,
         "inertia": metrics(days, "inertia"),
         "formula": metrics(days, "formula"),
+        "verified": {"n": len(ver), "inertia": metrics(ver, "inertia"), "formula": metrics(ver, "formula")},
+        # Порівняння на однакових днях: там, де модель уже мала на чому вчитися
+        "model_compare": {"n": len(scored), "period": [scored[0]["date"], scored[-1]["date"]] if scored else None,
+                          "inertia": metrics(scored, "inertia"), "formula": metrics(scored, "formula"),
+                          "model": metrics(scored, "model"), "weights": last_w},
         "model_version": model.MODEL_VERSION,
         "days": days,
     }
@@ -115,12 +141,28 @@ def main() -> int:
         r = run(conn)
     print(f"Бектест: {r['n']} днів, {r.get('period')}")
     print(f"{'':12}{'recall':>8}{'precision':>11}{'Brier':>8}{'хибні':>7}{'початки':>10}")
+    print("усі дні (з попередніми мітками Укренерго):")
     for k in ("inertia", "formula"):
         m = r.get(k) or {}
         if not m:
             continue
         print(f"{k:12}{str(m['recall']):>8}{str(m['precision']):>11}{str(m['brier']):>8}"
               f"{m['false_alarms']:>7}{m['starts_caught']:>6}/{m['starts']}")
+    v = r.get("verified") or {}
+    print(f"лише перевірені: {v.get('n')} днів")
+    for k in ("inertia", "formula"):
+        m = v.get(k) or {}
+        if m:
+            print(f"{k:12}{str(m['recall']):>8}{str(m['precision']):>11}{str(m['brier']):>8}"
+                  f"{m['false_alarms']:>7}{m['starts_caught']:>6}/{m['starts']}")
+    mc = r.get("model_compare") or {}
+    print(f"навчена модель проти інших, {mc.get('n')} днів {mc.get('period')}:")
+    for k in ("inertia", "formula", "model"):
+        m = mc.get(k) or {}
+        if m:
+            print(f"{k:12}{str(m['recall']):>8}{str(m['precision']):>11}{str(m['brier']):>8}"
+                  f"{m['false_alarms']:>7}{m['starts_caught']:>6}/{m['starts']}")
+    print("ваги:", mc.get("weights"))
     (config.DATA_DIR / "backtest.json").write_text(
         json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0

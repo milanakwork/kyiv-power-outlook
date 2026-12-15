@@ -98,6 +98,13 @@ main { display: flex; flex-direction: column; gap: 20px; }
 .dot-dark { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); vertical-align: middle; }
 .sub { margin: 0; font-family: Unbounded, sans-serif; font-weight: 600; font-size: 16px; letter-spacing: -0.02em; }
 .days .bar.miss { outline: 2px solid var(--ink); outline-offset: 1px; }
+#compare { display: flex; flex-direction: column; gap: 10px; }
+.tbl { overflow-x: auto; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+.tbl th, .tbl td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--track); }
+.tbl thead th { font-size: 12px; color: var(--grey); font-weight: 600; }
+.tbl tbody th { font-weight: 700; }
+.tbl tbody th .small { display: block; font-weight: 400; }
 .empty { padding: 14px 18px; border-radius: 16px; background: #EEF4FF; font-size: 14px; }
 #accuracy .box .num { font-size: 26px; margin: 6px 0; }
 .learn { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; border-radius: 20px; background: var(--ink); color: #fff; padding: 20px 24px; }

@@ -2,8 +2,14 @@
 
 Зведення Міненерго є лише за січень–лютий 2026. Укренерго ж протягом року
 окремо повідомляє, коли «у Києві застосовані аварійні відключення» і коли їх
-«скасовано». Правило лише ЗНАХОДИТЬ такі дні; у таблицю outcomes вони потрапляють
-тільки після перевірки людиною (через docs/label_overrides.csv).
+«скасовано».
+
+Правило ukrenergo_rule_v1 (ПОПЕРЕДНІ мітки, доки людина не перевірить таблицю):
+- у день є допис про аварійні в Києві (або про їх скасування — отже, зранку вони діяли) → 1;
+- у день Укренерго щось публікував, але про аварійні в Києві нічого → 0
+  (ПРИПУЩЕННЯ: про екстрені в столиці Укренерго повідомляє завжди);
+- у день дописів не було → невідомо, день пропускаємо.
+Перевірені людиною мітки (manual), зведення Міненерго й наш збір YASNO правило не перезаписує.
 
     python -m src.processing.outcomes_from_telegram --since 2026-02-20 --review docs/label_review_ukrenergo.csv
 """
@@ -67,6 +73,37 @@ def candidates(conn: sqlite3.Connection, since: str, until: str | None = None) -
     return out
 
 
+RULE_VERSION = "ukrenergo_rule_v1"
+
+
+def apply(conn: sqlite3.Connection, since: str, until: str) -> dict:
+    found = {r["date"]: r for r in candidates(conn, since, until) if r["hits"]}
+    posted = set()
+    for (ts,) in conn.execute("SELECT posted_at FROM tg_posts WHERE channel = 'Ukrenergo' AND posted_at >= ?", (since,)):
+        posted.add(datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(KYIV_TZ).date().isoformat())
+    counts = {1: 0, 0: 0}
+    d, end = date.fromisoformat(since), date.fromisoformat(until)
+    while d <= end:
+        key = d.isoformat()
+        d += timedelta(days=1)
+        if key in found:
+            flag, note = 1, found[key]["hits"][0]["quote"]
+        elif key in posted:
+            flag, note = 0, "Укренерго публікував дописи, про аварійні в Києві — нічого"
+        else:
+            continue
+        counts[flag] += 1
+        conn.execute(
+            "INSERT INTO outcomes (date, regime, emergency_flag, source, note) VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(date) DO UPDATE SET regime=excluded.regime, emergency_flag=excluded.emergency_flag,"
+            " source=excluded.source, note=excluded.note"
+            " WHERE outcomes.source NOT IN ('yasno', 'manual', 'mev_rule_v1', 'mev_rule_v2')",
+            (key, "emergency" if flag else "schedule", flag, RULE_VERSION, note[:500]),
+        )
+    conn.commit()
+    return {"emergency": counts[1], "schedule": counts[0]}
+
+
 def write_review(rows: list[dict], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8-sig") as f:  # -sig: Excel відкриє кирилицю
@@ -84,9 +121,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="2026-02-20")
     ap.add_argument("--until")
-    ap.add_argument("--review", type=Path, required=True)
+    ap.add_argument("--review", type=Path)
+    ap.add_argument("--apply", action="store_true", help="записати попередні мітки в outcomes")
     a = ap.parse_args()
+    until = a.until or (datetime.now(KYIV_TZ).date() - timedelta(days=1)).isoformat()
     with db.connect() as c:
-        rows = candidates(c, a.since, a.until)
-    write_review(rows, a.review)
-    log.info("для перевірки: %d днів → %s", len(rows), a.review)
+        if a.apply:
+            log.info("попередні мітки (%s): %s", RULE_VERSION, apply(c, a.since, until))
+        if a.review:
+            rows = candidates(c, a.since, until)
+            write_review(rows, a.review)
+            log.info("для перевірки: %d днів → %s", len(rows), a.review)

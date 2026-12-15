@@ -66,6 +66,8 @@ jobs:
             python -m src.collectors.reports 2026-01 2026-02 || echo "архів недоступний, спробуємо завтра"
           fi
           python -m src.processing.outcomes_from_reports
+          # Попередні мітки з повідомлень Укренерго (після лютого), доки людина не перевірить
+          python -m src.processing.outcomes_from_telegram --since 2026-02-20 --apply
           # Історія дописів Укренерго (для бектесту) — один раз
           if python -c "from src import db; raise SystemExit(0 if db.connect().execute('SELECT COUNT(*) FROM tg_posts').fetchone()[0] < 300 else 1)"; then
             python -m src.collectors.telegram --backfill 2026-01-01 || echo "Telegram недоступний, спробуємо пізніше"

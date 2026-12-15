@@ -33,3 +33,29 @@ def test_run_walk_forward(tmp_path, monkeypatch):
     # прогноз на 10-те робиться ввечері 9-го: формула знає, що 9-го були екстрені
     assert got["2026-01-10"]["formula"] > got["2026-01-09"]["formula"]
     assert r["inertia"]["recall"] == 0.5 and r["inertia"]["starts_caught"] == 0
+
+
+def test_logreg_learns_a_clear_signal():
+    from src.forecast import logreg
+    X = [[1.0, 0.0]] * 20 + [[0.0, 0.0]] * 80
+    y = [1] * 18 + [0] * 2 + [1] * 2 + [0] * 78
+    m = logreg.Model().fit(X, y)
+    assert m.predict([1.0, 0.0]) > 0.6 > 0.2 > m.predict([0.0, 0.0])
+
+
+def test_provisional_labels_do_not_override_verified(tmp_path):
+    from src.collectors import telegram
+    from src.processing import outcomes_from_telegram as t
+    conn = db.connect(tmp_path / "t.db")
+    conn.execute("INSERT INTO outcomes (date, emergency_flag, source) VALUES ('2026-11-04', 0, 'manual')")
+    telegram.store(conn, [
+        {"channel": "Ukrenergo", "post_id": 1, "posted_at": "2026-11-03T14:45:00Z",
+         "text": "У Києві вимушено застосовуються аварійні відключення."},
+        {"channel": "Ukrenergo", "post_id": 2, "posted_at": "2026-11-04T10:00:00Z",
+         "text": "У Києві скасовано аварійні відключення."},
+        {"channel": "Ukrenergo", "post_id": 3, "posted_at": "2026-11-05T10:00:00Z", "text": "Ситуація стабільна."},
+    ])
+    assert t.apply(conn, "2026-11-03", "2026-11-06") == {"emergency": 2, "schedule": 1}
+    got = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT date, emergency_flag, source FROM outcomes")}
+    assert got == {"2026-11-03": (1, "ukrenergo_rule_v1"), "2026-11-04": (0, "manual"),
+                   "2026-11-05": (0, "ukrenergo_rule_v1")}  # 6-го дописів не було — невідомо
