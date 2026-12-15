@@ -78,6 +78,14 @@ def dedupe(extra: list[dict], official: list[dict], metres: float = 40) -> list[
     return keep
 
 
+def _bot_username() -> str | None:
+    p = config.DATA_DIR / "bot" / "public.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8")).get("username") if p.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
 def build(out: Path, save: bool) -> dict:
     now = utc_now()
     today = now.astimezone(model.KYIV).date()
@@ -107,6 +115,8 @@ def build(out: Path, save: bool) -> dict:
             "backtest": bt,
             "week": week,
             "news": news_mod.latest(conn, now),
+            # ім'я Telegram-бота пише src/bot/run.py після першого запуску з токеном
+            "bot": _bot_username(),
             "sources": {"sirens_last": sirens_last},
         }
         places = places_mod.load(conn)

@@ -399,3 +399,24 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 .map-cl { display: grid; place-items: center; border-radius: 50%; background: rgba(232, 230, 223, .78); color: #16181D;
   font: 600 12px/1 Inter, system-ui, sans-serif; box-shadow: 0 0 0 4px rgba(232, 230, 223, .22); cursor: pointer; }
 .map-cl.off { background: #D4F34A; box-shadow: 0 0 0 4px rgba(212, 243, 74, .28), inset 0 0 0 1.2px #1B1C20; font-size: 13px; }
+
+/* вікна зі світлом */
+.lw { display: flex; flex-direction: column; gap: 12px; margin: 18px 0 6px; }
+.lw-plan { margin: 0; font-size: 15px; line-height: 1.5; }
+.lw-warn { display: block; margin-top: 4px; color: #8A4B00; font-size: 14px; }
+.lw-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.lw-i { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--track); }
+.lw-i.best { background: #D4F34A; }
+.lw-i.past { opacity: .45; }
+.lw-t { font-size: 18px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.lw-d { font-size: 13px; color: var(--grey); } .lw-i.best .lw-d { color: #3D4A00; }
+.lw-a { font-size: 13px; line-height: 1.35; }
+@media (max-width: 640px) { .lw-list { grid-template-columns: 1fr 1fr; } .lw-t { font-size: 16px; } }
+
+/* Telegram-сповіщення */
+.tg { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 18px; background: var(--ink); color: #fff; }
+.tg[hidden] { display: none; }
+.tg-ic { flex: none; width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: #D4F34A; color: var(--ink); }
+.tg-txt { flex: 1; min-width: 0; } .tg-txt p { margin: 0; } .tg .muted { color: rgba(255,255,255,.7); }
+.tg-btn { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: #D4F34A; color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
+@media (max-width: 640px) { .tg { flex-wrap: wrap; } .tg-btn { width: 100%; justify-content: center; } }

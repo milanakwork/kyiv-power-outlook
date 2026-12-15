@@ -1,0 +1,124 @@
+"""Бот: шифрування стану, розбір адрес, відповіді, вечірня розсилка й нагадування."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import pytest
+
+from src.bot import address, state
+from src.bot.run import digest, handle, notifications, outages
+
+FC = {"target_date": "2026-12-17", "level": "medium", "probability": 0.31}
+SCHED = {"3.2": {"2026-12-16": [[600, 840], [1320, 1440]], "2026-12-17": [[0, 120], [900, 1140]]}}
+GROUPS = set(SCHED) | {"1.1"}
+
+
+def utc(s):  # київський час → UTC (взимку +2)
+    return datetime.fromisoformat(s + "+02:00").astimezone(timezone.utc)
+
+
+def test_state_roundtrip_and_tamper(tmp_path):
+    p = tmp_path / "s.enc"
+    state.save(p, {"offset": 5, "subs": {"123": {"group": "3.2"}}}, "tok")
+    assert b"3.2" not in p.read_bytes() and b"123" not in p.read_bytes()   # у репозиторії — лише шифр
+    assert state.load(p, "tok")["subs"]["123"]["group"] == "3.2"
+    with pytest.raises(ValueError):
+        state.load(p, "інший токен")
+
+
+def test_address_parse():
+    assert address.parse("вул. Хрещатик, 1") == ("вул. Хрещатик", "1")
+    assert address.parse("просп. Перемоги 37/1") == ("просп. Перемоги", "37/1")
+    assert address.parse("Хрещатик") is None
+    assert address.same("вул. Хрещатик", "хрещатик")
+    assert address.same("бул. Українки Лесі", "бульвар Лесі Українки")       # порядок слів у YASNO інший
+    assert not address.same("вул. Перемоги", "просп. Перемоги")             # тип вулиці важливий
+
+
+def test_lookup_picks_exact_or_offers_choices(monkeypatch):
+    monkeypatch.setattr(address, "streets", lambda q: [{"id": 1, "value": "вул. Хрещатик"}])
+    monkeypatch.setattr(address, "houses", lambda sid, q: [{"id": 7, "value": "1"}, {"id": 8, "value": "1/2"}])
+    monkeypatch.setattr(address, "group", lambda sid, hid: "19.1")
+    assert address.lookup("Хрещатик 1") == {"group": "19.1", "address": "вул. Хрещатик, 1"}
+    monkeypatch.setattr(address, "streets", lambda q: [{"id": 1, "value": "вул. Українки Лесі"}, {"id": 2, "value": "бул. Українки Лесі"}])
+    assert len(address.lookup("Лесі Українки 5")["choices"]) == 2
+    monkeypatch.setattr(address, "houses", lambda sid, q: [{"id": 9, "value": "5"}])
+    assert address.lookup("бульвар Лесі Українки 5")["group"] == "19.1"
+
+
+def test_subscribe_by_group_and_address_without_storing_address():
+    st = {"offset": 0, "subs": {}}
+    now = utc("2026-12-16T18:00")
+    r = handle("3.2", "42", st, GROUPS, now, FC, SCHED)
+    assert st["subs"]["42"]["group"] == "3.2" and "черга 3.2" in r[-1]["text"].lower()
+    assert "Ризик відключень понад графік: <b>середній</b>" in r[-1]["text"]
+    r = handle("Хрещатик 1", "43", st, GROUPS, now, FC, SCHED, lookup=lambda t: {"group": "1.1", "address": "вул. Хрещатик, 1"})
+    assert st["subs"]["43"]["group"] == "1.1" and "Хрещатик" not in str(st["subs"]["43"])
+    assert "немає" in handle("99.9", "44", st, GROUPS, now, FC, SCHED)[0]["text"]
+    handle("/stop", "42", st, GROUPS, now, FC, SCHED)
+    assert "42" not in st["subs"]
+
+
+def test_evening_once_then_on_change():
+    st = {"offset": 0, "subs": {"1": {"group": "3.2", "sent": {}}}}
+    n = notifications(st, utc("2026-12-16T17:00"), FC, SCHED)
+    assert any("Завтра" in m["text"] and "15:00–19:00" in m["text"] for _, m in n)
+    assert not [m for _, m in notifications(st, utc("2026-12-16T17:10"), FC, SCHED) if "Завтра" in m["text"]]
+    changed = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 120], [960, 1200]]}}
+    n = notifications(st, utc("2026-12-16T18:00"), FC, changed)
+    assert any("Графік змінився" in m["text"] for _, m in n)
+
+
+def test_reminder_about_30_min_before_and_silent_at_night():
+    st = {"offset": 0, "subs": {"1": {"group": "3.2", "sent": {"evening": "2026-12-17", "evening_hash": digest(SCHED["3.2"]["2026-12-17"])}}}}
+    assert notifications(st, utc("2026-12-16T09:00"), FC, SCHED) == []            # за годину — рано
+    n = notifications(st, utc("2026-12-16T09:32"), FC, SCHED)
+    assert len(n) == 1 and "О 10:00 (через 28 хв)" in n[0][1]["text"] and not n[0][1]["silent"]
+    assert notifications(st, utc("2026-12-16T09:42"), FC, SCHED) == []            # не повторюємо
+    n = notifications(st, utc("2026-12-16T21:30"), FC, SCHED)
+    assert "до 02:00" in n[0][1]["text"] and n[0][1]["silent"]                      # 22:00 → 02:00, одне ціле
+    # 00:00 наступного дня — продовження, окремого нагадування немає
+    assert all("О 00:00" not in m["text"] for _, m in notifications(st, utc("2026-12-16T23:35"), FC, SCHED))
+
+
+def test_outages_merge_across_midnight():
+    o = outages(SCHED["3.2"])
+    assert [(a.strftime("%d %H:%M"), b.strftime("%d %H:%M")) for a, b in o] == [
+        ("16 10:00", "16 14:00"), ("16 22:00", "17 02:00"), ("17 15:00", "17 19:00")]
+
+
+def test_deep_link_from_site_subscribes():
+    st = {"offset": 0, "subs": {}}
+    r = handle("/start g3_2", "7", st, GROUPS, utc("2026-12-16T18:00"), FC, SCHED)
+    assert st["subs"]["7"]["group"] == "3.2" and len(r) >= 2
+
+
+def test_full_run_with_fake_telegram(tmp_path, monkeypatch):
+    import json
+    from src.bot import run as botrun
+    sent, calls = [], {"n": 0}
+
+    class FakeTG:
+        def __init__(self, token): pass
+        def call(self, method, **p):
+            if method == "getUpdates":
+                calls["n"] += 1
+                return [] if calls["n"] > 1 else [{"update_id": 10, "message": {"chat": {"id": 5, "type": "private"}, "text": "3.2"}}]
+            if method == "getMe":
+                return {"username": "kpo_bot"}
+        def send(self, chat, msg): sent.append((chat, msg["text"]))
+
+    monkeypatch.setattr(botrun, "Telegram", FakeTG)
+    monkeypatch.setattr(botrun, "STATE_PATH", tmp_path / "bot" / "state.enc")
+    monkeypatch.setattr(botrun, "PUBLIC_PATH", tmp_path / "bot" / "public.json")
+    monkeypatch.setattr(botrun, "schedules", lambda conn: SCHED)
+    monkeypatch.setattr(botrun.db, "connect", lambda: __import__("contextlib").nullcontext(None))
+    (tmp_path / "site").mkdir()
+    (tmp_path / "site" / "data.json").write_text(json.dumps({"forecast": FC}), encoding="utf-8")
+    r = botrun.run("tok", tmp_path / "site", now=utc("2026-12-16T18:00"))
+    assert r["subs"] == 1 and sent and all(c == "5" for c, _ in sent)
+    assert state.load(tmp_path / "bot" / "state.enc", "tok")["offset"] == 11
+    assert json.loads((tmp_path / "bot" / "public.json").read_text())["username"] == "kpo_bot"
+    sent.clear()
+    botrun.run("tok", tmp_path / "site", now=utc("2026-12-16T18:10"))   # повторний запуск — без дублів
+    assert sent == []

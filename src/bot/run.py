@@ -1,0 +1,316 @@
+"""Telegram-бот Kyiv Power Outlook: прогноз увечері й нагадування перед відключенням.
+
+Працює без сервера — кроком у тому самому GitHub Actions, що й збір (~кожні 10 хв):
+  1. забирає нові повідомлення (getUpdates) і відповідає на них;
+  2. увечері надсилає кожному підписнику прогноз на завтра для його черги
+     й «вікна зі світлом»; якщо YASNO потім змінить графік — коротке оновлення;
+  3. приблизно за 30 хв до відключення за графіком — нагадування
+     (з 22:00 до 07:00 — без звуку).
+Через це відповідь на повідомлення приходить не миттєво, а до ~10 хв — бот
+про це попереджає.
+
+Токен — лише в змінній середовища TELEGRAM_BOT_TOKEN (GitHub Secrets).
+Без токена крок нічого не робить. Стан — зашифровано (src/bot/state.py).
+
+    python -m src.bot.run --site _site
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import os
+import re
+import sqlite3
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+from src import config, db
+from src.bot import address, state
+from src.processing.windows import duration, light_windows, span
+
+log = logging.getLogger(__name__)
+KYIV = ZoneInfo("Europe/Kyiv")
+SITE = "https://milanakwork.github.io/kyiv-power-outlook/"
+STATE_PATH = config.DATA_DIR / "bot" / "state.enc"
+PUBLIC_PATH = config.DATA_DIR / "bot" / "public.json"   # лише ім'я бота — для посилання на сайті
+GROUP_RE = re.compile(r"^\s*(?:черга|група)?\s*(\d{1,2})[.,](\d)\s*$", re.I)
+REMIND_MIN = 40   # нагадуємо, коли до відключення ≤ 40 хв (запуски кожні ~10 хв → у середньому за ~30)
+LEVEL = {"low": "низький", "medium": "середній", "high": "високий"}
+WEEKDAY = ["понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя"]
+MONTH = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня",
+         "жовтня", "листопада", "грудня"]
+
+
+# ---------- дані ----------
+
+def schedules(conn: sqlite3.Connection) -> dict[str, dict[str, list[list[int]]]]:
+    """{група: {дата: [[початок, кінець], …]}} — сьогодні й завтра з останнього знімка YASNO."""
+    row = conn.execute("SELECT raw_path FROM schedule_snapshots ORDER BY ts_fetched DESC LIMIT 1").fetchone()
+    if not row or not (config.DATA_DIR / row[0]).exists():
+        return {}
+    payload = json.loads((config.DATA_DIR / row[0]).read_text(encoding="utf-8"))
+    out: dict = {}
+    for name, g in payload.items():
+        if not isinstance(g, dict):
+            continue
+        for day in ("today", "tomorrow"):
+            d = g.get(day) or {}
+            if d.get("date") and d.get("status") == "ScheduleApplies":
+                out.setdefault(name, {})[d["date"][:10]] = [[s["start"], s["end"]] for s in d.get("slots", [])
+                                                           if s.get("type") == "Definite"]
+    return out
+
+
+def day_name(d: date) -> str:
+    return f"{WEEKDAY[d.weekday()]}, {d.day} {MONTH[d.month - 1]}"
+
+
+def hm(m: int) -> str:
+    return f"{m // 60:02d}:{m % 60:02d}" if m < 1440 else "24:00"
+
+
+def off_text(off: list[list[int]]) -> str:
+    return ", ".join(f"{hm(a)}–{hm(b)}" for a, b in off) if off else "немає"
+
+
+# ---------- тексти ----------
+
+def day_message(group: str, target: str, off: list[list[int]] | None, fc: dict, head: str) -> str:
+    d = date.fromisoformat(target)
+    lines = [f"<b>{head}, {day_name(d)}</b> · черга {group}", ""]
+    if off is None:
+        lines.append("YASNO ще не опублікувало графік на цей день — надішлю, щойно з'явиться.")
+    elif not off:
+        lines.append("За графіком відключень немає — світло весь день.")
+    else:
+        total = sum(b - a for a, b in off)
+        lines.append(f"Без світла за графіком: {off_text(off)} (разом {duration(total)})")
+        w = light_windows(off)
+        if w:
+            best = max(w, key=lambda x: x[1] - x[0])
+            lines.append(f"Найдовше світло: <b>{span(best)}</b> ({duration(best[1] - best[0])}) — час для прання, готування й зарядки")
+    if fc and fc.get("target_date") == target:
+        lvl = fc["level"]
+        lines += ["", f"Ризик відключень понад графік: <b>{LEVEL[lvl]}</b> (≈{round(fc['probability'] * 100)}%)"]
+        if lvl != "low":
+            lines.append("⚠️ Можливі відключення й поза графіком — зарядіть усе з вечора.")
+    lines += ["", f'<a href="{SITE}">Прогноз і карта пунктів незламності</a> · неофіційний прогноз']
+    return "\n".join(lines)
+
+
+WELCOME = ("Привіт! Я надсилатиму прогноз відключень для вашої черги ввечері напередодні "
+           "і нагадування приблизно за 30 хв до відключення за графіком.\n\n"
+           "Надішліть <b>номер черги</b> (наприклад, <code>3.2</code>) або <b>адресу</b> "
+           "(наприклад, <code>Хрещатик 1</code>) — я знайду чергу за даними YASNO.\n\n"
+           "Я працюю за розкладом, тож відповідаю протягом ~10 хвилин. "
+           "Адресу не зберігаю — лише номер черги.\n\n"
+           "/status — графік і прогноз зараз · /stop — відписатися")
+
+
+# ---------- обробка повідомлень ----------
+
+def handle(text: str, chat: str, st: dict, groups: set[str], now: datetime, fc: dict, sched: dict,
+           lookup=address.lookup) -> list[dict]:
+    """Відповіді на одне повідомлення. Повертає список {'text', 'keyboard'?}."""
+    t = (text or "").strip()
+    subs = st["subs"]
+    # Кнопка з сайту: t.me/<бот>?start=g3_2 → одразу підписка на чергу 3.2
+    deep = re.match(r"^/start\s+g(\d{1,2})_(\d)$", t)
+    if deep and (not groups or f"{int(deep.group(1))}.{deep.group(2)}" in groups):
+        return [{"text": WELCOME.split("\n\n")[0]}] + subscribe(chat, f"{int(deep.group(1))}.{deep.group(2)}", st, now, fc, sched)
+    if t.startswith("/start") or t.startswith("/help"):
+        return [{"text": WELCOME}]
+    if t.startswith("/stop"):
+        subs.pop(chat, None)
+        return [{"text": "Готово, більше нічого не надсилатиму. Повернутися — /start.", "remove_keyboard": True}]
+    if t.startswith("/status"):
+        sub = subs.get(chat)
+        if not sub:
+            return [{"text": "Спершу надішліть номер черги або адресу."}]
+        return status(sub["group"], now, fc, sched)
+    m = GROUP_RE.match(t)
+    if m:
+        g = f"{int(m.group(1))}.{m.group(2)}"
+        if groups and g not in groups:
+            return [{"text": f"Черги {g} у Києві немає. Перевірте номер або надішліть адресу."}]
+        return subscribe(chat, g, st, now, fc, sched)
+    if t.startswith("/"):
+        return [{"text": "Не знаю такої команди. /help — що я вмію."}]
+    try:
+        r = lookup(t)
+    except requests.RequestException:
+        return [{"text": "Адресний пошук YASNO зараз не відповідає. Спробуйте пізніше або надішліть номер черги."}]
+    if r.get("group"):
+        return subscribe(chat, r["group"], st, now, fc, sched, found=r.get("address"))
+    if r.get("choices"):
+        return [{"text": "Уточніть адресу — оберіть зі списку. Якщо вашої вулиці немає, її могли перейменувати: "
+                         "спробуйте нову назву або надішліть номер черги.", "keyboard": r["choices"]}]
+    msg = {"format": "Надішліть вулицю й номер будинку, наприклад: <code>Хрещатик 1</code>. Або номер черги: <code>3.2</code>.",
+           "street": "Не знайшов такої вулиці в Києві. Її могли перейменувати — спробуйте нову назву або надішліть номер черги.",
+           "house": "Не знайшов такого будинку на цій вулиці. Перевірте номер або надішліть номер черги.",
+           "group": "YASNO не повертає черги для цієї адреси. Надішліть номер черги — його видно на yasno.ua."}
+    return [{"text": msg.get(r.get("error"), msg["format"])}]
+
+
+def subscribe(chat: str, g: str, st: dict, now: datetime, fc: dict, sched: dict, found: str | None = None) -> list[dict]:
+    target = (fc or {}).get("target_date")
+    # Прогноз на завтра вже йде у відповіді нижче — увечері не дублюємо його
+    sent = {"evening": target, "evening_hash": digest(sched.get(g, {}).get(target))} if target else {}
+    st["subs"][chat] = {"group": g, "since": now.isoformat(timespec="minutes"), "sent": sent}
+    head = (f"За адресою {found} — <b>черга {g}</b>.\n" if found else f"Черга <b>{g}</b> збережена.\n")
+    return [{"text": head + "Надсилатиму прогноз увечері й нагадування перед відключеннями. /stop — відписатися.",
+             "remove_keyboard": True}] + status(g, now, fc, sched)
+
+
+def status(g: str, now: datetime, fc: dict, sched: dict) -> list[dict]:
+    loc = now.astimezone(KYIV)
+    today, target = loc.date().isoformat(), (fc or {}).get("target_date")
+    out = [{"text": day_message(g, today, sched.get(g, {}).get(today), {}, "Сьогодні")}]
+    if target and target != today:
+        out.append({"text": day_message(g, target, sched.get(g, {}).get(target), fc, "Завтра")})
+    return out
+
+
+# ---------- розсилка ----------
+
+def outages(days: dict[str, list[list[int]]]) -> list[tuple[datetime, datetime]]:
+    """Відключення як моменти часу; те, що переходить через північ, — одне ціле."""
+    spans = []
+    for d in sorted(days):
+        base = datetime.fromisoformat(d).replace(tzinfo=KYIV)
+        spans += [(base + timedelta(minutes=a), base + timedelta(minutes=b)) for a, b in days[d]]
+    merged: list[list[datetime]] = []
+    for a, b in sorted(spans):
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return [(a, b) for a, b in merged]
+
+
+def digest(off) -> str:
+    return hashlib.sha1(json.dumps(off).encode()).hexdigest()[:10]
+
+
+def notifications(st: dict, now: datetime, fc: dict, sched: dict) -> list[tuple[str, dict]]:
+    loc = now.astimezone(KYIV)
+    target = (fc or {}).get("target_date")
+    out = []
+    for chat, sub in st["subs"].items():
+        g, sent = sub["group"], sub.setdefault("sent", {})
+        days = sched.get(g, {})
+        # 1) Вечірній прогноз на завтра (12:00–23:00): щойно є графік, або о 21:00 — без нього
+        if target and target > loc.date().isoformat() and 12 <= loc.hour < 23:
+            off = days.get(target)
+            if sent.get("evening") != target and (off is not None or loc.hour >= 21):
+                out.append((chat, {"text": day_message(g, target, off, fc, "Завтра")}))
+                sent["evening"], sent["evening_hash"] = target, digest(off)
+            elif sent.get("evening") == target and off is not None and sent.get("evening_hash") != digest(off):
+                # графік з'явився після вечірнього повідомлення без нього — або YASNO його змінило
+                head = "Завтра" if sent.get("evening_hash") == digest(None) else "Графік змінився · завтра"
+                out.append((chat, {"text": day_message(g, target, off, fc, head)}))
+                sent["evening_hash"] = digest(off)
+        # 2) Нагадування перед відключенням
+        reminded = sent.setdefault("remind", [])
+        for a, b in outages(days):
+            mins = (a - now).total_seconds() / 60
+            key = a.isoformat(timespec="minutes")
+            if 0 < mins <= REMIND_MIN and key not in reminded:
+                night = a.hour >= 22 or a.hour < 7   # тихі години: без звуку
+                out.append((chat, {"text": f"⏰ О {a:%H:%M} (через {round(mins)} хв) вимкнуть світло за графіком — "
+                                           f"до {b:%H:%M}" + (" наступного дня" if b.date() != a.date() else "") +
+                                           f". Черга {g}. Встигніть зарядитися.", "silent": night}))
+                reminded.append(key)
+        sent["remind"] = [k for k in reminded if k >= (loc - timedelta(days=2)).isoformat(timespec="minutes")]
+    return out
+
+
+# ---------- Telegram ----------
+
+class Telegram:
+    def __init__(self, token: str):
+        self.url = f"https://api.telegram.org/bot{token}/"
+
+    def call(self, method: str, **params):
+        r = requests.post(self.url + method, json=params, timeout=30)
+        data = r.json()
+        if not data.get("ok"):
+            raise RuntimeError(f"{method}: {data.get('description')}")
+        return data["result"]
+
+    def send(self, chat: str, msg: dict) -> None:
+        p = {"chat_id": chat, "text": msg["text"], "parse_mode": "HTML", "disable_web_page_preview": True,
+             "disable_notification": bool(msg.get("silent"))}
+        if msg.get("keyboard"):
+            p["reply_markup"] = {"keyboard": [[{"text": k}] for k in msg["keyboard"]], "one_time_keyboard": True,
+                                 "resize_keyboard": True}
+        elif msg.get("remove_keyboard"):
+            p["reply_markup"] = {"remove_keyboard": True}
+        self.call("sendMessage", **p)
+
+
+def run(token: str, site: Path, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    tg = Telegram(token)
+    try:
+        st = state.load(STATE_PATH, token)
+    except ValueError as exc:   # змінили токен — старий стан не розшифрувати; зберігаємо копію й починаємо заново
+        log.warning("%s — починаю з порожнього стану", exc)
+        STATE_PATH.rename(STATE_PATH.with_suffix(".enc.bak"))
+        st = state.load(STATE_PATH, token)
+    fc = json.loads((site / "data.json").read_text(encoding="utf-8"))["forecast"] if (site / "data.json").exists() else {}
+    with db.connect() as conn:
+        sched = schedules(conn)
+    groups = set(sched)
+    sent = blocked = 0
+
+    def deliver(chat, msg):
+        nonlocal sent, blocked
+        try:
+            tg.send(chat, msg)
+            sent += 1
+        except RuntimeError as exc:
+            if "blocked" in str(exc) or "chat not found" in str(exc) or "deactivated" in str(exc):
+                st["subs"].pop(chat, None)   # людина заблокувала бота — більше не пишемо
+                blocked += 1
+            else:
+                log.warning("не надіслано: %s", exc)
+        time.sleep(0.05)
+
+    # 1) Нові повідомлення
+    for upd in tg.call("getUpdates", offset=st["offset"], timeout=0, allowed_updates=["message"]):
+        st["offset"] = upd["update_id"] + 1
+        m = upd.get("message") or {}
+        if (m.get("chat") or {}).get("type") != "private" or "text" not in m:
+            continue
+        for msg in handle(m["text"], str(m["chat"]["id"]), st, groups, now, fc, sched):
+            deliver(str(m["chat"]["id"]), msg)
+    # 2) Розсилка
+    for chat, msg in notifications(st, now, fc, sched):
+        deliver(chat, msg)
+    state.save(STATE_PATH, st, token)
+    try:
+        me = tg.call("getMe")
+        PUBLIC_PATH.write_text(json.dumps({"username": me["username"]}), encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001 — ім'я для сайту не критичне
+        log.warning("getMe: %s", exc)
+    log.info("бот: підписників %d, надіслано %d, відписалися (заблокували) %d", len(st["subs"]), sent, blocked)
+    return {"subs": len(st["subs"]), "sent": sent}
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--site", default="_site")
+    a = ap.parse_args()
+    tok = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not tok:
+        log.info("TELEGRAM_BOT_TOKEN не задано — бот вимкнений")
+    else:
+        run(tok, Path(a.site))

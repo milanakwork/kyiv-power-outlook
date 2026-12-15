@@ -134,7 +134,8 @@
       $("tm-group-k").textContent = "Ваша група " + g.name + " · YASNO";
       var spans = g.off.map(function (o) { return hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00"); });
       var total = g.off.reduce(function (a, o) { return a + o[1] - o[0]; }, 0);
-      if (g.day === "tomorrow") {
+      // Графік саме на дату прогнозу (після опівночі YASNO ще віддає сьогоднішній день як tomorrow)
+      if (g.date ? g.date === f.target_date : g.day === "tomorrow") {
         $("tm-group-t").textContent = spans.length ? "Без світла: " + spans.join(", ") : "Відключень за графіком немає";
         $("tm-group-d").textContent = spans.length ? "Разом " + Math.floor(total / 60) + " год" + (total % 60 ? " " + total % 60 + " хв" : "") + " за графіком." : "";
       } else {
@@ -195,7 +196,7 @@
       ". Ідіть в укриття. Дані КМДА, оновлюємо кожні 10 хвилин — для миттєвих сповіщень користуйтеся застосунком «Повітряна тривога».";
   }
 
-  function renderSchedule(s, f) {
+  function renderSchedule(s, f, bot) {
     var sel = $("group"), saved = localStorage.getItem("kpo-group");
     if (!s.groups.length) { $("schedule-warn").hidden = false; $("schedule-warn").textContent = "Графіки YASNO зараз недоступні. Спробуйте пізніше."; return; }
     sel.innerHTML = s.groups.map(function (g) { return '<option value="' + esc(g.name) + '">' + esc(g.name) + "</option>"; }).join("");
@@ -206,7 +207,9 @@
       var g = s.groups.filter(function (x) { return x.name === sel.value; })[0];
       localStorage.setItem("kpo-group", g.name);
       if (window.KPO_ON_GROUP) window.KPO_ON_GROUP(g.name);
-      var isTomorrow = g.day === "tomorrow";
+      // «Завтра» — за датою в Києві: після опівночі YASNO ще кілька годин віддає вже сьогоднішній день як tomorrow
+      var todayKyiv = fmt(new Date().toISOString(), { year: "numeric", month: "2-digit", day: "2-digit" }).split(".").reverse().join("-");
+      var isTomorrow = g.date ? g.date > todayKyiv : g.day === "tomorrow";
       var dayText = g.date ? fmt(g.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) : "";
       $("schedule-title").textContent = isTomorrow ? "Ваш графік на завтра" : "Ваш графік";
       $("schedule-sub").textContent = dayText + " · група " + g.name + " · дані YASNO";
@@ -225,6 +228,14 @@
       $("off-text").textContent = spans.length ? "Без світла за графіком: " + spans.join(", ") : "За графіком відключень немає";
       $("off-total").textContent = spans.length ? "Разом " + h + " год" + (mm ? " " + mm + " хв" : "") + ". Сірі клітинки — світло має бути." : "Усі клітинки сірі: світло має бути весь день.";
       $("hours").setAttribute("aria-label", $("off-text").textContent);
+      renderWindows(g, isTomorrow, f);
+      if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
+        $("tg").hidden = false;
+        $("tg-btn").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
+        $("tg-btn").textContent = "Черга " + g.name + " у Telegram";
+        $("group-help").innerHTML = 'Не знаєте свою чергу? Надішліть адресу боту <a href="https://t.me/' + esc(bot) + '" rel="noopener" target="_blank">@' + esc(bot) +
+          "</a> — він знайде її за даними YASNO. Адресу бот не зберігає. Вибір черги на сайті ми запам'ятаємо в цьому браузері.";
+      }
     }
     $("risk-box").style.background = L.box;
     $("risk-title").textContent = "Ризик понад графік — " + L.lower;
@@ -232,6 +243,41 @@
     $("risk-note").textContent = L.note;
     sel.addEventListener("change", draw);
     draw();
+  }
+
+  // Вікна зі світлом: доповнення графіка до доби (те саме — src/processing/windows.py для бота)
+  function lightWindows(off) {
+    var spans = off.map(function (o) { return [Math.max(o[0], 0), Math.min(o[1], 1440)]; }).sort(function (a, b) { return a[0] - b[0]; });
+    var out = [], t = 0;
+    spans.forEach(function (o) { if (o[0] - t >= 30) out.push([t, o[0]]); t = Math.max(t, o[1]); });
+    if (1440 - t >= 30) out.push([t, 1440]);
+    return out;
+  }
+  function dur(m) { var h = Math.floor(m / 60), r = m % 60; return h ? h + " год" + (r ? " " + r + " хв" : "") : r + " хв"; }
+  function lwAdvice(m) { return m >= 180 ? "Прання, готування, зарядити павербанк" : m >= 90 ? "Приготувати їжу, зарядити телефон і ноутбук" : "Зарядити телефон"; }
+  function renderWindows(g, isTomorrow, f) {
+    var w = lightWindows(g.off), box = $("windows");
+    if (!g.off.length) { box.innerHTML = '<p class="lw-plan"><b>Світло весь день</b> — за графіком відключень немає.</p>'; return; }
+    if (!w.length) { box.innerHTML = '<p class="lw-plan"><b>Вікон зі світлом майже немає.</b> Зарядіть усе заздалегідь і тримайте павербанк під рукою.</p>'; return; }
+    var best = w.reduce(function (a, b) { return b[1] - b[0] > a[1] - a[0] ? b : a; });
+    // «Зараз» має сенс лише для сьогоднішнього графіка
+    var now = null;
+    if (!isTomorrow) { var p = fmt(new Date().toISOString(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":"); now = +p[0] * 60 + +p[1]; }
+    var span = function (x) { return hhmm(x[0]) + "–" + hhmm(x[1]); };
+    // Перед найдовшим відключенням — порада зарядитися
+    var longestOff = g.off.reduce(function (a, b) { return b[1] - b[0] > a[1] - a[0] ? b : a; });
+    var tip = longestOff[1] - longestOff[0] >= 180 && longestOff[0] > 0 && (now === null || longestOff[0] > now)
+      ? " Зарядіть павербанк до " + hhmm(longestOff[0]) + ": далі " + dur(longestOff[1] - longestOff[0]) + " без світла." : "";
+    var risky = f.level !== "low" ? ' <span class="lw-warn">Ризик понад графік — ' + LEVEL[f.level].lower + ": вікна можуть скоротитися, заряджайтеся раніше.</span>" : "";
+    box.innerHTML =
+      '<p class="lw-plan"><b>Найдовше світло ' + span(best) + "</b> (" + dur(best[1] - best[0]) + ")" + (best[1] - best[0] >= 180 ? " — найкращий час для прання й готування." : best[1] - best[0] >= 90 ? " — встигніть приготувати їжу й зарядитися." : " — встигніть зарядити телефон.") + tip + risky + "</p>" +
+      '<ol class="lw-list">' + w.map(function (x) {
+        var len = x[1] - x[0], past = now !== null && x[1] <= now, live = now !== null && x[0] <= now && now < x[1];
+        return '<li class="lw-i' + (x === best ? " best" : "") + (past ? " past" : "") + '">' +
+          '<span class="lw-t">' + span(x) + "</span>" +
+          '<span class="lw-d">' + dur(len) + (live ? " · зараз" : past ? " · минуло" : "") + "</span>" +
+          '<span class="lw-a">' + (x === best ? "Найдовше · " : "") + lwAdvice(len) + "</span></li>";
+      }).join("") + "</ol>";
   }
 
   // Календар днів: стовпчик = тиждень, рядок = день тижня (Пн…Нд).
@@ -479,7 +525,7 @@
     renderWeek(d.week);
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
     renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
-    renderSchedule(d.schedule, d.forecast);
+    renderSchedule(d.schedule, d.forecast, d.bot);
     renderTrack(d.track);
     if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
     renderWeather(d.weather);
