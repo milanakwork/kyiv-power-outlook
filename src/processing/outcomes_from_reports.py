@@ -50,7 +50,8 @@ def sentences(text: str) -> list[str]:
     flat = re.sub(r"\s*\n\s*", " ", text)
     # «м. Києві», «вул. Хрещатик», «обл.» — не кінець речення
     flat = re.sub(r"\b(м|вул|просп|обл|р-н|ст|пров)\.\s+", lambda m: m.group(1) + ".\u2060", flat)
-    parts = re.split(r"(?<=[.!?])\s+(?=[А-ЯІЇЄҐA-Z«])", flat)
+    # нове речення може починатися з емодзі («❗️ Через…»), тому дозволяємо символи перед великою літерою
+    parts = re.split(r"(?<=[.!?])\s+(?=[^\w\s]*\s*[А-ЯІЇЄҐA-Z«])", flat)
     return [s.replace("\u2060", " ").strip() for s in parts if s.strip()]
 
 
