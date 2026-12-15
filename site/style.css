@@ -90,7 +90,8 @@ main { display: flex; flex-direction: column; gap: 20px; }
 
 /* точність */
 #accuracy { display: flex; flex-direction: column; gap: 22px; }
-.days { display: flex; gap: 4px; }
+.days { display: block; overflow-x: auto; scrollbar-width: none; }
+.days::-webkit-scrollbar { display: none; }
 .days .d { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .days .bar { width: 100%; height: 44px; border-radius: 8px; background: var(--track); }
 .days .pt { width: 8px; height: 8px; border-radius: 50%; }
@@ -318,3 +319,20 @@ footer p { max-width: 560px; }
 .fx-bad { background: #FFE0D6; color: #A1300F; }
 .fx-no { background: var(--track); color: var(--grey); }
 @media (max-width: 640px) { .fx-list { grid-template-columns: 1fr; } }
+
+/* ---------- календар перевірки на історії ---------- */
+.days { overflow: visible; }
+.cal { display: grid; grid-auto-flow: column; grid-template-rows: 16px repeat(7, auto); gap: 4px; width: 100%; }
+.cal-m { font-size: 11px; color: var(--grey); white-space: nowrap; overflow: visible; line-height: 16px; }
+.cal-wd { font-size: 11px; color: var(--grey); display: flex; align-items: center; }
+.cal-c { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 25%; background: var(--track); }
+.cal-c.none { background: transparent; }
+.cal-c.miss { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.cal-dot { width: 36%; aspect-ratio: 1; border-radius: 50%; background: var(--ink); }
+.small-lead { font-size: 15px; }
+.days-legend { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--grey); }
+.cal-lg { display: inline-flex; align-items: center; gap: 6px; }
+.cal-lg .cal-c { width: 16px; height: 16px; aspect-ratio: auto; border-radius: 4px; }
+.cal-lg .cal-dot { width: 6px; }
+@media (max-width: 640px) { .cal { gap: 3px; } }

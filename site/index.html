@@ -291,8 +291,9 @@
     <p class="muted small">Кожен фактор додавали до моделі окремо й порівнювали прогнози на ті самі дні. «Помилка» — Brier score, середній квадрат помилки ймовірності. Ефект вважаємо доведеним, лише якщо 95% інтервал (блоковий бутстреп по тижнях) не перетинає нуль. <a href="https://github.com/milanakwork/kyiv-power-outlook/blob/main/docs/ab_test.md" rel="noopener">Повний звіт</a></p>
   </div>
   <h3 id="days-title" class="sub">Останні 30 днів наживо</h3>
+  <p class="strong small-lead" id="days-sum"></p>
   <div class="days" id="days"></div>
-  <p class="muted small" id="days-legend">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
+  <p class="days-legend" id="days-legend">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
   <div class="row tight">
     <div class="box"><p class="muted small">Попередили вчасно</p><p class="num" id="t-caught">—</p><p class="muted small" id="t-caught-sub"></p></div>
     <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false">—</p><p class="muted small" id="t-false-sub">Попереджали (середній чи високий ризик), а світло вимикали лише за графіком.</p></div>
