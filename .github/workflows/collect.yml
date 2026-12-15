@@ -56,14 +56,15 @@ jobs:
         if: always()
         run: python -m src.report --out data/REPORT.md > /dev/null
 
-      # Історія «що було насправді» зі зведень Міненерго: завантажуємо один раз
-      # (архів буває недоступний — тоді спробуємо наступного запуску), а мітки
-      # з правила й ручних поправок перераховуємо щоразу.
+      # Історія «що було насправді» зі зведень Міненерго. Дозавантажуємо раз
+      # на добу, доки не зберемо всі 38 (архів буває недоступний); уже наявні
+      # зведення не качаємо вдруге. Мітки з правила й ручних поправок — щоразу.
       - name: Історія зі зведень Міненерго
         if: always()
         run: |
-          n=$(python -c "from src import db; print(db.connect().execute('SELECT COUNT(*) FROM reports_raw').fetchone()[0])")
-          if [ "$n" = "0" ]; then python -m src.collectors.reports 2026-01 2026-02 || echo "архів недоступний, спробуємо пізніше"; fi
+          if python -c "from src import db, collect; c = db.connect(); n = c.execute('SELECT COUNT(*) FROM reports_raw').fetchone()[0]; raise SystemExit(0 if n < 38 and collect.due(c, 'reports', 24) else 1)"; then
+            python -m src.collectors.reports 2026-01 2026-02 || echo "архів недоступний, спробуємо завтра"
+          fi
           python -m src.processing.outcomes_from_reports
 
       # --save записує прогноз у базу ДО того, як стане відомий результат:
