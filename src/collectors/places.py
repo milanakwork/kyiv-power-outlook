@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timezone
 import sqlite3
 
 from src import config, db
@@ -36,6 +37,14 @@ KIND = {
 
 def yes(v) -> bool:
     return str(v).strip().lower() == "так"
+
+
+def edited(ms) -> str | None:
+    """last_edited_date з ArcGIS (мілісекунди) → 'YYYY-MM-DD' або None."""
+    try:
+        return datetime.fromtimestamp(int(ms) / 1000, timezone.utc).date().isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
 
 
 def parse(geojson: dict) -> list[dict]:
@@ -67,6 +76,7 @@ def parse(geojson: dict) -> list[dict]:
             "heater": yes(p.get("heater")),
             "water": yes(p.get("water")),
             "ramp": yes(p.get("pandus")),
+            "edited": edited(p.get("last_edited_date")),
             "lat": round(lat, 6), "lon": round(lon, 6),
         })
     return out

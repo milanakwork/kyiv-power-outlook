@@ -49,6 +49,7 @@
     if (p.ramp) out.push("пандус");
     return out.join(" · ");
   }
+  function day(iso) { return new Intl.DateTimeFormat("uk-UA", { timeZone: "Europe/Kyiv", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso.length === 10 ? iso + "T12:00:00Z" : iso)); }
   function route(p) { return "https://www.google.com/maps/dir/?api=1&destination=" + p.lat + "," + p.lon; }
 
   function popup(p) {
@@ -57,6 +58,7 @@
       (p.address ? '<p>' + esc(p.address) + '</p>' : "") +
       '<p><b>' + (p.allday ? "Цілодобово" : esc(p.hours || "За графіком")) + '</b></p>' +
       '<p class="pop-p">' + esc(perks(p)) + '</p>' +
+      (p.edited ? '<p class="pop-k">Дані міста про це місце: ' + day(p.edited) + '</p>' : "") +
       '<a href="' + route(p) + '" target="_blank" rel="noopener">Прокласти маршрут →</a></div>';
   }
 
@@ -73,7 +75,7 @@
       var k = KINDS[p.kind] || KINDS.other;
       L.circleMarker([p.lat, p.lon], {
         radius: p.kind === "mall" || p.kind === "cafe" ? 7 : 6,
-        color: "#fff", weight: 1.5, fillColor: k.color, fillOpacity: 0.95
+        color: "#0E1B3D", weight: 1.2, fillColor: k.color, fillOpacity: 1
       }).bindPopup(popup(p)).addTo(layer);
     });
     $("map-count").textContent = list.length + " " + plural(list.length, "місце", "місця", "місць") + " на карті";
@@ -142,8 +144,13 @@
       map.on("focus", function () { map.scrollWheelZoom.enable(); });
       map.on("blur", function () { map.scrollWheelZoom.disable(); });
       layer = L.layerGroup().addTo(map);
-      if (d.fetched_at) {
-        $("map-updated").textContent = "Перелік оновлено " + new Intl.DateTimeFormat("uk-UA", { timeZone: "Europe/Kyiv", day: "numeric", month: "long" }).format(new Date(d.fetched_at)) + ".";
+      var fresh = [];
+      if (d.source_updated) fresh.push("Місто востаннє оновило перелік " + day(d.source_updated));
+      if (d.fetched_at) fresh.push("ми перевіряємо його щодня, востаннє — " + day(d.fetched_at));
+      if (fresh.length) {
+        var t = fresh.join("; ");
+        $("map-fresh").textContent = /\.$/.test(t) ? t : t + ".";
+        $("map-updated").textContent = "";
       }
       controls();
       render();

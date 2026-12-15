@@ -90,7 +90,9 @@ def build(out: Path, save: bool) -> dict:
     # Та сама копія як скрипт: сторінка працює, навіть якщо відкрити файл з диска.
     (out / "data.js").write_text(f"window.KPO_DATA = {payload};\n", encoding="utf-8")
     # Карта — окремим файлом: її завантажують лише ті, хто відкрив карту.
-    pl = json.dumps({"fetched_at": places_at, "places": places}, ensure_ascii=False, separators=(",", ":"))
+    source_updated = max((p["edited"] for p in places if p.get("edited")), default=None)
+    pl = json.dumps({"fetched_at": places_at, "source_updated": source_updated, "places": places},
+                    ensure_ascii=False, separators=(",", ":"))
     (out / "places.json").write_text(pl, encoding="utf-8")
     (out / "places.js").write_text(f"window.KPO_PLACES = {pl};\n", encoding="utf-8")
     log.info("сайт: %s, прогноз %s %.0f%% на %s", out, fc["level"], fc["probability"] * 100,
