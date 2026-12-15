@@ -1,5 +1,13 @@
 # Збір даних і публікація сайту кожні 10 хвилин.
 #
+# Розклад GitHub (cron) ненадійний: у нових репозиторіях може годинами не
+# запускатися, у пікові хвилини запуски губляться. Тому кожен запуск наприкінці
+# сам ставить наступний (job `next`): чекає, доки від його старту мине 10 хв, і
+# робить workflow_dispatch. Події від GITHUB_TOKEN зазвичай нових запусків не
+# створюють, але workflow_dispatch — виняток (документація GitHub Actions).
+# cron лишається запасним: якщо ланцюжок колись обірветься, розклад його підхопить.
+# Вимкнути все: Actions → collect → «Disable workflow».
+#
 # Runner GitHub Actions після кожного запуску стирається, тож дані треба
 # десь зберігати. Тримаємо їх в окремій гілці `data`: історія main лишається
 # чистою (її бачить рекрутер), а дані накопичуються поруч.
@@ -107,3 +115,28 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Наступний запуск через 10 хв від старту цього — навіть якщо збір чи публікація впали
+  next:
+    needs: [collect, deploy]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Дочекатися 10 хв від старту і запустити наступний збір
+        run: |
+          started=$(gh run view "$GITHUB_RUN_ID" --json createdAt -q .createdAt)
+          wait=$(( $(date -d "$started" +%s) + 600 - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then echo "чекаю ${wait} с"; sleep "$wait"; fi
+          # Захист від двох паралельних ланцюжків: якщо інший запуск уже стоїть
+          # у черзі чи йде (наприклад, від cron) — він і продовжить ланцюжок.
+          others=$(gh run list -w collect.yml -L 20 --json databaseId,status \
+            -q "[.[] | select(.databaseId != ${GITHUB_RUN_ID} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\"))] | length")
+          if [ "$others" -gt 0 ]; then echo "інший запуск уже є ($others) — наступний не ставлю"; exit 0; fi
+          gh workflow run collect.yml --ref main
+          echo "наступний збір поставлено"
