@@ -3,16 +3,17 @@
 (function () {
   "use strict";
 
+  // М'які кольори, що добре видно на темно-синій карті й не ріжуть око.
   var KINDS = {
-    mall:   { label: "ТРЦ і магазини",   color: "#2152E8" },
-    cafe:   { label: "Кафе й ресторани", color: "#FF6A2B" },
-    public: { label: "Громадські місця", color: "#FFD43B" },
-    edu:    { label: "Заклади освіти",   color: "#9CB8FF" },
-    fuel:   { label: "АЗС",              color: "#0E1B3D" },
-    other:  { label: "Інше",             color: "#4A5675" }
+    mall:   { label: "ТРЦ і магазини",   color: "#8FB3FF" },
+    cafe:   { label: "Кафе й ресторани", color: "#FFAE8F" },
+    public: { label: "Громадські місця", color: "#FFE29A" },
+    edu:    { label: "Заклади освіти",   color: "#C9C2F2" },
+    fuel:   { label: "АЗС",              color: "#9EE0CB" },
+    other:  { label: "Інше",             color: "#B7BFD3" }
   };
-  var state = { kind: "all", allday: false, me: null };
-  var map, layer, places = [];
+  var state = { kind: "all", allday: false, official: false, me: null };
+  var map, layer, places = [], extra = [];
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -53,7 +54,15 @@
   function route(p) { return "https://www.google.com/maps/dir/?api=1&destination=" + p.lat + "," + p.lon; }
 
   function popup(p) {
-    return '<div class="pop"><p class="pop-t">' + esc(p.name) + '</p>' +
+    if (p.osm) {
+      return '<div class="pop"><p class="pop-t">' + esc(p.name) + '</p>' +
+        '<p class="pop-k">' + esc(p.type) + ' · дані OpenStreetMap</p>' +
+        (p.address ? '<p>' + esc(p.address) + '</p>' : "") +
+        (p.hours ? '<p><b>' + esc(p.hours) + '</b></p>' : "") +
+        '<p class="pop-warn">Не офіційний пункт незламності: чи є тут генератор, невідомо. Краще уточнити перед дорогою.</p>' +
+        '<a href="' + route(p) + '" target="_blank" rel="noopener">Прокласти маршрут →</a></div>';
+    }
+    return '<div class="pop"><p class="pop-ok">Пункт незламності · перевірено містом</p><p class="pop-t">' + esc(p.name) + '</p>' +
       '<p class="pop-k">' + esc(p.type || KINDS[p.kind].label) + (p.district ? " · " + esc(p.district) + " р-н" : "") + '</p>' +
       (p.address ? '<p>' + esc(p.address) + '</p>' : "") +
       '<p><b>' + (p.allday ? "Цілодобово" : esc(p.hours || "За графіком")) + '</b></p>' +
@@ -63,23 +72,33 @@
   }
 
   function visible() {
-    return places.filter(function (p) {
-      return (state.kind === "all" || p.kind === state.kind) && (!state.allday || p.allday);
-    });
+    var ok = function (p) { return state.kind === "all" || p.kind === state.kind; };
+    var a = places.filter(function (p) { return ok(p) && (!state.allday || p.allday); });
+    // Цілодобовість у OpenStreetMap записана як "24/7"
+    var b = state.official ? [] : extra.filter(function (p) { return ok(p) && (!state.allday || /24\/7/.test(p.hours)); });
+    return { official: a, extra: b };
   }
 
   function render() {
-    var list = visible();
+    var v = visible();
     layer.clearLayers();
-    list.forEach(function (p) {
+    // Спершу непевні (порожнисті кільця), зверху — офіційні (суцільні точки)
+    v.extra.forEach(function (p) {
+      var k = KINDS[p.kind] || KINDS.other;
+      L.circleMarker([p.lat, p.lon], {
+        radius: 4.5, color: k.color, weight: 1.6, opacity: 0.75, fillColor: "#2B3852", fillOpacity: 0.6
+      }).bindPopup(popup(p)).addTo(layer);
+    });
+    v.official.forEach(function (p) {
       var k = KINDS[p.kind] || KINDS.other;
       L.circleMarker([p.lat, p.lon], {
         radius: p.kind === "mall" || p.kind === "cafe" ? 7 : 6,
-        color: "#0E1B3D", weight: 1.2, fillColor: k.color, fillOpacity: 1
+        color: "#1F2A40", weight: 1.5, fillColor: k.color, fillOpacity: 0.95
       }).bindPopup(popup(p)).addTo(layer);
     });
-    $("map-count").textContent = list.length + " " + plural(list.length, "місце", "місця", "місць") + " на карті";
-    renderNear(list);
+    var n = v.official.length, m = v.extra.length;
+    $("map-count").textContent = n + " " + plural(n, "пункт незламності", "пункти незламності", "пунктів незламності") + (m ? " і " + m + " " + plural(m, "заклад", "заклади", "закладів") + " без перевірки" : "");
+    renderNear(v.official.concat(v.extra));
   }
 
   function renderNear(list) {
@@ -90,11 +109,11 @@
     box.hidden = false;
     box.innerHTML = '<p class="strong">Найближчі до вас</p><ol>' + near.map(function (n) {
       return '<li><button type="button" data-id="' + esc(n.p.id) + '"><span>' + esc(n.p.name) +
-        '</span><span class="muted">' + dist(n.d) + (n.p.allday ? " · цілодобово" : "") + '</span></button></li>';
+        '</span><span class="muted">' + dist(n.d) + (n.p.osm ? " · генератор не перевірено" : " · пункт незламності") + (n.p.allday ? " · цілодобово" : "") + '</span></button></li>';
     }).join("") + "</ol>";
     box.querySelectorAll("button").forEach(function (b) {
       b.addEventListener("click", function () {
-        var p = places.find(function (x) { return x.id === b.dataset.id; });
+        var p = places.concat(extra).find(function (x) { return x.id === b.dataset.id; });
         map.setView([p.lat, p.lon], 16);
         L.popup().setLatLng([p.lat, p.lon]).setContent(popup(p)).openOn(map);
       });
@@ -115,6 +134,7 @@
       render();
     });
     $("map-allday").addEventListener("change", function (e) { state.allday = e.target.checked; render(); });
+    $("map-official").addEventListener("change", function (e) { state.official = e.target.checked; render(); });
     $("map-me").addEventListener("click", function () {
       var btn = this;
       if (!navigator.geolocation) { $("map-hint").textContent = "Ваш браузер не вміє визначати місцеперебування."; return; }
@@ -122,7 +142,7 @@
       navigator.geolocation.getCurrentPosition(function (pos) {
         state.me = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         btn.disabled = false; btn.textContent = "Поруч зі мною";
-        L.circleMarker([state.me.lat, state.me.lon], { radius: 8, color: "#fff", weight: 3, fillColor: "#0E1B3D", fillOpacity: 1 }).addTo(map).bindTooltip("Ви тут");
+        L.circleMarker([state.me.lat, state.me.lon], { radius: 8, color: "#fff", weight: 3, fillColor: "#2F8CFF", fillOpacity: 1 }).addTo(map).bindTooltip("Ви тут");
         map.setView([state.me.lat, state.me.lon], 14);
         render();
       }, function () {
@@ -137,7 +157,11 @@
     Promise.all([loadScript("vendor/leaflet/leaflet.js"), loadPlaces()]).then(function (res) {
       var d = res[1];
       places = d.places || [];
+      extra = (d.osm || []).map(function (r, i) {
+        return { id: "o" + i, osm: true, lat: r[0], lon: r[1], name: r[2], type: r[3], kind: r[4], address: r[5], hours: r[6], allday: /24\/7/.test(r[6] || "") };
+      });
       map = L.map("map", { preferCanvas: true, scrollWheelZoom: false, zoomControl: true }).setView([50.45, 30.52], 11);
+      // Підкладка OpenStreetMap; темно-синій вигляд робить CSS-фільтр (style.css).
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       }).addTo(map);

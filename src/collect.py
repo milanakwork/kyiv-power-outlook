@@ -15,7 +15,7 @@ import os
 from datetime import datetime
 
 from src import db
-from src.collectors import places, sirens, weather, yasno
+from src.collectors import osm_places, places, sirens, weather, yasno
 from src.collectors.common import utc_now
 
 log = logging.getLogger("collect")
@@ -43,6 +43,7 @@ def main() -> int:
         ("weather", weather.collect, WEATHER_EVERY_HOURS),
         ("sirens", sirens.collect, SIRENS_EVERY_HOURS),
         ("places", places.collect, PLACES_EVERY_HOURS),
+        ("osm_places", osm_places.collect, PLACES_EVERY_HOURS),
     ]
     results = {}
     with db.connect() as conn:

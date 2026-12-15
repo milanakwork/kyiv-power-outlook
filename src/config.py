@@ -51,6 +51,10 @@ MEV_FILES_PREFIX = "mev.gov.ua/sites/default/files/"
 PLACES_URL = os.getenv(
     "PLACES_URL",
     "https://gis.kyivcity.gov.ua/server/rest/services/KYIV_API/stiykist/FeatureServer/2/query")
+OVERPASS_URLS = [u for u in os.getenv(
+    "OVERPASS_URLS",
+    "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,"
+    "https://overpass.kumi.systems/api/interpreter").split(",") if u]
 WAYBACK_CDX = os.getenv("WAYBACK_CDX", "https://web.archive.org/cdx/search/cdx")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 

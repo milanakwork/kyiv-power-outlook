@@ -87,6 +87,13 @@ CREATE TABLE IF NOT EXISTS places (
     data        TEXT NOT NULL
 );
 
+-- Кафе й ТРЦ з OpenStreetMap: генератор не перевірено, на карті позначені окремо.
+CREATE TABLE IF NOT EXISTS osm_places (
+    id          TEXT PRIMARY KEY,
+    fetched_at  TEXT NOT NULL,
+    data        TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS reports_raw (
     id           INTEGER PRIMARY KEY,
     report_date  TEXT NOT NULL,

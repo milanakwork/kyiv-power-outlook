@@ -17,6 +17,7 @@ from pathlib import Path
 
 from src import config, db
 from src.collectors.common import iso, utc_now
+from src.collectors import osm_places
 from src.collectors import places as places_mod
 from src.forecast import backtest, model
 
@@ -59,6 +60,23 @@ def schedules(conn) -> dict:
     return {"groups": groups, "fetched_at": row["ts_fetched"]}
 
 
+def dedupe(extra: list[dict], official: list[dict], metres: float = 40) -> list[dict]:
+    """Прибирає місця з OpenStreetMap, що стоять ближче ніж `metres` до офіційного
+    пункту незламності: це, найпевніше, той самий заклад, і він уже на карті."""
+    cell = 0.001  # ~110 м по широті: сітка, щоб не порівнювати кожен з кожним
+    grid: dict[tuple, list] = {}
+    for p in official:
+        grid.setdefault((round(p["lat"] / cell), round(p["lon"] / cell)), []).append(p)
+    keep = []
+    for e in extra:
+        ci, cj = round(e["lat"] / cell), round(e["lon"] / cell)
+        near = (p for di in (-1, 0, 1) for dj in (-1, 0, 1) for p in grid.get((ci + di, cj + dj), []))
+        if not any(((p["lat"] - e["lat"]) * 111_000) ** 2 + ((p["lon"] - e["lon"]) * 71_000) ** 2 < metres ** 2
+                   for p in near):
+            keep.append(e)
+    return keep
+
+
 def build(out: Path, save: bool) -> dict:
     now = utc_now()
     today = now.astimezone(model.KYIV).date()
@@ -82,6 +100,8 @@ def build(out: Path, save: bool) -> dict:
         }
         places = places_mod.load(conn)
         places_at = conn.execute("SELECT MAX(fetched_at) FROM places").fetchone()[0]
+        extra = dedupe(osm_places.load(conn), places)
+        extra_at = conn.execute("SELECT MAX(fetched_at) FROM osm_places").fetchone()[0]
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE_SRC, out)
@@ -99,7 +119,11 @@ def build(out: Path, save: bool) -> dict:
     (out / "data.js").write_text(f"window.KPO_DATA = {payload};\n", encoding="utf-8")
     # Карта — окремим файлом: її завантажують лише ті, хто відкрив карту.
     source_updated = max((p["edited"] for p in places if p.get("edited")), default=None)
-    pl = json.dumps({"fetched_at": places_at, "source_updated": source_updated, "places": places},
+    pl = json.dumps({"fetched_at": places_at, "source_updated": source_updated, "places": places,
+                     "osm_fetched_at": extra_at,
+                     # компактно: [lat, lon, назва, тип, kind, адреса, години]
+                     "osm": [[p["lat"], p["lon"], p["name"], p["type"], p["kind"], p["address"], p["hours"]]
+                             for p in extra]},
                     ensure_ascii=False, separators=(",", ":"))
     (out / "places.json").write_text(pl, encoding="utf-8")
     (out / "places.js").write_text(f"window.KPO_PLACES = {pl};\n", encoding="utf-8")

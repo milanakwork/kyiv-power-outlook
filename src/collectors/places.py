@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timezone
 import sqlite3
 
@@ -33,6 +34,9 @@ KIND = {
     "АЗС": "fuel",
     "Заклади освіти": "edu",
 }
+
+
+RESIDENTIAL = re.compile(r"ОСББ|ЖБК|[Кк]ооператив")
 
 
 def yes(v) -> bool:
@@ -62,6 +66,8 @@ def parse(geojson: dict) -> list[dict]:
             continue
         if not yes(p.get("charge")):
             continue
+        if RESIDENTIAL.search(p.get("name_po") or ""):
+            continue  # ОСББ і ЖБК — житлові будинки; домівок на карті не показуємо
         out.append({
             "id": p.get("globalid") or str(p.get("objectid")),
             "name": (p.get("name_po") or "").strip() or "Пункт незламності",
