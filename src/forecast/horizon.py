@@ -50,7 +50,13 @@ def _hist(outcomes: dict[str, int], d0: date) -> tuple[float, float]:
     return float(week), math.log1p(since)
 
 
-def features(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:
+# Усі ознаки, які ми вміємо порахувати на вечір D0. Перші 4 — модель на сайті;
+# решта — зовнішні фактори, які перевіряє A/B-тест (src/forecast/ab_test.py).
+ALL_FEATURES = FEATURES + ["тривоги за 24 год, год", "червоні тривоги за 24 год", "мороз завтра, °",
+                           "черги Укренерго на завтра", "атака на Київ за добу"]
+
+
+def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:
     from src.processing import live_alerts
     week, since = _hist(outcomes, d0)
     alerts_week = live_alerts.summary(conn, now, hours=168)[1] / 60 / 7
@@ -58,7 +64,27 @@ def features(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> li
         1.0 if (sig.emergency_today or sig.kyiv_emergency_announced) else 0.0,
         week, since,
         min(alerts_week, 8.0),
+        min(sig.alerts_minutes / 60, 8.0),
+        float(min(sig.alerts_red, 3)),
+        max(0.0, -(sig.t_min if sig.t_min is not None else 0.0)),
+        sig.plan_queues_max or 0.0,
+        1.0 if sig.kyiv_damage else 0.0,
     ]
+
+
+# Модель на сайті (рішення за A/B-тестом, docs/ab_test.md): денні горизонти — історія
+# + мороз завтра (значуще краще на 2–7 днів); «тиждень загалом» — лише історія
+# (мороз там нічого не дав).
+FROST = 6
+
+
+def model_idx(key: str) -> list[int]:
+    base = list(range(len(FEATURES)))
+    return base if key == "any7" else base + [FROST]
+
+
+def features(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:
+    return features_all(conn, sig, outcomes, d0, now)[:len(FEATURES)]
 
 
 def evening(d0: date) -> datetime:
@@ -99,16 +125,18 @@ def _boot(X, y, n=BOOT, block=7, seed=2026):
     return out
 
 
-def run(conn, outcomes: dict[str, int], feats: dict[str, list[float]], keep: dict | None = None) -> dict:
+def run(conn, outcomes: dict[str, int], feats_in: dict[str, list[float]], keep: dict | None = None,
+        preds: dict | None = None, select=None) -> dict:
     """feats: D0 (iso) → ознаки на вечір D0. Повертає перевірку по горизонтах;
     у keep кладе моделі, навчені на всій історії (для живого прогнозу)."""
-    d0s = sorted(feats)
+    d0s = sorted(feats_in)
     res = {"features": FEATURES, "horizons": {}}
     for key in KEYS:
+        feats = feats_in if select is None else {d: [v[i] for i in select(key)] for d, v in feats_in.items()}
         span = _span(key)
         pairs = [(d, label(outcomes, date.fromisoformat(d), key)) for d in d0s]
         pairs = [(d, y) for d, y in pairs if y is not None]
-        ps, cs, ins, ys = [], [], [], []
+        ps, cs, ins, ys, tested = [], [], [], [], []
         for d, y in pairs:
             cut = (date.fromisoformat(d) - timedelta(days=span + 1)).isoformat()  # ціль ≤ D0−1
             train = [(dd, yy) for dd, yy in pairs if dd <= cut]
@@ -117,9 +145,12 @@ def run(conn, outcomes: dict[str, int], feats: dict[str, list[float]], keep: dic
                 continue
             m = logreg.Model().fit([feats[dd] for dd, _ in train], [yy for _, yy in train])
             ps.append(m.predict(feats[d]))
+            tested.append(d)
             cs.append(ev / len(train))
             ins.append(feats[d][0] if key != "any7" else float(feats[d][1] > 0))
             ys.append(y)
+        if preds is not None:
+            preds[key] = {"d0": tested, "p": ps, "clim": cs, "y": ys}
         b_m, b_c, b_i = _brier(ps, ys), _brier(cs, ys), _brier(ins, ys)
         ev = sum(ys)
         caught = sum(1 for p, y in zip(ps, ys) if y and p >= 0.25)
@@ -149,15 +180,17 @@ def outlook(conn, now: datetime, keep: dict, check: dict | None = None) -> dict 
     sig = model.signals(conn, now)
     if sig.emergency_today:
         outcomes[today.isoformat()] = 1
-    x = features(conn, sig, outcomes, today, now)
+    x_all = features_all(conn, sig, outcomes, today, now)
+    x = x_all[:len(FEATURES)]
     hz = (check or {}).get("horizons", {})
 
     def one(key):
         k = keep.get(key)
         if not k:
             return None
-        p = k["model"].predict(x)
-        bs = sorted(b.predict(x) for b in k["boot"])
+        xk = [x_all[i] for i in model_idx(key)]
+        p = k["model"].predict(xk)
+        bs = sorted(b.predict(xk) for b in k["boot"])
         iv = [round(bs[int(0.05 * (len(bs) - 1))], 3), round(bs[int(0.95 * (len(bs) - 1))], 3)] if len(bs) >= 20 else None
         h = hz.get(key) or {}
         return {"p": round(p, 3), "interval": iv, "level": model.level_of(p), "base": round(k["base"], 3),

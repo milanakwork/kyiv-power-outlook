@@ -73,3 +73,14 @@ def test_forecast_uses_trained_model_when_given(tmp_path):
     assert fc["reasons"][0]["title"] == "Сьогодні екстрених не було" and "2 з 90" in fc["reasons"][0]["detail"]
     fc2 = model.make_forecast(conn, datetime(2026, 12, 15, 18, tzinfo=timezone.utc))
     assert fc2["method"] == "formula"  # без навченої моделі — формула
+
+
+def test_archived_weather_is_visible_at_forecast_time(tmp_path):
+    """Регресія: прогноз з архіву («…T18:00:00Z-hist») має бути видимий о 18:00 UTC D−1."""
+    from datetime import datetime, timezone
+    from src.forecast import model
+    conn = db.connect(tmp_path / "t.db")
+    conn.execute("INSERT INTO weather_daily (date, forecast_issued_at, t_min, t_max) VALUES"
+                 " ('2026-01-10', '2026-01-09T18:00:00Z-hist', -12, -5)")
+    sig = model.signals(conn, datetime(2026, 1, 9, 18, 0, tzinfo=timezone.utc))
+    assert sig.t_min == -12

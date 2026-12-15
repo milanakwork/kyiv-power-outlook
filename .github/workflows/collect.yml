@@ -116,6 +116,22 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
+  # Перевірка опублікованого сайту: інваріанти чисел, свіжість, файли (src/check_live.py)
+  verify:
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Перевірити живий сайт
+        run: |
+          sleep 45   # Pages розносить нову версію ~30–60 с
+          python -m src.check_live || (sleep 60 && python -m src.check_live)
+
   # Наступний запуск через 10 хв від старту цього — навіть якщо збір чи публікація впали
   next:
     needs: [collect, deploy]

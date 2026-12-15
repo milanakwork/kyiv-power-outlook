@@ -105,7 +105,7 @@ def run(conn, keep_model: dict | None = None) -> dict:
     except (FetchError, KeyError, ValueError) as exc:  # без погоди бектест усе одно має сенс
         log.warning("архів погоди недоступний: %s", exc)
 
-    days, feats, hfeats = [], {}, {}
+    days, feats, hfeats, hall = [], {}, {}, {}
     for d in dates:
         prev = (d - timedelta(days=1)).isoformat()
         if prev not in outcomes:
@@ -115,7 +115,8 @@ def run(conn, keep_model: dict | None = None) -> dict:
         p, _ = model.score(sig)
         feats[d.isoformat()] = logreg.features(sig)
         # ознаки для тижневого прогнозу — на той самий вечір D0 = D−1
-        hfeats[prev] = horizon.features(conn, sig, outcomes, d - timedelta(days=1), now)
+        hall[prev] = horizon.features_all(conn, sig, outcomes, d - timedelta(days=1), now)
+        hfeats[prev] = hall[prev][:len(horizon.FEATURES)]
         actual = int(outcomes[d.isoformat()])
         days.append({
             "date": d.isoformat(), "actual": actual,
@@ -153,9 +154,10 @@ def run(conn, keep_model: dict | None = None) -> dict:
         "days": days,
     }
     hkeep = {} if keep_model is not None else None
-    result["horizon"] = horizon.run(conn, outcomes, hfeats, keep=hkeep)
+    result["horizon"] = horizon.run(conn, outcomes, hall, keep=hkeep, select=horizon.model_idx)
     if keep_model is not None:
         keep_model["horizon"] = hkeep
+        keep_model["ab_inputs"] = (outcomes, hall)  # для A/B-тесту зовнішніх факторів
     if keep_model is not None and days:
         sts = sum(1 for y in days if y["start"])
         if len(days) >= MIN_TRAIN and sts >= 2:

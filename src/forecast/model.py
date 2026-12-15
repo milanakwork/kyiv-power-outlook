@@ -137,7 +137,9 @@ def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
     tomorrow = (today + timedelta(days=1)).isoformat()
     w = conn.execute(
         "SELECT t_min, t_max, forecast_issued_at FROM weather_daily"
-        " WHERE date = ? AND forecast_issued_at <= ? ORDER BY forecast_issued_at DESC LIMIT 1",
+        # substr: архівні прогнози мають мітку «…T18:00:00Z-hist», а рядок із суфіксом
+        # завжди «більший» за «…T18:00:00Z» — без обрізання мороз ніколи не потрапляв у бектест
+        " WHERE date = ? AND substr(forecast_issued_at, 1, 20) <= ? ORDER BY forecast_issued_at DESC LIMIT 1",
         (tomorrow, now.strftime("%Y-%m-%dT%H:%M:%SZ")),
     ).fetchone()
     if w:

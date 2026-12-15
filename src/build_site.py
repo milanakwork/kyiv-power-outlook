@@ -19,7 +19,7 @@ from src import config, db
 from src.collectors.common import iso, utc_now
 from src.collectors import osm_places
 from src.collectors import places as places_mod
-from src.forecast import backtest, horizon, model
+from src.forecast import ab_test, backtest, horizon, model
 
 log = logging.getLogger("build_site")
 SITE_SRC = config.ROOT / "site"
@@ -77,6 +77,26 @@ def dedupe(extra: list[dict], official: list[dict], metres: float = 40) -> list[
     return keep
 
 
+def factors(conn) -> dict | None:
+    """Коротко з A/B-тесту: як кожен зовнішній фактор змінює помилку прогнозу 1–7 днів."""
+    try:
+        r = ab_test.run(conn)
+    except Exception as exc:  # A/B — пояснення, а не прогноз: сайт без нього все одно має жити
+        log.warning("A/B-тест не вдався: %s", exc)
+        return None
+    base = r["pooled"]["A"]["brier"]
+    out = []
+    for name, x in r["ablation"].items():
+        t = x["test"]
+        out.append({"name": name.replace("A + ", ""), "change": round(t["delta"] / base, 3) if base else None,
+                    "ci": [round(t["ci95"][0] / base, 3), round(t["ci95"][1] / base, 3)] if base else None,
+                    "significant": t["significant"], "p_better": t["p_b_better"]})
+    pb = r["pooled"]
+    return {"factors": out, "n": pb["A"]["n"], "events": pb["A"]["events"],
+            "all_external": {"change": round(pb["test"]["delta"] / base, 3) if base else None,
+                             "significant": pb["test"]["significant"]}}
+
+
 def build(out: Path, save: bool) -> dict:
     now = utc_now()
     today = now.astimezone(model.KYIV).date()
@@ -105,6 +125,7 @@ def build(out: Path, save: bool) -> dict:
             "track": model.track_record(conn, today),
             "backtest": bt,
             "week": week,
+            "factors": factors(conn),
             "sources": {"sirens_last": sirens_last},
         }
         places = places_mod.load(conn)

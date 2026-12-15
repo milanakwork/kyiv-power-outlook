@@ -104,7 +104,7 @@
     $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +
       "; за останній тиждень — " + st.emergency_days_week + " " + plural(st.emergency_days_week, "день", "дні", "днів") + " з екстреними" +
       (st.days_since !== null && st.days_since !== undefined ? "; останні були " + st.days_since + " " + plural(st.days_since, "день", "дні", "днів") + " тому" : "") +
-      ", а також скільки тривог було за тиждень. Що далі в майбутнє, то ближче прогноз до звичайної частоти: сьогоднішній стан дедалі менше каже про той день.";
+      ", скільки тривог було за тиждень і чи буде мороз. Що далі в майбутнє, то ближче прогноз до звичайної частоти: сьогоднішній стан дедалі менше каже про той день.";
     var sk = w.days.map(function (d) { return d.skill; }).filter(function (x) { return x !== null && x !== undefined; });
     if (sk.length) {
       var near = w.days.filter(function (d) { return d.h <= 2 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
@@ -113,6 +113,21 @@
         (far.length ? ", на 3–7 днів — лише на " + Math.min.apply(null, far) + "–" + Math.max.apply(null, far) + "%" : "") +
         ". Тобто на найближчі дні прогноз корисний, на кінець тижня — орієнтир. Атаки модель не передбачає.";
     }
+  }
+
+  // A/B-тест зовнішніх факторів: допомагає / заважає / ефект не доведено
+  function renderFactors(fx) {
+    if (!fx || !fx.factors) return;
+    $("factors").hidden = false;
+    var NAMES = { "тривоги за добу": "Тривоги за останню добу", "мороз": "Мороз (прогноз на завтра)", "Укренерго": "План Укренерго (кількість черг)", "атака": "Атака на Київ (знеструмлення)" };
+    $("fx-lead").textContent = "Перевірено на " + fx.n + " прогнозах на 1–7 днів наперед (" + fx.events + " з екстреними). Модель «лише історія відключень» порівнювали з моделлю, до якої додали один зовнішній фактор.";
+    $("fx-list").innerHTML = fx.factors.map(function (f) {
+      var pct = Math.round(Math.abs(f.change) * 100), helps = f.change < 0;
+      var v = !f.significant ? ["fx-no", "Ефект не доведено"] : helps ? ["fx-yes", "Допомагає"] : ["fx-bad", "Заважає"];
+      var txt = !f.significant ? "Різниця в межах випадковості (" + (helps ? "−" : "+") + pct + "% помилки)." :
+        helps ? "Помилка прогнозу менша на " + pct + "%. Ми його враховуємо." : "Помилка прогнозу більша на " + pct + "%: фактор додає шум, тож у моделі його немає.";
+      return '<li><span class="fx-chip ' + v[0] + '">' + v[1] + '</span><div><p class="strong">' + esc(NAMES[f.name] || f.name) + '</p><p class="muted small">' + txt + "</p></div></li>";
+    }).join("");
   }
 
   function renderTomorrow(d, groupName) {
@@ -330,6 +345,7 @@
     renderHeader(d);
     renderForecast(d.forecast);
     renderWeek(d.week);
+    renderFactors(d.factors);
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
     renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast);
