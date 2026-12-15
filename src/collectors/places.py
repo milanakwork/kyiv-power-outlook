@@ -99,9 +99,11 @@ def store(conn: sqlite3.Connection, places: list[dict], ts: str) -> None:
 
 
 def outdated(conn: sqlite3.Connection) -> bool:
-    """Збережений перелік записаний старішою версією колектора (без поля edited)."""
-    row = conn.execute("SELECT data FROM places LIMIT 1").fetchone()
-    return row is not None and '"edited"' not in row[0]
+    """Збережений перелік записаний старішою версією колектора (без дат або з ОСББ)."""
+    rows = [r[0] for r in conn.execute("SELECT data FROM places")]
+    if not rows:
+        return False
+    return '"edited"' not in rows[0] or any(RESIDENTIAL.search(json.loads(r)["name"]) for r in rows)
 
 
 def load(conn: sqlite3.Connection) -> list[dict]:

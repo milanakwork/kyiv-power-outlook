@@ -33,3 +33,11 @@ def test_residential_coops_are_not_on_the_map():
          "properties": {"globalid": "{X}", "name_po": "Житлово-будівельний кооператив та ОСББ", "actual": 1,
                         "charge": "Так", "type_po": "Громадські місця"}}
     assert places.parse({"features": [f]}) == []
+
+
+def test_seed_fills_empty_table_only(tmp_path):
+    from src import db
+    conn = db.connect(tmp_path / "t.db")
+    n = osm_places.seed(conn)
+    assert n > 1000 and len(osm_places.load(conn)) == n
+    assert osm_places.seed(conn) == 0  # уже є дані — знімок не чіпаємо

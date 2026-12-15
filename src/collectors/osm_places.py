@@ -11,8 +11,10 @@ shop=mall), жодних житлових будинків. Оновлення �
 """
 from __future__ import annotations
 
+import gzip
 import json
 import logging
+from pathlib import Path
 import sqlite3
 
 import requests
@@ -66,6 +68,21 @@ def load(conn: sqlite3.Connection) -> list[dict]:
     return [json.loads(r[0]) for r in conn.execute("SELECT data FROM osm_places ORDER BY id")]
 
 
+SEED = Path(__file__).resolve().parents[1] / "seed" / "osm_places.json.gz"
+
+
+def seed(conn: sqlite3.Connection) -> int:
+    """Запасний знімок у репозиторії: якщо Overpass недоступний, а таблиця ще
+    порожня, карта все одно покаже заклади (з датою знімка)."""
+    if conn.execute("SELECT COUNT(*) FROM osm_places").fetchone()[0] or not SEED.exists():
+        return 0
+    with gzip.open(SEED, "rt", encoding="utf-8") as f:
+        snap = json.load(f)
+    store(conn, snap["places"], snap["fetched_at"])
+    log.info("OpenStreetMap недоступний: узяли знімок від %s (%d місць)", snap["fetched_at"], len(snap["places"]))
+    return len(snap["places"])
+
+
 def collect(conn: sqlite3.Connection) -> bool:
     ts = utc_now()
     last = None
@@ -83,6 +100,7 @@ def collect(conn: sqlite3.Connection) -> bool:
             log.warning("OpenStreetMap, %s", last)
     else:
         db.log_fetch(conn, SOURCE, iso(ts), ok=False, error=str(last))
+        seed(conn)
         return False
     path = save_raw(SOURCE, ts, resp.content, compress=True)
     store(conn, places, iso(ts))
