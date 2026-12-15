@@ -108,6 +108,9 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     pl = _get(base, "places.json")
     need(len(pl) > 100_000, "places.json підозріло малий")
     need(b"<svg" in _get(base, "favicon.svg"), "favicon.svg битий")
+    for icon in ("favicon-32.png", "apple-touch-icon.png"):
+        need(_get(base, icon)[:8] == b"\x89PNG\r\n\x1a\n", f"{icon} битий")
+    need('favicon.svg?v=' in html, "index.html: іконка без ?v= (браузери тримають стару в кеші)")
     return errs
 
 
