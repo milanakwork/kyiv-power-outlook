@@ -144,7 +144,7 @@
 
   // активний пункт меню під час прокрутки
   function spy() {
-    var ids = ["forecast", "schedule", "accuracy", "how", "about"];
+    var ids = ["forecast", "schedule", "charge", "accuracy", "how", "about"];
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (!e.isIntersecting) return;

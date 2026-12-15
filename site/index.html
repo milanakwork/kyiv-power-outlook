@@ -22,6 +22,7 @@
   <nav class="pills" aria-label="Розділи">
     <a href="#forecast" class="on">Прогноз</a>
     <a href="#schedule">Мій графік</a>
+    <a href="#charge">Де зарядитися</a>
     <a href="#accuracy">Точність</a>
     <a href="#how">Як це працює</a>
     <a href="#about">Про сайт</a>
@@ -107,6 +108,31 @@
   <div class="card tile"><span class="muted small">Наступне оновлення</span><span class="num" id="next">—</span><span class="muted small">Дані перевіряємо кожні 30 хвилин</span></div>
 </section>
 
+<section id="charge" class="card charge">
+  <div class="head">
+    <div>
+      <h2>Де підзарядитися</h2>
+      <p class="muted">Офіційні пункти незламності Києва: ТРЦ, кафе, громадські місця й інші публічні заклади, які мають працювати під час відключень. Тут можна зарядити телефон чи павербанк, а часто — ще й попрацювати з інтернетом і погрітися.</p>
+    </div>
+  </div>
+  <div class="map-tools">
+    <div class="chips" id="map-kinds" role="group" aria-label="Тип місця"></div>
+    <div class="map-actions">
+      <label class="toggle"><input type="checkbox" id="map-allday"> Лише цілодобово</label>
+      <button type="button" class="btn" id="map-me">Поруч зі мною</button>
+    </div>
+  </div>
+  <div class="map-wrap">
+    <div id="map" role="region" aria-label="Карта пунктів незламності"></div>
+    <div class="map-side">
+      <p class="strong" id="map-count">Завантажуємо карту…</p>
+      <p class="muted small" id="map-hint">Ваше місцеперебування використовується лише у вашому браузері й нікуди не надсилається.</p>
+      <div id="map-near" hidden></div>
+    </div>
+  </div>
+  <p class="muted small">Чи є світло саме зараз, перелік не гарантує: це місця, які за планом міста працюють від генератора. Перед дорогою варто перевірити графік роботи. Приватних адрес на карті немає. <span id="map-updated"></span> Джерело: <a href="https://data.gov.ua/dataset/?q=%D0%BF%D1%83%D0%BD%D0%BA%D1%82%D0%B8+%D0%BD%D0%B5%D0%B7%D0%BB%D0%B0%D0%BC%D0%BD%D0%BE%D1%81%D1%82%D1%96" rel="noopener">КМДА, відкриті дані (CC BY)</a>.</p>
+</section>
+
 <section id="accuracy" class="card">
   <div class="head">
     <div>
@@ -188,20 +214,21 @@
 
 <footer>
   <p>Неофіційний прогноз на основі відкритих даних. Не є джерелом для рішень щодо безпеки. Актуальна інформація — у ДТЕК, YASNO та Укренерго.</p>
-  <p>Графіки: YASNO · Тривоги: <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset" rel="noopener">відкритий датасет тривог (MIT)</a> · <a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a> · <a href="https://github.com/milanakwork/kyiv-power-outlook" rel="noopener">Код проєкту</a></p>
+  <p>Графіки: YASNO · Тривоги: <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset" rel="noopener">відкритий датасет тривог (MIT)</a> · <a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a> · Пункти незламності: КМДА (CC BY) · Карта: © OpenStreetMap · <a href="https://github.com/milanakwork/kyiv-power-outlook" rel="noopener">Код проєкту</a></p>
 </footer>
 </div>
 
 <nav class="tabbar" aria-label="Розділи">
   <a href="#forecast">Прогноз</a>
-  <a href="#schedule">Мій графік</a>
+  <a href="#schedule">Графік</a>
+  <a href="#charge">Зарядка</a>
   <a href="#accuracy">Точність</a>
-  <a href="#how">Як працює</a>
   <a href="#about">Про сайт</a>
 </nav>
 
 <!-- data.js створює src/build_site.py: так сторінка працює і з диска (file://), де fetch заборонений -->
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script src="map.js" defer></script>
 </body>
 </html>

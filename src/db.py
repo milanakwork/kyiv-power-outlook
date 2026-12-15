@@ -80,6 +80,13 @@ CREATE TABLE IF NOT EXISTS alert_level_history (
     PRIMARY KEY (alert_id, started_at)
 );
 
+-- Пункти незламності (публічні місця, де можна підзарядитися). Повна заміна раз на добу.
+CREATE TABLE IF NOT EXISTS places (
+    id          TEXT PRIMARY KEY,
+    fetched_at  TEXT NOT NULL,
+    data        TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS reports_raw (
     id           INTEGER PRIMARY KEY,
     report_date  TEXT NOT NULL,

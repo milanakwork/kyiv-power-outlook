@@ -3,6 +3,7 @@
 - YASNO: щоразу.
 - Погода: раз на WEATHER_EVERY_HOURS (Open-Meteo оновлює прогноз кілька разів на добу).
 - Тривоги: відкритий датасет, раз на SIRENS_EVERY_HOURS (він оновлюється щодоби).
+- Пункти незламності (карта «Де підзарядитися»): раз на PLACES_EVERY_HOURS.
   Колектор alerts.in.ua лишається в коді, але вимкнений: він потребує токена.
 
 Падіння одного колектора не зупиняє інших. Код виходу 1, лише якщо не вдалося нічого.
@@ -14,12 +15,13 @@ import os
 from datetime import datetime
 
 from src import db
-from src.collectors import sirens, weather, yasno
+from src.collectors import places, sirens, weather, yasno
 from src.collectors.common import utc_now
 
 log = logging.getLogger("collect")
 WEATHER_EVERY_HOURS = float(os.getenv("WEATHER_EVERY_HOURS", "3"))
 SIRENS_EVERY_HOURS = float(os.getenv("SIRENS_EVERY_HOURS", "6"))
+PLACES_EVERY_HOURS = float(os.getenv("PLACES_EVERY_HOURS", "24"))
 
 
 def due(conn, source: str, every_hours: float) -> bool:
@@ -40,6 +42,7 @@ def main() -> int:
         ("yasno", yasno.collect, None),
         ("weather", weather.collect, WEATHER_EVERY_HOURS),
         ("sirens", sirens.collect, SIRENS_EVERY_HOURS),
+        ("places", places.collect, PLACES_EVERY_HOURS),
     ]
     results = {}
     with db.connect() as conn:

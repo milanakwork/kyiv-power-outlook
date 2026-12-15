@@ -48,6 +48,9 @@ SIRENS_REGION = os.getenv("SIRENS_REGION", "Kyiv City")
 # Зведення Міненерго «Ситуація в енергосистемі» (PDF). Список адрес беремо з
 # відкритого індексу Wayback Machine, бо каталог на сайті закритий перевіркою «чи ви не бот».
 MEV_FILES_PREFIX = "mev.gov.ua/sites/default/files/"
+PLACES_URL = os.getenv(
+    "PLACES_URL",
+    "https://gis.kyivcity.gov.ua/server/rest/services/KYIV_API/stiykist/FeatureServer/2/query")
 WAYBACK_CDX = os.getenv("WAYBACK_CDX", "https://web.archive.org/cdx/search/cdx")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 

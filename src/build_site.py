@@ -17,6 +17,7 @@ from pathlib import Path
 
 from src import config, db
 from src.collectors.common import iso, utc_now
+from src.collectors import places as places_mod
 from src.forecast import backtest, model
 
 log = logging.getLogger("build_site")
@@ -79,6 +80,8 @@ def build(out: Path, save: bool) -> dict:
             "backtest": backtest.run(conn),
             "sources": {"sirens_last": sirens_last},
         }
+        places = places_mod.load(conn)
+        places_at = conn.execute("SELECT MAX(fetched_at) FROM places").fetchone()[0]
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE_SRC, out)
@@ -86,6 +89,10 @@ def build(out: Path, save: bool) -> dict:
     (out / "data.json").write_text(payload, encoding="utf-8")
     # Та сама копія як скрипт: сторінка працює, навіть якщо відкрити файл з диска.
     (out / "data.js").write_text(f"window.KPO_DATA = {payload};\n", encoding="utf-8")
+    # Карта — окремим файлом: її завантажують лише ті, хто відкрив карту.
+    pl = json.dumps({"fetched_at": places_at, "places": places}, ensure_ascii=False, separators=(",", ":"))
+    (out / "places.json").write_text(pl, encoding="utf-8")
+    (out / "places.js").write_text(f"window.KPO_PLACES = {pl};\n", encoding="utf-8")
     log.info("сайт: %s, прогноз %s %.0f%% на %s", out, fc["level"], fc["probability"] * 100,
              fc["target_date"])
     return data
