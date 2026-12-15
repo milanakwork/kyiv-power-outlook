@@ -34,11 +34,32 @@ NOISE = re.compile(r"ВАКС|НАБУ|САП\b|суд\b|застав|Галущ
                    r"закупівл|тендер|корупц|міністр\w*\s+енергетики|міністерств\w*\s+енергетики|з\s+початку\s+повномасштабного|"
                    r"загалом\s+з\s+початку", re.I)
 FOOTER = re.compile(r"📰.*$|підписатися.*$|Суспільне\s+Київ\s*$", re.I | re.S)
-KYIV_CITY = re.compile(r"(?<![А-Яа-яІіЇїЄєҐґ])(?:Києв|Київ(?!ськ\w*\s+област|щин)|столиц)", re.I)
+KYIV_CITY = re.compile(r"(?<![А-Яа-яІіЇїЄєҐґ])(?:Києв|Київ(?!ськ\w*\s+област|щин)|столиц|столичн|Троєщин|Лівобережн|Лівого\s+берега|Лівому\s+березі)", re.I)
 KYIV_REGION = re.compile(r"Київщин|Київськ\w*\s+област", re.I)
 # «Пошкодження» буває й від негоди: потрібна ознака ворожої атаки в реченні чи заголовку
 HOSTILE = re.compile(r"атак|удар|обстріл|влуча|прил[іе]т|прильот|ракет|дрон|шахед|ворог|росі|\bРФ\b|окупант|загарбник|бомб", re.I)
 SENT = re.compile(r"(?<=[.!?])\s+")
+
+# Розділ 10 плану: на сайті — лише загальні формулювання, без назв об'єктів і адрес.
+# NAMED ловить конкретику: тип станції (ТЕЦ-6, Трипільська ТЕС…), підстанції, адреси.
+NAMED = re.compile(r"\bТЕЦ|\bТЕС\b|\bГЕС\b|\bГАЕС\b|\bАЕС\b|\bПС\b|підстанці|котельн|"
+                   r"вул\.|вулиц|просп|бульв|провул|\bбуд\.|ДТЕК\s+[А-ЯІЇЄҐ]\w+\s+(?:ТЕС|ТЕЦ)", re.I)
+OUTAGE = re.compile(r"знеструм|без\s+світла|без\s+електро|відключ|без\s+тепла|без\s+води", re.I)
+DAMAGED = re.compile(r"пошкодж|зруйн|руйнув|пожеж|влуча|влучи", re.I)
+
+
+def summary(text: str) -> str:
+    """Загальний опис події без назв: «Удар по енергетиці, є знеструмлення»."""
+    if OUTAGE.search(text):
+        return "Удар по енергетиці, є знеструмлення"
+    if DAMAGED.search(text):
+        return "Удар по енергетиці, є пошкодження"
+    return "Удар по енергетиці"
+
+
+def safe_quote(text: str) -> str | None:
+    """Цитата, якщо в ній немає назв об'єктів чи адрес; інакше None."""
+    return None if NAMED.search(text) else text
 
 
 def classify(text: str) -> dict | None:
@@ -73,19 +94,26 @@ def features(conn: sqlite3.Connection, now: datetime) -> tuple[float, float]:
 
 
 def latest(conn: sqlite3.Connection, now: datetime, hours: int = 48, limit: int = 4) -> list[dict]:
-    """Для сайту: свіжі новини про удари по енергетиці (Київ і область — першими)."""
-    out, seen = [], set()
-    for ch, pid, posted, text in _posts(conn, now - timedelta(hours=hours), now):
+    """Для сайту: свіжі удари по енергетиці (Київ і область — першими).
+
+    Без цитат: лише масштаб, загальний опис і посилання на новину (розділ 10 плану).
+    Не більше одного рядка на масштаб."""
+    # Один рядок на масштаб (Київ / Київщина / інші регіони): найсерйозніший опис,
+    # посилання на найсвіжіший допис і скільки всього було повідомлень.
+    rank = {"Удар по енергетиці": 0, "Удар по енергетиці, є пошкодження": 1, "Удар по енергетиці, є знеструмлення": 2}
+    out: dict[str, dict] = {}
+    for ch, pid, posted, text in _posts(conn, now - timedelta(hours=hours), now):   # від свіжих до старих
         c = classify(text)
         if not c:
             continue
-        key = c["quote"][:60]
-        if key in seen:
+        sm = summary(FOOTER.sub("", text))
+        o = out.get(c["scope"])
+        if o:
+            o["count"] += 1
+            if rank[sm] > rank[o["summary"]]:
+                o["summary"] = sm
             continue
-        seen.add(key)
-        out.append({"scope": c["scope"], "quote": c["quote"], "posted_at": posted, "source": NAMES.get(ch, ch),
-                    "link": f"https://t.me/{ch}/{pid}"})
+        out[c["scope"]] = {"scope": c["scope"], "summary": sm, "posted_at": posted, "count": 1,
+                           "source": NAMES.get(ch, ch), "link": f"https://t.me/{ch}/{pid}"}
     order = {"kyiv": 0, "kyiv_region": 1, "ukraine": 2}
-    out.sort(key=lambda x: (order[x["scope"]], x["posted_at"]), reverse=False)
-    out.sort(key=lambda x: order[x["scope"]])
-    return out[:limit]
+    return sorted(out.values(), key=lambda x: order[x["scope"]])[:limit]   # у межах масштабу — свіжіші вище

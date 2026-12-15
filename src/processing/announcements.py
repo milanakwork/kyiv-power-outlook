@@ -15,6 +15,7 @@ import re
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
+from src.processing import news
 from src.processing.outcomes_from_reports import CANCEL, EMERGENCY, KYIV, sentences
 
 MONTHS = {"січня": 1, "лютого": 2, "березня": 3, "квітня": 4, "травня": 5, "червня": 6, "липня": 7,
@@ -96,5 +97,8 @@ def official(conn: sqlite3.Connection, now: datetime, target: date) -> dict:
         f = kyiv_facts(text)
         for k in ("damage", "emergency"):
             if f[k] and out[k] is None:
-                out[k] = {"quote": f[k][:280], "posted_at": posted, "link": link, "source": src}
+                # Назви об'єктів і адреси на сайт не виносимо (розділ 10 плану): тоді — загальний опис
+                q = news.safe_quote(f[k][:280]) or (news.summary(f[k]) + " у Києві" if k == "damage"
+                                                     else "У Києві застосовують екстрені відключення")
+                out[k] = {"quote": q, "posted_at": posted, "link": link, "source": src}
     return out

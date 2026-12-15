@@ -225,7 +225,8 @@ footer p { max-width: 560px; }
   .scale .labels { font-size: 12px; }
   .scale .labels i, .status .full { display: none; }
   .wordmark, .status { white-space: nowrap; }
-  .status { font-size: 12px; }
+  .status { font-size: 12px; min-width: 0; }
+  #updated { overflow: hidden; text-overflow: ellipsis; min-width: 0; }  /* «· застаріло» не розпирає сторінку */
   .advice { font-size: 15px; padding: 16px; border-radius: 16px; }
   .why { gap: 12px; }
   .reason { padding: 12px; }

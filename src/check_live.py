@@ -53,6 +53,22 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     age = (now - gen).total_seconds() / 60
     need(age <= max_age_min, f"дані застарілі: зібрано {age:.0f} хв тому (межа {max_age_min})")
 
+    # Розділ 10 плану: жодних назв об'єктів енергетики чи адрес у текстах, що бачать люди
+    from src.processing.news import NAMED
+
+    def texts(x, key=""):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                yield from texts(v, k)
+        elif isinstance(x, list):
+            for v in x:
+                yield from texts(v, key)
+        elif isinstance(x, str) and key in ("quote", "detail", "summary", "title", "text"):
+            yield x
+    for t in texts({k: v for k, v in d.items() if k not in ("backtest", "schedule")}):
+        need(not NAMED.search(t), f"назва об'єкта чи адреса в тексті сайту: «{t[:80]}»")
+    need(all("quote" not in n for n in d.get("news", [])), "news: цитати з медіа не публікуємо")
+
     f = d["forecast"]
     p = f["probability"]
     need(0 <= p <= 1, f"forecast.probability поза [0,1]: {p}")

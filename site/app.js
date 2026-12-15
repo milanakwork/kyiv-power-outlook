@@ -156,11 +156,11 @@
         }).join("")
       : '<p class="muted small">За останню добу Укренерго й КМДА не повідомляли про знеструмлення чи екстрені відключення в Києві.</p>';
 
-    // Новини медіа про удари по енергетиці за 48 год (Київ і область — першими)
+    // Удари по енергетиці з новин медіа за 48 год — без назв об'єктів (лише масштаб, опис, джерело)
     var media = d.news || [], WHERE = { kyiv: "Київ", kyiv_region: "Київщина", ukraine: "Інші регіони" };
     $("tm-media").innerHTML = media.length
       ? '<p class="strong">Удари по енергетиці · 48 год</p><ul class="tm-media">' + media.map(function (n) {
-          return '<li><span class="tm-where ' + n.scope + '">' + WHERE[n.scope] + '</span><span>«' + esc(n.quote) + '» <a href="' + esc(n.link) + '" rel="noopener" target="_blank">' +
+          return '<li><span class="tm-where ' + n.scope + '">' + WHERE[n.scope] + '</span><span>' + esc(n.summary) + (n.count > 1 ? " (" + n.count + " " + plural(n.count, "повідомлення", "повідомлення", "повідомлень") + ")" : "") + ' · <a href="' + esc(n.link) + '" rel="noopener" target="_blank">' +
             esc(n.source) + ", " + esc(fmt(n.posted_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) + "</a></span></li>";
         }).join("") + "</ul>"
       : '<p class="muted small">За 48 годин Українська правда й Суспільне Київ не повідомляли про удари по енергетиці.</p>';
