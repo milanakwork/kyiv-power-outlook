@@ -126,18 +126,18 @@ def run(conn, keep_model: dict | None = None) -> dict:
             # перевірено людиною (або наш власний збір) — чи попередня мітка правила Укренерго
             "verified": source[d.isoformat()] in VERIFIED and source[prev] in VERIFIED,
         })
-    # Walk-forward: модель на день D вчиться лише на днях до D−2 включно
-    # (результат D−1 увечері D−1 ще не остаточний), мінімум MIN_TRAIN днів і 2 епізоди.
-    last_w = None
-    for i, x in enumerate(days):
-        train = [y for y in days[:i] if y["date"] <= (date.fromisoformat(x["date"]) - timedelta(days=2)).isoformat()]
-        starts = sum(1 for y in train if y["start"])
-        if len(train) < MIN_TRAIN or starts < 2:
-            x["model"] = None
-            continue
-        m = logreg.Model().fit([feats[y["date"]] for y in train], [y["actual"] for y in train])
-        x["model"] = round(m.predict(feats[x["date"]]), 3)
-        last_w = m.weights()
+    # Модель на сайті = тижнева модель на горизонті 1 день (історія + мороз).
+    # Її walk-forward прогнози беремо з horizon.run: пара (вечір D0 → D0+1) вчиться
+    # лише на парах, чий результат відомий того вечора.
+    hkeep: dict = {}
+    hpreds: dict = {}
+    hres = horizon.run(conn, outcomes, hall, keep=hkeep, preds=hpreds, select=horizon.model_idx)
+    by_date = {(date.fromisoformat(d0) + timedelta(days=1)).isoformat(): p
+               for d0, p in zip(hpreds["1"]["d0"], hpreds["1"]["p"])}
+    for x in days:
+        x["model"] = round(by_date[x["date"]], 3) if x["date"] in by_date else None
+    last_w = hkeep["1"]["model"].weights_named([horizon.ALL_FEATURES[i] for i in horizon.model_idx("1")]) \
+        if hkeep and hkeep.get("1") else None
     scored = [x for x in days if x["model"] is not None]
     ver = [x for x in days if x["verified"]]
     result = {
@@ -153,8 +153,7 @@ def run(conn, keep_model: dict | None = None) -> dict:
         "model_version": model.MODEL_VERSION,
         "days": days,
     }
-    hkeep = {} if keep_model is not None else None
-    result["horizon"] = horizon.run(conn, outcomes, hall, keep=hkeep, select=horizon.model_idx)
+    result["horizon"] = hres
     if keep_model is not None:
         keep_model["horizon"] = hkeep
         keep_model["ab_inputs"] = (outcomes, hall)  # для A/B-тесту зовнішніх факторів

@@ -98,3 +98,6 @@ class Model:
 
     def weights(self) -> dict[str, float]:
         return {name: round(w, 2) for name, w in zip(FEATURES, self.w)}
+
+    def weights_named(self, names: list[str]) -> dict[str, float]:
+        return {name: round(w, 2) for name, w in zip(names, self.w)}

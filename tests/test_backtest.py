@@ -84,3 +84,17 @@ def test_archived_weather_is_visible_at_forecast_time(tmp_path):
                  " ('2026-01-10', '2026-01-09T18:00:00Z-hist', -12, -5)")
     sig = model.signals(conn, datetime(2026, 1, 9, 18, 0, tzinfo=timezone.utc))
     assert sig.t_min == -12
+
+
+def test_headline_uses_one_day_horizon_model(tmp_path):
+    from datetime import datetime, timezone
+    from src.forecast import horizon, logreg, model
+    conn = db.connect(tmp_path / "t.db")
+    k = len(horizon.model_idx("1"))
+    X = [[1.0] + [0.0] * (k - 1)] * 10 + [[0.0] * k] * 90
+    m = logreg.Model().fit(X, [1] * 9 + [0] + [0] * 88 + [1] * 2)
+    trained = {"horizon": {"1": {"model": m, "boot": []}},
+               "trained_on": {"after_quiet": [2, 90], "after_emergency": [9, 10]}}
+    fc = model.make_forecast(conn, datetime(2026, 12, 15, 18, tzinfo=timezone.utc), trained=trained)
+    assert fc["model_version"] == model.H1_VERSION and fc["method"] == "model"
+    assert fc["probability"] < 0.25 and fc["reasons"][0]["title"] == "Сьогодні екстрених не було"

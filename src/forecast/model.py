@@ -23,6 +23,7 @@ from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
 LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
+H1_VERSION = "horizon-h1-v2"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
@@ -285,9 +286,17 @@ def model_reasons(sig: Signals, parts: dict, trained: dict) -> list[dict]:
         "link": src.get("link"),
     }
     rest = [r for r in reasons(sig, parts) if r["kind"] != "emergency"]
+    in_model = trained.get("in_model")  # для моделі на 1 день: які типи сигналів у ній є
     for r in rest:
-        if abs(r["weight"]) < 0.05:
+        if in_model is not None and r["kind"] in ("official", "damage"):
+            r["detail"] += " У прогноз не входить: A/B-тест не довів, що це його покращує."
+            r["weight"] = -1.0
+        elif in_model is not None and r["kind"] == "alerts":
+            r["detail"] += " У модель входять тривоги за тиждень — так прогноз точніший, ніж за одну добу."
+        elif abs(r["weight"]) < 0.05:
             r["detail"] += " На прогноз моделі майже не впливає."
+    if in_model is not None:
+        rest.sort(key=lambda r: -abs(r["weight"]) if r["weight"] != -1.0 else 1)
     return [first] + rest[:2]
 
 
@@ -319,7 +328,31 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
     p_formula, parts = score(sig)
     m = (trained or {}).get("model")
     version, p, interval = MODEL_VERSION, p_formula, None
-    if m is not None:
+    h1 = ((trained or {}).get("horizon") or {}).get("1")
+    if h1 is not None:
+        # Головна модель: та сама, що прогнозує тиждень (горизонт 1 день)
+        from src.forecast import horizon
+        rows = conn.execute("SELECT date, emergency_flag FROM outcomes WHERE emergency_flag IS NOT NULL").fetchall()
+        outs = {r[0]: int(r[1]) for r in rows}
+        today = now.astimezone(KYIV).date()
+        if sig.emergency_today:
+            outs[today.isoformat()] = 1
+        x_all = horizon.features_all(conn, sig, outs, today, now)
+        idx = horizon.model_idx("1")
+        x = [x_all[i] for i in idx]
+        hm = h1["model"]
+        p = hm.predict(x)
+        boot = sorted(b.predict(x) for b in h1.get("boot", []))
+        if len(boot) >= 20:
+            interval = [round(boot[int(0.05 * (len(boot) - 1))], 3), round(boot[int(0.95 * (len(boot) - 1))], 3)]
+        version = H1_VERSION
+        contrib = [w * (xi - mu) / sd for w, xi, mu, sd in zip(hm.w, x, hm.mu, hm.sd)]
+        parts = {k: 0.0 for k in ("alerts", "weather", "schedule", "emergency", "official", "damage")}
+        kinds = {0: "emergency", 1: "emergency", 2: "emergency", 3: "alerts", horizon.FROST: "weather"}
+        for i, c in zip(idx, contrib):
+            parts[kinds[i]] += c
+        trained = dict(trained or {}, in_model={"emergency", "alerts", "weather"})
+    elif m is not None:
         x = logreg.features(sig)
         p = m.predict(x)
         boot = sorted(b.predict(x) for b in (trained or {}).get("boot", []))
@@ -337,18 +370,18 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
     return {
         "target_date": target.isoformat(),
         "probability": round(p, 3),
-        "method": "model" if version == LOGREG_VERSION else "formula",
+        "method": "model" if version in (LOGREG_VERSION, H1_VERSION) else "formula",
         "interval": interval,
         "level": lvl,
         "hint": HINT[lvl],
         "advice": ADVICE[lvl],
-        "reasons": model_reasons(sig, parts, trained) if version == LOGREG_VERSION else reasons(sig, parts),
+        "reasons": model_reasons(sig, parts, trained) if version in (LOGREG_VERSION, H1_VERSION) else reasons(sig, parts),
         "official": sig.extra.get("official"),
         "alert_now": sig.extra.get("alert_now"),
         "signals": {k: v for k, v in sig.__dict__.items() if k != "extra"},
         "model_version": version,
         "formula_probability": round(p_formula, 3),
-        "trained_on": (trained or {}).get("trained_on"),
+        "trained_on": {k: v for k, v in ((trained or {}).get("trained_on") or {}).items() if k != "weights"} or None,
     }
 
 
