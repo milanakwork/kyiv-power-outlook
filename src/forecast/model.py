@@ -123,15 +123,15 @@ def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
     sig = Signals()
     today = now.astimezone(KYIV).date()
 
-    # Тривоги: датасет оновлюється раз на добу, тож беремо останню повну добу,
-    # яку він уже покриває (зазвичай учора).
-    last = conn.execute("SELECT MAX(started_at) FROM sirens").fetchone()[0]
-    if last:
-        d = min(parse_utc(last).astimezone(KYIV).date(), today - timedelta(days=1))
-        sig.alerts_day = d.isoformat()
-        sig.alerts_count, sig.alerts_minutes, sig.alerts_red = _alerts_on(conn, d)
-        hist = [_alerts_on(conn, d - timedelta(days=i))[1] for i in range(1, 31)]
+    # Тривоги за 24 години до моменту прогнозу: історія — відкритий датасет,
+    # останні години (яких у датасеті ще немає) — офіційний канал КМДА.
+    from src.processing import live_alerts  # тут, щоб уникнути циклічного імпорту
+    if conn.execute("SELECT 1 FROM sirens LIMIT 1").fetchone():
+        sig.alerts_day = "24h"
+        sig.alerts_count, sig.alerts_minutes, sig.alerts_red = live_alerts.summary(conn, now)
+        hist = [live_alerts.summary(conn, now - timedelta(days=i))[1] for i in range(1, 31)]
         sig.alerts_avg_minutes = sum(hist) / len(hist)
+    sig.extra["alert_now"] = live_alerts.current(conn, now)
 
     # Погода на завтра: останній прогноз, випущений не пізніше now (без «підглядання»).
     tomorrow = (today + timedelta(days=1)).isoformat()
@@ -220,7 +220,6 @@ def reasons(sig: Signals, parts: dict) -> list[dict]:
     """Три причини простою мовою, від найвпливовішої. Лише з чисел, без ШІ."""
     out = []
     if sig.alerts_day:
-        d = date.fromisoformat(sig.alerts_day)
         n = sig.alerts_count
         title = (f"{n} {_plural(n, 'тривога', 'тривоги', 'тривог')}, {_hm(sig.alerts_minutes)}"
                  if n else "Тривог не було")
@@ -229,7 +228,7 @@ def reasons(sig: Signals, parts: dict) -> list[dict]:
                "менше, ніж зазвичай" if sig.alerts_minutes < avg * 0.7 else "як зазвичай")
         red = f" Серед них червоних: {sig.alerts_red}." if sig.alerts_red else ""
         out.append({"kind": "alerts", "weight": parts["alerts"], "title": title,
-                    "detail": f"За {d.day} {MONTHS[d.month]} — {cmp} (у середньому {_hm(avg)} на добу).{red}"})
+                    "detail": f"За останні 24 години — {cmp} (у середньому {_hm(avg)} на добу).{red}"})
     if sig.t_min is not None:
         t = round(sig.t_min)
         detail = ("Мороз збільшує споживання." if t <= -5 else
@@ -317,10 +316,13 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
     sig = signals(conn, now)
     p_formula, parts = score(sig)
     m = (trained or {}).get("model")
-    version, p = MODEL_VERSION, p_formula
+    version, p, interval = MODEL_VERSION, p_formula, None
     if m is not None:
         x = logreg.features(sig)
         p = m.predict(x)
+        boot = sorted(b.predict(x) for b in (trained or {}).get("boot", []))
+        if len(boot) >= 20:  # 90%-й інтервал: 5-й і 95-й перцентилі
+            interval = [round(boot[int(0.05 * (len(boot) - 1))], 3), round(boot[int(0.95 * (len(boot) - 1))], 3)]
         version = LOGREG_VERSION
         # Внесок кожної ознаки у логітах: вага × (значення − середнє) / розкид.
         # Причини показуємо в порядку того, що найбільше ПІДНЯЛО ризик.
@@ -334,11 +336,13 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
         "target_date": target.isoformat(),
         "probability": round(p, 3),
         "method": "model" if version == LOGREG_VERSION else "formula",
+        "interval": interval,
         "level": lvl,
         "hint": HINT[lvl],
         "advice": ADVICE[lvl],
         "reasons": model_reasons(sig, parts, trained) if version == LOGREG_VERSION else reasons(sig, parts),
         "official": sig.extra.get("official"),
+        "alert_now": sig.extra.get("alert_now"),
         "signals": {k: v for k, v in sig.__dict__.items() if k != "extra"},
         "model_version": version,
         "formula_probability": round(p_formula, 3),

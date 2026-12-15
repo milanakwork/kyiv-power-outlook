@@ -10,8 +10,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Заставка — раз за візит і лише якщо людина не просила менше анімацій
+  (function () {
+    var d = document.documentElement;
+    try {
+      if (sessionStorage.getItem("kpo-intro") || matchMedia("(prefers-reduced-motion: reduce)").matches) d.classList.add("no-intro");
+      else { sessionStorage.setItem("kpo-intro", "1"); d.classList.add("intro-on"); }
+    } catch (e) { d.classList.add("no-intro"); }
+  })();
+</script>
 </head>
 <body>
+<div id="intro" class="intro" aria-hidden="true">
+  <div class="intro-mark" id="intro-mark"><svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#2152E8"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle class="intro-dot" cx="83" cy="83" r="8" fill="#FFD43B" stroke="#2152E8" stroke-width="3"/></svg></div>
+  <p class="intro-word">Kyiv Power <span class="o">O</span>utlook</p>
+</div>
 <div class="page">
 
 <header class="top">
@@ -36,6 +50,7 @@
 </header>
 
 <main>
+<div id="alert-now" class="alert-now" role="status" aria-live="polite" hidden></div>
 <section id="tomorrow" class="card tomorrow" aria-labelledby="tomorrow-title">
   <div class="head">
     <div>
@@ -129,7 +144,7 @@
 
 <section class="row" aria-label="Коротко">
   <div class="card tile"><span class="muted small">Погода завтра</span><span class="num" id="weather">—</span><span class="muted small">Open-Meteo</span></div>
-  <div class="card tile"><span class="muted small">Наступне оновлення</span><span class="num" id="next">—</span><span class="muted small">Дані перевіряємо кожні 30 хвилин</span></div>
+  <div class="card tile"><span class="muted small">Наступне оновлення</span><span class="num" id="next">—</span><span class="muted small">Дані перевіряємо кожні 10 хвилин, сторінка оновлюється сама</span></div>
 </section>
 
 <section id="charge" class="card charge">
@@ -261,5 +276,6 @@
 <script src="data.js"></script>
 <script src="app.js"></script>
 <script src="map.js" defer></script>
+<script src="intro.js"></script>
 </body>
 </html>

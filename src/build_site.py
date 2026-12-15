@@ -93,7 +93,7 @@ def build(out: Path, save: bool) -> dict:
         data = {
             "generated_at": iso(now),
             "updated_at": last_ok,
-            "next_update_at": iso(now + timedelta(minutes=30)),
+            "next_update_at": iso(now + timedelta(minutes=10)),
             "forecast": fc,
             "weather": {"t_min": fc["signals"]["t_min"], "t_max": fc["signals"]["t_max"]},
             "schedule": schedules(conn),
@@ -111,9 +111,9 @@ def build(out: Path, save: bool) -> dict:
     # Позначка версії в адресах скриптів і стилів: після оновлення браузер
     # не бере старі app.js / map.js зі свого кешу (Pages кешує файли на 10 хв).
     import hashlib
-    ver = hashlib.sha1(b"".join((SITE_SRC / f).read_bytes() for f in ("app.js", "map.js", "style.css"))).hexdigest()[:8]
+    ver = hashlib.sha1(b"".join((SITE_SRC / f).read_bytes() for f in ("app.js", "map.js", "intro.js", "style.css"))).hexdigest()[:8]
     page = (out / "index.html").read_text(encoding="utf-8")
-    for f in ("style.css", "app.js", "map.js"):
+    for f in ("style.css", "app.js", "map.js", "intro.js"):
         page = page.replace(f'"{f}"', f'"{f}?v={ver}"')
     (out / "index.html").write_text(page, encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, indent=1)

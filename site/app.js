@@ -30,8 +30,10 @@
     var ageMin = (Date.now() - new Date(d.updated_at).getTime()) / 60000;
     var sameDay = fmt(d.updated_at, { day: "numeric", month: "numeric" }) === fmt(new Date().toISOString(), { day: "numeric", month: "numeric" });
     $("updated").innerHTML = "Оновлено <span class=\"full\">" + (sameDay ? "сьогодні" : esc(fmt(d.updated_at, { day: "numeric", month: "long" }))) + " о </span>" + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" }));
-    if (ageMin > 120) { document.querySelector(".status .dot").classList.add("stale"); $("updated").insertAdjacentText("beforeend", " · застаріло"); }
-    $("next").textContent = ageMin > 120 ? "затримується" : "о " + fmt(d.next_update_at, { hour: "2-digit", minute: "2-digit" });
+    var stale = ageMin > 40;  // збір кожні 10 хв: 40 хв без нових даних — уже затримка
+    document.querySelector(".status .dot").classList.toggle("stale", stale);
+    if (stale) $("updated").insertAdjacentText("beforeend", " · застаріло");
+    $("next").textContent = stale ? "затримується" : "о " + fmt(d.next_update_at, { hour: "2-digit", minute: "2-digit" });
   }
 
   function renderForecast(f) {
@@ -39,7 +41,11 @@
     var target = new Date(f.target_date + "T12:00:00Z");
     $("target-date").textContent = "Завтра, " + fmt(target.toISOString(), { weekday: "long", day: "numeric", month: "long" }) + " · весь Київ";
     $("percent").textContent = "≈" + pct + "%";
-    $("method").textContent = f.method === "model" ? "за моделлю" : "за формулою";
+    var iv = f.interval;
+    $("ring").setAttribute("title", iv ? "90% інтервал: " + Math.round(iv[0] * 100) + "–" + Math.round(iv[1] * 100) + "%" : "");
+    $("method").textContent = f.method === "model"
+      ? (iv ? "від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "за моделлю")
+      : "за формулою";
     $("ring").setAttribute("aria-label", "Імовірність близько " + pct + " відсотків, ризик " + L.lower);
     var c = 2 * Math.PI * 70, arc = $("ring-arc");
     arc.setAttribute("stroke", L.ring);
@@ -90,7 +96,7 @@
       }
     }
 
-    $("tm-risk-t").textContent = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%";
+    $("tm-risk-t").textContent = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%" + (f.interval ? " (" + Math.round(f.interval[0] * 100) + "–" + Math.round(f.interval[1] * 100) + "%)" : "");
     $("tm-risk-t").style.color = L.text;
     $("tm-risk-d").textContent = "Чи вимикатимуть світло понад графік (екстрені відключення). " + f.advice;
 
@@ -102,6 +108,16 @@
           return '<p class="tm-q"><b>' + esc(n[0]) + ".</b> «" + esc(n[1].quote) + '» <a href="' + esc(n[1].link) + '" rel="noopener" target="_blank">' + esc(n[1].source) + ", " + esc(fmt(n[1].posted_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) + "</a></p>";
         }).join("")
       : '<p class="muted small">За останню добу Укренерго й КМДА не повідомляли про знеструмлення чи екстрені відключення в Києві.</p>';
+  }
+
+  // Банер «зараз тривога» — за каналом КМДА, оновлюється разом із даними
+  function renderAlert(f) {
+    var a = f.alert_now, box = $("alert-now");
+    if (!a) { box.hidden = true; return; }
+    box.hidden = false;
+    box.className = "alert-now" + (a.red ? " red" : "");
+    box.innerHTML = "<b>Зараз у Києві " + (a.red ? "ракетна загроза" : "повітряна тривога") + "</b> · з " + esc(fmt(a.since, { hour: "2-digit", minute: "2-digit" })) +
+      ". Ідіть в укриття. Дані КМДА, оновлюємо кожні 10 хвилин — для миттєвих сповіщень користуйтеся застосунком «Повітряна тривога».";
   }
 
   function renderSchedule(s, f) {
@@ -235,7 +251,25 @@
       .catch(function (e) { if (window.KPO_DATA) return window.KPO_DATA; throw e; });
   }
 
+  // Автооновлення: кожні 2 хв перевіряємо, чи зібралися нові дані, і тихо оновлюємо
+  // головні блоки (без перезавантаження сторінки й без заставки).
+  var lastGen = null;
+  function refresh() {
+    fetch("data.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || d.generated_at === lastGen) return;
+      lastGen = d.generated_at;
+      renderHeader(d);
+      renderForecast(d.forecast);
+      renderAlert(d.forecast);
+      window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
+      renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
+    }).catch(function () {});
+  }
+
   load().then(function (d) {
+    lastGen = d.generated_at;
+    setInterval(refresh, 120000);
+    renderAlert(d.forecast);
     renderHeader(d);
     renderForecast(d.forecast);
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };

@@ -74,6 +74,22 @@ def metrics(days: list[dict], key: str) -> dict:
     }
 
 
+def bootstrap(X: list, y: list, n: int = 60, block: int = 7, seed: int = 2026) -> list:
+    """Блоковий бутстреп: тасуємо тижневі блоки днів, а не окремі дні, бо сусідні
+    дні залежать (епізоди тривають кілька діб). Кожна вибірка — своя модель;
+    розкид їхніх прогнозів = невизначеність, що походить з обмеженої історії."""
+    import random
+    rnd = random.Random(seed)
+    blocks = [list(range(i, min(i + block, len(X)))) for i in range(0, len(X), block)]
+    models = []
+    for _ in range(n):
+        idx = [j for _ in blocks for j in rnd.choice(blocks)]
+        yy = [y[j] for j in idx]
+        if 0 < sum(yy) < len(yy):  # модель без жодної події (чи лише з подіями) не навчити
+            models.append(logreg.Model(iters=600).fit([X[j] for j in idx], yy))
+    return models
+
+
 def run(conn, keep_model: dict | None = None) -> dict:
     """keep_model — словник, куди покласти модель, навчену на ВСІЙ відомій історії
     (для живого прогнозу); у JSON результату вона не потрапляє."""
@@ -139,6 +155,7 @@ def run(conn, keep_model: dict | None = None) -> dict:
         if len(days) >= MIN_TRAIN and sts >= 2:
             final = logreg.Model().fit([feats[y["date"]] for y in days], [y["actual"] for y in days])
             keep_model["model"] = final
+            keep_model["boot"] = bootstrap([feats[y["date"]] for y in days], [y["actual"] for y in days])
             quiet = [y for y in days if not y["inertia"]]
             loud = [y for y in days if y["inertia"]]
             keep_model["trained_on"] = {"days": len(days), "events": sum(y["actual"] for y in days),

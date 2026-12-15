@@ -83,7 +83,10 @@ def test_signals_use_yesterday_and_no_future_weather(conn):
                  " VALUES ('2026-12-16', '2026-12-15T20:00:00Z', 5, 8)")  # ще «не випущений»
     now = datetime(2026, 12, 15, 16, 0, tzinfo=timezone.utc)
     sig = model.signals(conn, now)
-    assert sig.alerts_day == "2026-12-14"
+    assert sig.alerts_day == "24h"
+    # 15.12 16:00 UTC: за 24 год — лише тривога 14.12 21:50 UTC без кінця; датасет покриває
+    # київську добу 14.12 (до 22:00 UTC), далі — КМДА, де дописів немає → 10 хв
+    assert (sig.alerts_count, sig.alerts_minutes) == (1, 10)
     assert sig.t_min == -9
 
 

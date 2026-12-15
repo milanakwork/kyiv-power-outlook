@@ -125,6 +125,10 @@ summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: 44px
 .step .n { font-family: Unbounded, sans-serif; font-size: 14px; color: var(--blue); }
 .step .muted { font-size: 14px; }
 
+/* зараз тривога */
+.alert-now { background: #FFF4CC; border: 1px solid #F2C94C; color: var(--ink); border-radius: 18px; padding: 14px 18px; font-size: 15px; line-height: 1.45; }
+.alert-now.red { background: #FFE4DA; border-color: #FF6A2B; }
+
 /* що буде завтра */
 main > .tomorrow { display: flex; flex-direction: column; gap: 18px; }
 .tm-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -235,3 +239,27 @@ footer p { max-width: 560px; }
   .tabbar a { flex: 1; min-height: 48px; border-radius: 16px; color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; font-size: 11px; font-weight: 500; text-decoration: none; }
   .tabbar a.on { background: var(--yellow); color: var(--ink); font-weight: 600; }
 }
+
+/* ---------- заставка ---------- */
+.no-intro .intro { display: none; }
+.intro-on { overflow: hidden; }
+.intro {
+  position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: var(--bg);
+  /* запобіжник без JS: сама зникає через 2,5 с */
+  animation: intro-gone .5s ease 2.5s forwards;
+}
+.intro.leave { background: transparent; transition: background-color .6s ease; }
+.intro-mark { will-change: transform; transition: transform .7s cubic-bezier(.65, 0, .35, 1); animation: intro-in .7s cubic-bezier(.2, .8, .2, 1) both; }
+.intro-mark svg { display: block; filter: drop-shadow(0 18px 40px rgba(33, 82, 232, .28)); }
+.intro-dot { transform-box: fill-box; transform-origin: center; animation: intro-dot .55s cubic-bezier(.3, 1.6, .5, 1) .55s both; }
+.intro-word { margin: 0; font: 700 22px/1 Unbounded, sans-serif; letter-spacing: -0.03em; color: var(--ink); animation: intro-word .6s ease .75s both; }
+.intro-word .o { color: var(--blue); }
+.intro.leave .intro-word { opacity: 0; transition: opacity .25s ease; animation: none; }
+.intro-on .page { opacity: 0; }
+.intro-on.intro-leaving .page { opacity: 1; }
+.page { transition: opacity .6s ease .15s; }
+@keyframes intro-in { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+@keyframes intro-dot { from { transform: scale(0); } 60% { transform: scale(1.5); } to { transform: scale(1); } }
+@keyframes intro-word { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes intro-gone { to { opacity: 0; visibility: hidden; } }
