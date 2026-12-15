@@ -68,29 +68,37 @@
   }
 
   // «Що буде завтра»: три відповіді з різних джерел одна під одною
-  // Тиждень наперед: стовпчик = імовірність, «вус» = 90% інтервал, колір = рівень
+  // Тиждень наперед: список днів, як у прогнозі погоди.
+  // Шкала 0–100%: зони рівнів (до 25 / 25–60 / понад 60), позначка — прогноз, смуга — межі.
   function renderWeek(w) {
     if (!w || !w.days || !w.days.length) return;
     $("week").hidden = false;
     var pc = function (p) { return Math.round(p * 100); };
-    var iv = function (x) { return x ? pc(x[0]) + "–" + pc(x[1]) + "%" : ""; };
-    var top = Math.max(0.3, Math.max.apply(null, w.days.map(function (d) { return d.interval ? d.interval[1] : d.p; })));
+    var TIP = { low: "Живіть за звичайним графіком", medium: "Тримайте павербанк зарядженим", high: "Готуйтеся до довших відключень" };
     $("wk-days").innerHTML = w.days.map(function (d) {
-      var L = LEVEL[d.level], hi = d.interval ? d.interval[1] : d.p, lo = d.interval ? d.interval[0] : d.p;
-      var day = fmt(d.date + "T12:00:00Z", { weekday: "short" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "short" });
-      var t = d.t_min !== null && d.t_min !== undefined ? Math.round(d.t_min) + "°" : "";
-      return '<div class="wk-day' + (d.main ? " main" : "") + '" role="listitem" aria-label="' + esc(fmt(d.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) + ": " + L.lower + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", від " + iv(d.interval) : "")) + '">' +
-        '<p class="wk-p num">' + pc(d.p) + '%</p>' +
-        '<div class="wk-plot"><span class="wk-iv" style="bottom:' + (lo / top * 100) + "%;height:" + ((hi - lo) / top * 100) + '%"></span>' +
-        '<span class="wk-bar" style="height:' + Math.max(3, d.p / top * 100) + "%;background:" + L.ring + '"></span></div>' +
-        '<p class="wk-d strong">' + (d.main ? "Завтра" : esc(day)) + '</p><p class="muted small">' + esc(dm) + "</p>" +
-        '<p class="muted small wk-t" title="Мінімальна температура за прогнозом Open-Meteo">' + (t ? "вночі " + t : "") + "</p></div>";
+      var L = LEVEL[d.level], lo = d.interval ? d.interval[0] : d.p, hi = d.interval ? d.interval[1] : d.p;
+      var wd = fmt(d.date + "T12:00:00Z", { weekday: "long" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" });
+      var t = d.t_min !== null && d.t_min !== undefined ? "вночі " + Math.round(d.t_min) + "°" : "";
+      return '<li class="wk-row' + (d.main ? " main" : "") + '">' +
+        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + (t ? " · " + esc(t) : "") + "</p></div>" +
+        '<div class="wk-lvl"><span class="wk-chip" style="background:' + L.bar + '">' + L.label + "</span>" +
+        '<span class="muted small">' + TIP[d.level] + "</span></div>" +
+        '<div class="wk-scale" role="img" aria-label="' + esc(L.label + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", можливо від " + pc(lo) + " до " + pc(hi) + "%" : "")) + '">' +
+        '<span class="z lo"></span><span class="z mid"></span><span class="z hi"></span>' +
+        '<span class="wk-range" style="left:' + pc(lo) + "%;width:" + Math.max(1, pc(hi) - pc(lo)) + '%"></span>' +
+        '<span class="wk-mark" style="left:' + pc(d.p) + '%"></span></div>' +
+        '<div class="wk-pct"><span class="num">' + pc(d.p) + '%</span>' + (d.interval ? '<span class="muted small">' + pc(lo) + "–" + pc(hi) + "%</span>" : "") + "</div></li>";
     }).join("");
     if (w.week) {
-      $("wk-any").textContent = "≈" + pc(w.week.p) + "%";
-      $("wk-any-iv").textContent = w.week.interval ? "(" + iv(w.week.interval) + ")" : "";
-      $("wk-any-base").textContent = "Зазвичай у 2026 році — " + pc(w.week.base) + "% тижнів. " +
-        (w.week.p < w.week.base * 0.8 ? "Зараз спокійніше, ніж зазвичай." : w.week.p > w.week.base * 1.2 ? "Зараз напруженіше, ніж зазвичай." : "Приблизно як зазвичай.");
+      var lv = w.week.level, wp = pc(w.week.p);
+      $("wk-sum").className = "wk-sum " + lv;
+      $("wk-sum-dot").style.background = LEVEL[lv].bar;
+      $("wk-sum-t").textContent = lv === "low" ? "Тиждень, найімовірніше, мине без екстрених відключень"
+        : lv === "medium" ? "Цього тижня можливі екстрені відключення" : "Цього тижня екстрені відключення ймовірні";
+      $("wk-sum-d").textContent = "Шанс, що хоча б один день буде з відключеннями понад графік: ≈" + wp + "%" +
+        (w.week.interval ? " (від " + pc(w.week.interval[0]) + " до " + pc(w.week.interval[1]) + "%)" : "") +
+        ". Зазвичай у 2026 році так було в " + pc(w.week.base) + "% тижнів — " +
+        (w.week.p < w.week.base * 0.8 ? "зараз спокійніше." : w.week.p > w.week.base * 1.2 ? "зараз напруженіше." : "зараз приблизно так само.");
     }
     var st = w.state || {};
     $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +

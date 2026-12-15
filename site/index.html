@@ -192,23 +192,24 @@
 </section>
 
 <section id="week" class="card week" hidden>
-  <div class="week-head">
+  <h2>Тиждень наперед</h2>
+  <div class="wk-sum" id="wk-sum">
+    <span class="wk-sum-dot" id="wk-sum-dot"></span>
     <div>
-      <h2>Тиждень наперед</h2>
-      <p class="muted">Ризик відключень понад графік на кожен із наступних 7 днів — щоб планувати заздалегідь.</p>
-    </div>
-    <div class="week-sum">
-      <p class="muted small">Хоча б один день з екстреними за тиждень</p>
-      <p><span class="num" id="wk-any">—</span> <span class="muted small" id="wk-any-iv"></span></p>
-      <p class="muted small" id="wk-any-base"></p>
+      <p class="wk-sum-t" id="wk-sum-t">—</p>
+      <p class="muted" id="wk-sum-d"></p>
     </div>
   </div>
-  <div class="wk-chart" id="wk-days" role="list"></div>
-  <div class="wk-notes">
+  <div class="wk-head" aria-hidden="true">
+    <span>День</span><span>Ризик відключень понад графік</span><span class="wk-scale-lbl"><i>низький</i><i>середній</i><i>високий</i></span><span>Ймовірність</span>
+  </div>
+  <ol class="wk-list" id="wk-days"></ol>
+  <p class="muted small wk-how">Позначка на шкалі — наш прогноз, світла смуга навколо — межі, в яких він може бути. Погодинний графік вашої групи на ці дні ще не відомий: YASNO публікує його лише на сьогодні й завтра.</p>
+  <details class="wk-more">
+    <summary>На чому тримається прогноз і наскільки йому вірити</summary>
     <p class="muted small" id="wk-state"></p>
     <p class="muted small" id="wk-skill"></p>
-    <p class="muted small">Погодинний графік вашої групи на ці дні ще не відомий: YASNO публікує його лише на сьогодні й завтра. Тут — імовірність, що світло вимикатимуть <b>понад</b> графік.</p>
-  </div>
+  </details>
 </section>
 
 <section id="schedule" class="card">

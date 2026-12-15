@@ -274,27 +274,37 @@ footer p { max-width: 560px; }
 @media (max-width: 640px) { .m-only { display: inline; } }
 
 /* ---------- тиждень наперед ---------- */
-.week { display: flex; flex-direction: column; gap: 22px; }
-.week-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; align-items: flex-end; }
-.week-head .muted { margin-top: 6px; max-width: 560px; }
-.week-sum { background: var(--bg); border-radius: 20px; padding: 14px 18px; min-width: 240px; }
-.week-sum .num { font-size: 28px; }
-.wk-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
-.wk-day { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 12px 6px 10px; border-radius: 18px; background: var(--bg); }
-.wk-day.main { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
-.wk-p { font-size: 18px; }
-.wk-plot { position: relative; width: 100%; height: 120px; margin: 8px 0 6px; }
-.wk-plot::before { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: var(--border); }
-.wk-bar { position: absolute; left: 50%; bottom: 0; width: 22px; transform: translateX(-50%); border-radius: 8px 8px 3px 3px; }
-.wk-iv { position: absolute; left: 50%; width: 2px; transform: translateX(-50%); background: var(--ink); opacity: .35; border-radius: 1px; }
-.wk-iv::before, .wk-iv::after { content: ""; position: absolute; left: -4px; width: 10px; height: 2px; background: inherit; }
-.wk-iv::before { top: 0; } .wk-iv::after { bottom: 0; }
-.wk-d { font-size: 14px; text-transform: capitalize; }
-.wk-t { margin-top: 4px; }
-.wk-notes { display: flex; flex-direction: column; gap: 6px; max-width: 860px; }
-@media (max-width: 640px) {
-  .wk-chart { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 0 20px 6px; scrollbar-width: none; }
-  .wk-chart::-webkit-scrollbar { display: none; }
-  .wk-day { flex: 0 0 26%; scroll-snap-align: start; }
-  .week-sum { width: 100%; }
+.week { display: flex; flex-direction: column; gap: 18px; }
+.wk-sum { display: flex; gap: 14px; align-items: flex-start; background: var(--bg); border-radius: 20px; padding: 18px 20px; }
+.wk-sum-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 6px; box-shadow: 0 0 0 4px #fff; }
+.wk-sum-t { font: 600 19px/1.3 Unbounded, system-ui, sans-serif; letter-spacing: -0.02em; margin-bottom: 4px; }
+.wk-head, .wk-row { display: grid; grid-template-columns: 170px minmax(180px, 1.1fr) minmax(160px, 1fr) 84px; gap: 18px; align-items: center; }
+.wk-head { padding: 0 16px; font-size: 12px; color: var(--grey); font-weight: 600; }
+.wk-scale-lbl { display: flex; font-weight: 500; }
+.wk-scale-lbl i { font-style: normal; } .wk-scale-lbl i:nth-child(1) { flex: 25; } .wk-scale-lbl i:nth-child(2) { flex: 35; } .wk-scale-lbl i:nth-child(3) { flex: 40; }
+.wk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wk-row { padding: 12px 16px; border-radius: 16px; background: var(--bg); }
+.wk-row.main { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
+.wk-day .strong::first-letter { text-transform: uppercase; }
+.wk-lvl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wk-chip { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.wk-scale { position: relative; height: 10px; display: flex; border-radius: 5px; overflow: visible; }
+.wk-scale .z { height: 100%; opacity: .28; } .wk-scale .lo { flex: 25; background: var(--low); border-radius: 5px 0 0 5px; }
+.wk-scale .mid { flex: 35; background: var(--mid); } .wk-scale .hi { flex: 40; background: var(--high); border-radius: 0 5px 5px 0; }
+.wk-range { position: absolute; top: -3px; bottom: -3px; background: var(--ink); opacity: .14; border-radius: 6px; }
+.wk-mark { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 3px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 1px 4px rgba(22, 24, 29, .25); }
+.wk-pct { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.wk-pct .num { font-size: 20px; }
+.wk-how { max-width: 860px; }
+.wk-more summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.wk-more p { margin-top: 8px; max-width: 860px; }
+@media (max-width: 760px) {
+  .wk-head { display: none; }
+  .wk-row { grid-template-columns: 1fr auto auto; gap: 10px 12px; padding: 12px 14px; }
+  .wk-lvl .muted { display: none; }  /* порада однакова для рівня — на телефоні лише мітка */
+  .wk-lvl { order: 2; }
+  .wk-pct { order: 3; }
+  .wk-scale { grid-column: 1 / -1; order: 4; }
+  .wk-sum { padding: 14px 16px; }
+  .wk-sum-t { font-size: 16px; }
 }
