@@ -31,7 +31,10 @@ KYIV_LAT = float(os.getenv("KYIV_LAT", "50.45"))
 KYIV_LON = float(os.getenv("KYIV_LON", "30.52"))
 OPEN_METEO_URL = os.getenv("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
 
-ALERTS_TOKEN = os.getenv("ALERTS_TOKEN")  # з'явиться після заявки на alerts.in.ua
+ALERTS_TOKEN = os.getenv("ALERTS_TOKEN") or None  # з'явиться після заявки на alerts.in.ua
+ALERTS_API = os.getenv("ALERTS_API", "https://api.alerts.in.ua")
+# 31 = м. Київ. Можна додати 14 (Київська область) через кому.
+ALERTS_UIDS = [u.strip() for u in os.getenv("ALERTS_UIDS", "31").split(",") if u.strip()]
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 TIMEZONE = "Europe/Kyiv"

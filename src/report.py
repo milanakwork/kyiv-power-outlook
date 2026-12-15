@@ -40,6 +40,7 @@ class Day:
     yasno_err: int = 0
     changes: int = 0
     weather_ok: int = 0
+    alerts_ok: int = 0
     hours_with_data: set[int] = field(default_factory=set)
     expected_hours: list[int] = field(default_factory=list)
 
@@ -107,6 +108,8 @@ def build(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
                 day.yasno_err += 1
         elif r["source"] == "weather" and r["ok"]:
             day.weather_ok += 1
+        elif r["source"] == "alerts" and r["ok"]:
+            day.alerts_ok += 1
         if not r["ok"]:
             errors.append((t, r["source"], r["http_status"], r["error"]))
     for t in yasno_ok_ts:
@@ -147,6 +150,8 @@ def build(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
         "seen_values": seen_values,
         "new_values": sorted(new_values, key=lambda x: x[2]),
         "last_ok": max(yasno_ok_ts) if yasno_ok_ts else None,
+        "alerts_fetches": sum(1 for r in log_rows if r["source"] == "alerts"),
+        "alerts_count": conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0],
     }
 
 
@@ -182,20 +187,22 @@ def render(r: dict) -> str:
         f"- Останній вдалий запит YASNO: "
         f"{r['last_ok']:%Y-%m-%d %H:%M}" if r["last_ok"] else "- Вдалих запитів YASNO ще не було.",
         f"- Помилок усього: {len(r['errors'])}.",
+        (f"- Тривоги: у базі {r['alerts_count']} тривог." if r["alerts_fetches"]
+         else "- Тривоги: ще не збираються (немає ALERTS_TOKEN)."),
         "- Бачені значення: " + ", ".join(
             f"`{v}`" for (_, v) in sorted(r["seen_values"])) + ".",
         "",
         "## По днях",
         "",
-        "| Дата | YASNO ✓ | YASNO ✗ | Змін графіка | Погода | Пропущені години |",
-        "|---|---:|---:|---:|---:|---|",
+        "| Дата | YASNO ✓ | YASNO ✗ | Змін графіка | Погода | Тривоги | Пропущені години |",
+        "|---|---:|---:|---:|---:|---:|---|",
     ]
     for d in reversed(r["days"]):
         miss = d.missing_hours
         miss_txt = f"{len(miss)}: {_hour_ranges(miss)}" if miss else "—"
         lines.append(
             f"| {d.day} | {d.yasno_ok} | {d.yasno_err} | {d.changes} | "
-            f"{d.weather_ok} | {miss_txt} |"
+            f"{d.weather_ok} | {d.alerts_ok} | {miss_txt} |"
         )
 
     if r["errors"]:

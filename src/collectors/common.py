@@ -1,6 +1,7 @@
 """Спільне для всіх колекторів: HTTP із повторами, час, збереження сирих відповідей."""
 from __future__ import annotations
 
+import gzip
 import logging
 import time
 from datetime import datetime, timezone
@@ -51,13 +52,31 @@ def fetch(url: str, *, params=None, headers=None) -> requests.Response:
     raise last
 
 
-def save_raw(source: str, ts: datetime, body: bytes, ext: str = "json") -> Path:
-    """data/raw/<source>/YYYY-MM-DD/YYYY-MM-DDTHH-MM-SSZ.<ext>"""
+def save_raw(source: str, ts: datetime, body: bytes, ext: str = "json",
+             compress: bool = False) -> Path:
+    """data/raw/<source>/YYYY-MM-DD/YYYY-MM-DDTHH-MM-SSZ.<ext>[.gz]
+
+    compress=True для великих відповідей: JSON стискається gzip приблизно в 10 разів,
+    а прочитати його так само просто (gzip.open)."""
     folder = config.RAW_DIR / source / ts.strftime("%Y-%m-%d")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{ts.strftime('%Y-%m-%dT%H-%M-%SZ')}.{ext}"
+    if compress:
+        path = path.with_name(path.name + ".gz")
+        body = gzip.compress(body, mtime=0)
     path.write_bytes(body)
     return path
+
+
+def norm_ts(value: str | None) -> str | None:
+    """'2022-04-04T16:45:39.681Z' → '2022-04-04T16:45:39Z' (наш єдиний формат UTC).
+    Без цього рядки з мілісекундами й без них сортувалися б неправильно."""
+    if not value:
+        return None
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return iso(dt.astimezone(timezone.utc).replace(microsecond=0))
 
 
 def rel(path: Path) -> str:

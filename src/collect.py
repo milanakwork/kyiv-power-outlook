@@ -1,49 +1,58 @@
-"""Запуск усіх колекторів за раз. Викликається з GitHub Actions.
+"""Запуск усіх колекторів за раз. Викликається з GitHub Actions кожні 30 хв.
 
-Погоду беремо не щоразу: Open-Meteo оновлює прогноз кілька разів на добу, тому
-досить раз на 3 години (WEATHER_EVERY_HOURS). Падіння одного колектора не
-зупиняє інших; код виходу 1, лише якщо не вдалося нічого.
+- YASNO: щоразу.
+- Погода: раз на WEATHER_EVERY_HOURS (Open-Meteo оновлює прогноз кілька разів на добу).
+- Тривоги: раз на ALERTS_EVERY_HOURS. Беремо історію за місяць, тож частіше не
+  треба, а ліміт історії в alerts.in.ua лише 2 запити на хвилину.
+
+Падіння одного колектора не зупиняє інших. Код виходу 1, лише якщо не вдалося нічого.
 """
 from __future__ import annotations
 
 import logging
 import os
+from datetime import datetime
 
 from src import db
-from src.collectors import weather, yasno
+from src.collectors import alerts, weather, yasno
 from src.collectors.common import utc_now
 
 log = logging.getLogger("collect")
-WEATHER_EVERY_HOURS = int(os.getenv("WEATHER_EVERY_HOURS", "3"))
+WEATHER_EVERY_HOURS = float(os.getenv("WEATHER_EVERY_HOURS", "3"))
+ALERTS_EVERY_HOURS = float(os.getenv("ALERTS_EVERY_HOURS", "6"))
 
 
-def weather_due(conn) -> bool:
+def due(conn, source: str, every_hours: float) -> bool:
+    """Чи минуло every_hours від останнього вдалого запиту до джерела.
+    5 хв запасу: розклад GitHub запускає не точно о :00 і :30."""
     row = conn.execute(
-        "SELECT MAX(ts_fetched) AS last FROM fetch_log WHERE source='weather' AND ok=1"
+        "SELECT MAX(ts_fetched) AS last FROM fetch_log WHERE source=? AND ok=1", (source,)
     ).fetchone()
     if not row["last"]:
         return True
-    from datetime import datetime
     last = datetime.fromisoformat(row["last"].replace("Z", "+00:00"))
-    return (utc_now() - last).total_seconds() >= WEATHER_EVERY_HOURS * 3600 - 300
+    return (utc_now() - last).total_seconds() >= every_hours * 3600 - 300
 
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    plan = [
+        ("yasno", yasno.collect, None),
+        ("weather", weather.collect, WEATHER_EVERY_HOURS),
+        ("alerts", alerts.collect, ALERTS_EVERY_HOURS),
+    ]
     results = {}
     with db.connect() as conn:
-        for name, fn in (("yasno", yasno.collect),):
+        for name, fn, every in plan:
+            if every is not None and not due(conn, name, every):
+                continue
             try:
-                results[name] = fn(conn)
+                result = fn(conn)
             except Exception:  # останній рубіж: лог і далі
                 log.exception("колектор %s упав", name)
-                results[name] = False
-        if weather_due(conn):
-            try:
-                results["weather"] = weather.collect(conn)
-            except Exception:
-                log.exception("колектор weather упав")
-                results["weather"] = False
+                result = False
+            if result is not None:  # None = пропущено (наприклад, немає токена)
+                results[name] = result
     log.info("підсумок: %s", results)
     return 0 if any(results.values()) else 1
 

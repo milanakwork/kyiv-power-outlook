@@ -1,0 +1,51 @@
+{
+  "alerts": [
+    {
+      "id": 1001,
+      "location_title": "м. Київ",
+      "location_title_en": "Kyiv",
+      "location_type": "city",
+      "started_at": "2026-12-14T21:10:05.000Z",
+      "finished_at": "2026-12-14T23:42:51.000Z",
+      "updated_at": "2026-12-14T23:42:51.316Z",
+      "alert_type": "air_raid",
+      "location_uid": "31",
+      "location_oblast": "м. Київ",
+      "location_oblast_uid": "31",
+      "notes": "",
+      "alert_level": "red",
+      "alert_level_history": [
+        {"level": "yellow", "started_at": "2026-12-14T21:10:05.000Z", "finished_at": "2026-12-14T21:31:40.000Z"},
+        {"level": "red", "started_at": "2026-12-14T21:31:40.000Z", "finished_at": "2026-12-14T23:42:51.000Z"}
+      ],
+      "threats": [
+        {"id": 48213, "location_uid": "1101", "threat_type": "drones", "level": "yellow",
+         "started_at": "2026-12-14T21:10:05.681Z", "finished_at": "2026-12-14T21:31:40.114Z",
+         "source_message": "Дронова загроза (жовтий рівень)"},
+        {"id": 48213, "location_uid": "1102", "threat_type": "drones", "level": "yellow",
+         "started_at": "2026-12-14T21:10:05.681Z", "finished_at": "2026-12-14T21:31:40.114Z",
+         "source_message": "Дронова загроза (жовтий рівень)"},
+        {"id": 48250, "location_uid": "1101", "threat_type": "ballistic_missiles", "level": "red",
+         "started_at": "2026-12-14T21:31:40.000Z", "finished_at": "2026-12-14T23:42:51.000Z"}
+      ]
+    },
+    {
+      "id": 1002,
+      "location_title": "м. Київ",
+      "location_title_en": "Kyiv",
+      "location_type": "city",
+      "started_at": "2026-12-15T09:02:11.000Z",
+      "finished_at": null,
+      "updated_at": "2026-12-15T09:02:11.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "31",
+      "location_oblast": "м. Київ",
+      "location_oblast_uid": "31",
+      "notes": "",
+      "alert_level": "red",
+      "alert_level_history": [
+        {"level": "red", "started_at": "2026-12-15T09:02:11.000Z", "finished_at": null}
+      ]
+    }
+  ]
+}

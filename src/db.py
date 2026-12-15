@@ -38,13 +38,46 @@ CREATE TABLE IF NOT EXISTS schedule_snapshots (
 );
 CREATE INDEX IF NOT EXISTS ix_snap_ts ON schedule_snapshots(ts_fetched);
 
+-- Тривоги з історії alerts.in.ua (/v1/regions/{uid}/alerts/month_ago.json).
+-- Один рядок на тривогу (alert_id від API). Повторні завантаження оновлюють
+-- рядок: тривога, що була активною, пізніше отримає finished_at.
 CREATE TABLE IF NOT EXISTS alerts (
-    id           INTEGER PRIMARY KEY,
-    ts_fetched   TEXT NOT NULL,
-    region       TEXT,
-    alert_type   TEXT,
-    started_at   TEXT,
-    finished_at  TEXT
+    alert_id        INTEGER PRIMARY KEY,
+    location_uid    TEXT,
+    location_title  TEXT,
+    location_type   TEXT,
+    location_oblast TEXT,
+    alert_type      TEXT,
+    alert_level     TEXT,
+    started_at      TEXT,
+    finished_at     TEXT,
+    updated_at      TEXT,
+    notes           TEXT,
+    first_seen      TEXT NOT NULL,
+    last_seen       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_alerts_started ON alerts(started_at);
+
+-- Окремі загрози в межах тривоги. Для м. Київ одна загроза приходить окремим
+-- елементом на кожен район з тим самим id, тому ключ (threat_id, location_uid).
+CREATE TABLE IF NOT EXISTS alert_threats (
+    threat_id       INTEGER NOT NULL,
+    location_uid    TEXT NOT NULL,
+    alert_id        INTEGER NOT NULL,
+    threat_type     TEXT,
+    level           TEXT,
+    started_at      TEXT,
+    finished_at     TEXT,
+    source_message  TEXT,
+    PRIMARY KEY (threat_id, location_uid)
+);
+
+CREATE TABLE IF NOT EXISTS alert_level_history (
+    alert_id     INTEGER NOT NULL,
+    level        TEXT,
+    started_at   TEXT NOT NULL,
+    finished_at  TEXT,
+    PRIMARY KEY (alert_id, started_at)
 );
 
 CREATE TABLE IF NOT EXISTS reports_raw (
@@ -108,8 +141,21 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
+    _migrate(conn)
     conn.executescript(SCHEMA)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Перша версія таблиці alerts (15.12.2026) мала іншу структуру й так і
+    лишилася порожньою. Видаляємо її, лише якщо вона справді порожня."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(alerts)")}
+    if cols and "alert_id" not in cols:
+        n = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+        if n:
+            raise RuntimeError("стара таблиця alerts містить дані: потрібна ручна міграція")
+        conn.execute("DROP TABLE alerts")
+        conn.commit()
 
 
 def log_fetch(
