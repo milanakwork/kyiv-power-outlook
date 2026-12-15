@@ -41,6 +41,8 @@
     var target = new Date(f.target_date + "T12:00:00Z");
     $("target-date").textContent = "Завтра, " + fmt(target.toISOString(), { weekday: "long", day: "numeric", month: "long" }) + " · весь Київ";
     $("percent").textContent = "≈" + pct + "%";
+    var pill = $("pipe-pill");  // у «Про сайт»: приклад — справжній прогноз на завтра
+    if (pill) { pill.textContent = LEVEL[f.level].label + " · " + pct + "%"; pill.style.background = LEVEL[f.level].bar; }
     var iv = f.interval;
     $("ring").setAttribute("title", iv ? "90% інтервал: " + Math.round(iv[0] * 100) + "–" + Math.round(iv[1] * 100) + "%" : "");
     $("method").textContent = f.method === "model"
