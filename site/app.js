@@ -257,7 +257,7 @@
           '" title="' + esc(x.label) + '">' + (x.actual ? '<i class="cal-dot"></i>' : "") + "</span>");
       }
     }
-    return '<div class="cal" style="grid-template-columns:22px repeat(' + n + ', minmax(0, 24px))">' + html.join("") + "</div>";
+    return '<div class="cal" style="--weeks:' + n + '">' + html.join("") + "</div>";
   }
   var CAL_LEGEND = '<span class="cal-lg"><span class="cal-c" style="background:' + "#E4F59A" + '"></span>низький</span>' +
     '<span class="cal-lg"><span class="cal-c" style="background:#FFB547"></span>середній</span>' +
