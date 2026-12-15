@@ -314,14 +314,25 @@ footer p { max-width: 560px; }
 
 /* ---------- календар перевірки на історії ---------- */
 .days { overflow: visible; }
-/* Клітинки тягнуться на всю ширину картки, але не більші за 48 px: на телефоні ~20 px, на комп'ютері ~45 px */
-.cal { display: grid; grid-auto-flow: column; grid-template-rows: 18px repeat(7, auto); gap: 6px; width: 100%;
-  grid-template-columns: 28px repeat(var(--weeks), minmax(0, 1fr)); max-width: calc(28px + var(--weeks) * 54px); }
+/* Календар перевірки: сітка зліва, картка дня справа (на телефоні — під сіткою) */
+.cal-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 28px; align-items: start; }
+.cal { display: grid; grid-auto-flow: column; grid-template-rows: 18px repeat(7, auto); gap: 5px; width: 100%;
+  grid-template-columns: 26px repeat(var(--weeks), minmax(0, 1fr)); max-width: calc(26px + var(--weeks) * 44px); }
 .cal-m { font-size: 12px; color: var(--grey); white-space: nowrap; overflow: visible; line-height: 16px; }
 .cal-wd { font-size: 12px; color: var(--grey); display: flex; align-items: center; }
-.cal-c { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 25%; background: var(--track); }
+.cal-c { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 28%; background: var(--track);
+  border: 0; padding: 0; margin: 0; font: inherit; color: inherit; }
+button.cal-c { cursor: pointer; transition: transform .18s cubic-bezier(.2,.7,.2,1), opacity .25s, box-shadow .18s;
+  animation: cal-in .45s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i) * 22ms); }
+button.cal-c:hover { transform: scale(1.14); z-index: 1; }
+button.cal-c:focus-visible { outline: none; }
+button.cal-c.sel { transform: scale(1.14); z-index: 2; box-shadow: 0 0 0 2px var(--card, #fff), 0 0 0 4px var(--ink); }
+.cal.filtering button.cal-c.dim { opacity: .16; transform: scale(.86); }
+@keyframes cal-in { from { opacity: 0; transform: translateY(6px) scale(.7); } }
+@media (prefers-reduced-motion: reduce) { button.cal-c { animation: none; transition: none; } }
 .cal-c.none { background: transparent; }
-.cal-c.miss { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.cal-c.miss, .cal-c.v-miss { box-shadow: inset 0 0 0 2.5px var(--ink); }
+button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px var(--card, #fff), 0 0 0 4px var(--ink); }
 .cal-dot { width: 30%; max-width: 12px; aspect-ratio: 1; border-radius: 50%; background: var(--ink); }
 .small-lead { font-size: 15px; }
 .days-legend { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
@@ -329,7 +340,37 @@ footer p { max-width: 560px; }
 .cal-lg { display: inline-flex; align-items: center; gap: 6px; }
 .cal-lg .cal-c { width: 16px; height: 16px; aspect-ratio: auto; border-radius: 4px; }
 .cal-lg .cal-dot { width: 6px; }
-@media (max-width: 640px) { .cal { gap: 3px; grid-template-columns: 22px repeat(var(--weeks), minmax(0, 1fr)); grid-template-rows: 16px repeat(7, auto); } }
+/* фільтри */
+.cal-f { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+.cal-f .chip b { font-weight: 700; margin-left: 2px; opacity: .55; }
+.cal-f .chip.on b { opacity: 1; }
+.cal-f .chip:disabled { opacity: .4; cursor: default; }
+/* картка дня */
+.cal-card { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 20px;
+  background: var(--vb, var(--track)); transition: background .25s; min-height: 220px; }
+.cal-card p { margin: 0; }
+.cc-date { font-size: 13px; color: var(--grey); }
+.cc-date::first-letter { text-transform: uppercase; }
+.cc-verdict { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.cc-ic { flex: none; width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
+.cc-ic.v-miss { background: transparent; box-shadow: inset 0 0 0 3px currentColor; }
+.cc-ic.v-fa { background: #FFB547; }
+.cc-d { font-size: 14px; line-height: 1.45; }
+.cc-row { display: flex; flex-direction: column; gap: 2px; font-size: 13px; padding-top: 10px; border-top: 1px solid rgba(22, 24, 29, .1); }
+.cc-row span { color: var(--grey); } .cc-row b { font-size: 15px; }
+.cc-scale { position: relative; height: 6px; border-radius: 3px; margin: -2px 0 2px;
+  background: linear-gradient(90deg, #E4F59A 0 25%, #FFB547 25% 60%, #FF5A36 60% 100%); }
+.cc-scale i { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px #fff; transition: left .3s cubic-bezier(.2,.7,.2,1); }
+.cc-note { font-size: 12px; color: var(--grey); }
+@media (max-width: 900px) { .cal-wrap { grid-template-columns: 1fr; } .cal-card { position: static; min-height: 0; } }
+@media (max-width: 640px) {
+  .cal { gap: 3px; grid-template-columns: 22px repeat(var(--weeks), minmax(0, 1fr)); grid-template-rows: 16px repeat(7, auto); }
+  button.cal-c:hover { transform: none; }
+  .cal-f { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 4px -20px 14px; padding: 0 20px; }
+  .cal-f::-webkit-scrollbar { display: none; }
+  .cal-f .chip { min-height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; flex: none; }
+  .cc-verdict { font-size: 19px; }
+}
 
 /* удари по енергетиці: три картки */
 .nw { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

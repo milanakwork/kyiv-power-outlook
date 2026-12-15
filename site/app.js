@@ -237,27 +237,106 @@
   // Календар днів: стовпчик = тиждень, рядок = день тижня (Пн…Нд).
   // Заливка — прогноз (рівень), чорна крапка — того дня справді були екстрені,
   // товста рамка — подію пропустили (прогноз був «низький»).
-  function calendar(items) {
+  // Календар перевірки: клітинка — день, стовпчик — тиждень. Інтерактивний:
+  // наведення / дотик / стрілки показують картку дня; фільтри підсвічують
+  // відключення, промахи й даремні тривоги. Вибір переживає автооновлення.
+  var CAL = { filter: "all", date: null };
+  var VERDICT = {
+    hit:   { t: "Влучили", c: "#4A5A00", bg: "#F2F8DC", d: "Модель попередила напередодні, і світло справді вимикали понад графік." },
+    miss:  { t: "Промах", c: "#16181D", bg: "#ECEAE4", d: "Світло вимикали понад графік, а прогноз напередодні був низький." },
+    fa:    { t: "Даремна тривога", c: "#8A4B00", bg: "#FFF1DC", d: "Модель попереджала, а світло вимикали лише за графіком." },
+    calm:  { t: "Спокійний день", c: "#4A5A00", bg: "#F2F8DC", d: "Прогноз був низький, і понад графік не вимикали — усе збіглося." },
+    none:  { t: "Результату ще немає", c: "#6B6E76", bg: "#ECEAE4", d: "Ще не відомо, чи вимикали світло понад графік." }
+  };
+  function verdict(x) {
+    if (x.actual === null || x.actual === undefined) return "none";
+    var warn = x.level && x.level !== "low";
+    return x.actual ? (warn ? "hit" : "miss") : (warn ? "fa" : "calm");
+  }
+  var CAL_FILTERS = [["all", "Усі дні"], ["event", "Відключення"], ["miss", "Промахи"], ["fa", "Даремні тривоги"]];
+  function calMatch(x, f) { var v = verdict(x); return f === "all" || (f === "event" ? x.actual === true : v === f); }
+
+  function calendar(items, who) {
     if (!items.length) return "";
+    items.forEach(function (x) { x.v = verdict(x); });
     var first = new Date(items[0].date + "T12:00:00Z"), shift = (first.getUTCDay() + 6) % 7;  // Пн = 0
     var byDate = {}; items.forEach(function (x) { byDate[x.date] = x; });
     var start = new Date(first.getTime() - shift * 864e5), last = new Date(items[items.length - 1].date + "T12:00:00Z");
-    // Одна сітка: перший стовпчик — підписи днів тижня, далі по стовпчику на тиждень;
-    // перший рядок — місяці. Спільні рядки → підписи завжди навпроти своїх клітинок.
     var html = ['<span class="cal-m"></span>'], WD = ["Пн", "", "Ср", "", "Пт", "", "Нд"], n = 0, prevM = null;
-    WD.forEach(function (w) { html.push('<span class="cal-wd">' + w + "</span>"); });
+    WD.forEach(function (w) { html.push('<span class="cal-wd" aria-hidden="true">' + w + "</span>"); });
     for (var w = new Date(start); w <= last; w = new Date(w.getTime() + 7 * 864e5)) {
       var mid = new Date(w.getTime() + 3 * 864e5), m = mid.getUTCMonth();
-      html.push('<span class="cal-m">' + (m !== prevM ? esc(fmt(mid.toISOString(), { month: "short" })) : "") + "</span>");
-      prevM = m; n++;
+      html.push('<span class="cal-m" aria-hidden="true">' + (m !== prevM ? esc(fmt(mid.toISOString(), { month: "short" })) : "") + "</span>");
+      prevM = m;
       for (var k = 0; k < 7; k++) {
         var iso = new Date(w.getTime() + k * 864e5).toISOString().slice(0, 10), x = byDate[iso];
         html.push(!x ? '<span class="cal-c none"></span>' :
-          '<span class="cal-c' + (x.miss ? " miss" : "") + '" style="background:' + (x.level ? LEVEL[x.level].bar : "var(--track)") +
-          '" title="' + esc(x.label) + '">' + (x.actual ? '<i class="cal-dot"></i>' : "") + "</span>");
+          '<button type="button" class="cal-c v-' + x.v + '" data-date="' + iso + '" tabindex="-1" style="--i:' + n + ';background:' + (x.level ? LEVEL[x.level].bar : "var(--track)") +
+          '" aria-label="' + esc(x.label) + '">' + (x.actual ? '<i class="cal-dot"></i>' : "") + "</button>");
       }
+      n++;
     }
-    return '<div class="cal" style="--weeks:' + n + '">' + html.join("") + "</div>";
+    var counts = {}; CAL_FILTERS.forEach(function (f) { counts[f[0]] = items.filter(function (x) { return calMatch(x, f[0]); }).length; });
+    var chips = '<div class="cal-f" role="group" aria-label="Показати на календарі">' + CAL_FILTERS.map(function (f) {
+      return '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="false"' + (counts[f[0]] ? "" : " disabled") + ">" + f[1] + ' <b>' + counts[f[0]] + "</b></button>";
+    }).join("") + "</div>";
+    return chips + '<div class="cal-wrap"><div class="cal" role="group" aria-label="Календар перевірки: стрілки — переходити між днями" style="--weeks:' + n + '">' + html.join("") +
+      '</div><aside class="cal-card" aria-live="polite"></aside></div>';
+  }
+
+  function mountCalendar(root, items, who) {
+    root.innerHTML = calendar(items, who);
+    if (!items.length) return;
+    var byDate = {}; items.forEach(function (x) { byDate[x.date] = x; });
+    var cells = [].slice.call(root.querySelectorAll("button.cal-c")), card = root.querySelector(".cal-card");
+    var order = cells.map(function (c) { return c.dataset.date; }).sort();
+    function show(date, focus) {
+      var x = byDate[date]; if (!x) return;
+      CAL.date = date;
+      cells.forEach(function (c) { var on = c.dataset.date === date; c.classList.toggle("sel", on); c.tabIndex = on ? 0 : -1; if (on && focus) c.focus(); });
+      var V = VERDICT[x.v], pc = x.p === null || x.p === undefined ? null : Math.round(x.p * 100);
+      card.style.setProperty("--vb", V.bg);
+      card.innerHTML =
+        '<p class="cc-date">' + esc(fmt(date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" })) + "</p>" +
+        '<p class="cc-verdict" style="color:' + V.c + '"><i class="cc-ic v-' + x.v + '"></i>' + V.t + "</p>" +
+        '<p class="cc-d">' + V.d + (x.start && x.actual ? " Це перший день серії — їх найважче передбачити." : "") + "</p>" +
+        '<div class="cc-row"><span>Прогноз напередодні</span><b style="color:' + (x.level ? LEVEL[x.level].text : "inherit") + '">' +
+          (x.level ? LEVEL[x.level].label : "—") + (pc !== null ? " · " + pc + "%" : "") + "</b></div>" +
+        (pc !== null ? '<div class="cc-scale" aria-hidden="true"><i style="left:' + Math.min(100, Math.max(0, pc)) + '%"></i></div>' : "") +
+        '<div class="cc-row"><span>Що було насправді</span><b>' + (x.actual === true ? "Відключення понад графік" : x.actual === false ? "Лише за графіком" : "Ще невідомо") + "</b></div>" +
+        (x.verified === false && x.actual !== null && x.actual !== undefined ? '<p class="cc-note">Мітка попередня — з повідомлень Укренерго, чекає ручної перевірки.</p>' : "");
+    }
+    function filter(f) {
+      CAL.filter = f;
+      root.querySelectorAll(".cal-f .chip").forEach(function (b) { var on = b.dataset.f === f; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+      root.querySelector(".cal").classList.toggle("filtering", f !== "all");
+      var hit = [];
+      cells.forEach(function (c) { var ok = calMatch(byDate[c.dataset.date], f); c.classList.toggle("dim", !ok); if (ok) hit.push(c.dataset.date); });
+      if (f !== "all" && hit.length && hit.indexOf(CAL.date) < 0) show(hit[hit.length - 1]);
+    }
+    root.querySelector(".cal-f").addEventListener("click", function (e) {
+      var b = e.target.closest(".chip"); if (b && !b.disabled) filter(b.dataset.f);
+    });
+    var grid = root.querySelector(".cal");
+    grid.addEventListener("click", function (e) { var c = e.target.closest("button.cal-c"); if (c) show(c.dataset.date); });
+    grid.addEventListener("mouseover", function (e) {
+      var c = e.target.closest("button.cal-c"); if (c && matchMedia("(hover: hover)").matches) show(c.dataset.date);
+    });
+    grid.addEventListener("keydown", function (e) {
+      var step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key];
+      if (e.key === "Home" || e.key === "End") step = 0;
+      if (step === undefined) return;
+      e.preventDefault();
+      if (step === 0) return show(e.key === "Home" ? order[0] : order[order.length - 1], true);
+      var t = new Date(new Date(CAL.date + "T12:00:00Z").getTime() + step * 864e5).toISOString().slice(0, 10);
+      if (!byDate[t]) {   // пропуски в даних: найближчий наявний день у тому ж напрямку
+        var i = order.indexOf(CAL.date) + (step > 0 ? 1 : -1); t = order[Math.max(0, Math.min(order.length - 1, i))];
+      }
+      show(t, true);
+    });
+    if (!byDate[CAL.date]) CAL.date = order[order.length - 1];
+    show(CAL.date);
+    filter(CAL.filter);
   }
   var CAL_LEGEND = '<span class="cal-lg"><span class="cal-c" style="background:' + "#E4F59A" + '"></span>низький</span>' +
     '<span class="cal-lg"><span class="cal-c" style="background:#FFB547"></span>середній</span>' +
@@ -267,10 +346,10 @@
 
   function renderTrack(t) {
     var map = { low: LEVEL.low.bar, medium: LEVEL.medium.bar, high: LEVEL.high.bar };
-    $("days").innerHTML = calendar(t.days.map(function (d) {
-      return { date: d.date, level: d.level, actual: d.actual === true, miss: d.actual === true && d.level === "low",
+    mountCalendar($("days"), t.days.map(function (d) {
+      return { date: d.date, level: d.level, actual: d.actual === true ? true : d.actual === false ? false : null, p: d.probability,
         label: fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + (d.level ? "прогноз " + LEVEL[d.level].lower : "прогнозу не було") + (d.actual === true ? ", були екстрені відключення" : d.actual === false ? ", лише за графіком" : "") };
-    }));
+    }), "прогноз");
     var pct = Math.min(100, Math.round(100 * t.collected_days / t.days_needed));
     $("learn-bar").style.width = Math.max(pct, 1) + "%";
     if (t.collected_days >= t.days_needed) {
@@ -311,16 +390,16 @@
     $("track-empty").textContent = "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії: як " + (useModel ? "навчена модель" : "формула") + " спрацювала б " + from + " – " + to + ", якби працювала тоді й бачила лише те, що було відомо напередодні.";
     var shown = pool.slice(-90);
     $("days-title").textContent = "Перевірка на історії: останні " + shown.length + " " + plural(shown.length, "день", "дні", "днів");
-    $("days").innerHTML = calendar(shown.map(function (d) {
+    mountCalendar($("days"), shown.map(function (d) {
       var p = d[key], lv = lvl(p);
-      return { date: d.date, level: lv, actual: !!d.actual, miss: d.actual && p < 0.25,
+      return { date: d.date, level: lv, actual: !!d.actual, p: p, start: !!d.start, verified: d.verified,
         label: fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + who + " — " + LEVEL[lv].lower + " (" + Math.round(p * 100) + "%), " + (d.actual ? "були екстрені відключення" : "лише графіки") + (d.start ? ", перший день епізоду" : "") };
-    }));
+    }), who);
     var ev = shown.filter(function (d) { return d.actual; }), hit = ev.filter(function (d) { return d[key] >= 0.25; });
     var fa = shown.filter(function (d) { return !d.actual && d[key] >= 0.25; });
     $("days-sum").textContent = "За ці " + shown.length + " " + plural(shown.length, "день", "дні", "днів") + ": екстрені були " + ev.length + " " + plural(ev.length, "раз", "рази", "разів") +
       ", " + who + " попередила б про " + hit.length + "; даремних тривог — " + fa.length + ".";
-    $("days-legend").innerHTML = '<span class="muted small">Клітинка — день, стовпчик — тиждень. Колір — прогноз ' + (useModel ? "моделі" : "формули") + ' напередодні ввечері.</span><span class="cal-legend">' + CAL_LEGEND + '</span><span class="muted small">Мітки днів: січень–лютий — зведення Міненерго, перевірені вручну; далі — попередні, з повідомлень Укренерго.</span>';
+    $("days-legend").innerHTML = '<span class="muted small">Клітинка — день, стовпчик — тиждень. Колір — прогноз ' + (useModel ? "моделі" : "формули") + ' напередодні ввечері. Наведіть або торкніться дня, щоб побачити подробиці.</span><span class="cal-legend">' + CAL_LEGEND + '</span><span class="muted small">Мітки днів: січень–лютий — зведення Міненерго, перевірені вручну; далі — попередні, з повідомлень Укренерго.</span>';
     $("t-caught").textContent = f.caught + " з " + f.events;
     $("t-caught-sub").textContent = "Із " + f.events + " " + plural(f.events, "дня", "днів", "днів") + " з екстреними відключеннями " + who + " попередила б про " + f.caught + "." + (f.starts && !f.starts_caught ? " Перших днів епізодів не впіймала — їх найважче передбачити." : "");
     $("t-false").textContent = f.false_alarms + " " + plural(f.false_alarms, "день", "дні", "днів");
