@@ -39,6 +39,7 @@
     var target = new Date(f.target_date + "T12:00:00Z");
     $("target-date").textContent = "Завтра, " + fmt(target.toISOString(), { weekday: "long", day: "numeric", month: "long" }) + " · весь Київ";
     $("percent").textContent = "≈" + pct + "%";
+    $("method").textContent = f.method === "model" ? "за моделлю" : "за формулою";
     $("ring").setAttribute("aria-label", "Імовірність близько " + pct + " відсотків, ризик " + L.lower);
     var c = 2 * Math.PI * 70, arc = $("ring-arc");
     arc.setAttribute("stroke", L.ring);
@@ -166,7 +167,7 @@
       $("t-base").textContent = diff > 0 ? "Так, на " + diff : diff < 0 ? "Поки гірше" : "Поки так само";
       $("t-base-sub").textContent = "Правило «завтра буде як сьогодні» вгадало " + t.inertia_caught + " з " + t.events + ".";
     }
-    $("nerd").textContent = "Перевірено днів: " + t.checked + ". Подій (екстрені відключення): " + t.events + ". Recall формули: " + (t.events ? Math.round(100 * t.caught / t.events) + "%" : "—") + ", recall інерції: " + (t.events ? Math.round(100 * t.inertia_caught / t.events) + "%" : "—") + ". На такій кількості подій похибка дуже велика. Прогнози зберігаються до появи фактичних даних, тож підігнати результат заднім числом неможливо.";
+    $("nerd").textContent = "Перевірено днів: " + t.checked + ". Подій (екстрені відключення): " + t.events + ". Recall прогнозу: " + (t.events ? Math.round(100 * t.caught / t.events) + "%" : "—") + ", recall інерції: " + (t.events ? Math.round(100 * t.inertia_caught / t.events) + "%" : "—") + ". На такій кількості подій похибка дуже велика. Прогнози зберігаються до появи фактичних даних, тож підігнати результат заднім числом неможливо.";
   }
 
   // Поки живих перевірених днів немає, показуємо бектест на історії (зведення Міненерго).
@@ -174,22 +175,27 @@
     var f = b.formula, i = b.inertia;
     var from = fmt(b.period[0] + "T12:00:00Z", { day: "numeric", month: "long" });
     var to = fmt(b.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" });
-    $("track-empty").textContent = "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії: як формула спрацювала б " + from + " – " + to + ", якби працювала тоді й бачила лише те, що було відомо напередодні.";
-    var shown = b.days.slice(-90);
-    $("days-title").textContent = "Перевірка на історії: останні " + shown.length + " " + plural(shown.length, "день", "дні", "днів") + " з " + b.n;
+    // Основний підхід на сайті — навчена модель; на днях, де її ще не було, — формула
+    var mc = b.model_compare || {}, useModel = !!(mc.n && mc.model);
+    var key = useModel ? "model" : "formula", who = useModel ? "модель" : "формула";
+    var lvl = function (p) { return p < 0.25 ? "low" : p < 0.6 ? "medium" : "high"; };
+    var pool = useModel ? b.days.filter(function (d) { return d.model !== null && d.model !== undefined; }) : b.days;
+    if (useModel) { f = mc.model; i = mc.inertia; from = fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }); to = fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" }); }
+    $("track-empty").textContent = "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії: як " + (useModel ? "навчена модель" : "формула") + " спрацювала б " + from + " – " + to + ", якби працювала тоді й бачила лише те, що було відомо напередодні.";
+    var shown = pool.slice(-90);
+    $("days-title").textContent = "Перевірка на історії: останні " + shown.length + " " + plural(shown.length, "день", "дні", "днів");
     $("days").innerHTML = shown.map(function (d) {
-      var miss = d.actual && d.formula < 0.25;
-      var label = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": формула — " + LEVEL[d.level].lower + " (" + Math.round(d.formula * 100) + "%), " + (d.actual ? "були екстрені відключення" : "лише графіки") + (d.start ? ", перший день епізоду" : "");
-      return '<div class="d" title="' + esc(label) + '"><span class="bar' + (miss ? " miss" : "") + '" style="background:' + LEVEL[d.level].bar + '"></span><span class="pt ' + (d.actual ? "yes" : "") + '"></span></div>';
+      var p = d[key], L = LEVEL[lvl(p)], miss = d.actual && p < 0.25;
+      var label = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + who + " — " + L.lower + " (" + Math.round(p * 100) + "%), " + (d.actual ? "були екстрені відключення" : "лише графіки") + (d.start ? ", перший день епізоду" : "");
+      return '<div class="d" title="' + esc(label) + '"><span class="bar' + (miss ? " miss" : "") + '" style="background:' + L.bar + '"></span><span class="pt ' + (d.actual ? "yes" : "") + '"></span></div>';
     }).join("");
-    $("days-legend").innerHTML = 'Кожен стовпчик — один день, колір — прогноз формули. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік. Обведений стовпчик — пропущена подія. Мітки днів: січень–лютий — зведення Міненерго, перевірені вручну; далі — попередні, з повідомлень Укренерго.';
+    $("days-legend").innerHTML = 'Кожен стовпчик — один день, колір — прогноз ' + (useModel ? "моделі" : "формули") + '. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік. Обведений стовпчик — пропущена подія. Мітки днів: січень–лютий — зведення Міненерго, перевірені вручну; далі — попередні, з повідомлень Укренерго.';
     $("t-caught").textContent = f.caught + " з " + f.events;
-    $("t-caught-sub").textContent = "Із " + f.events + " " + plural(f.events, "дня", "днів", "днів") + " з екстреними відключеннями формула попередила б про " + f.caught + "." + (f.starts && !f.starts_caught ? " Пропустила перший день епізоду — саме той, що найважче передбачити." : "");
+    $("t-caught-sub").textContent = "Із " + f.events + " " + plural(f.events, "дня", "днів", "днів") + " з екстреними відключеннями " + who + " попередила б про " + f.caught + "." + (f.starts && !f.starts_caught ? " Перших днів епізодів не впіймала — їх найважче передбачити." : "");
     $("t-false").textContent = f.false_alarms + " " + plural(f.false_alarms, "день", "дні", "днів");
     var worse = f.brier > i.brier, better = f.brier < i.brier;
-    $("t-base").textContent = better ? "Так" : worse ? "Поки ні" : "Так само";
-    $("t-base-sub").textContent = "Правило «завтра як сьогодні» впіймало б " + i.caught + " з " + i.events + " і помилилося б " + i.false_alarms + " " + plural(i.false_alarms, "раз", "рази", "разів") + " (формула — " + f.false_alarms + "). " + (i.starts && !i.starts_caught && !f.starts_caught ? "Початку епізоду не передбачив жоден підхід." : "");
-    var mc = b.model_compare;
+    $("t-base").textContent = better ? "Трохи" : worse ? "Поки ні" : "Так само";
+    $("t-base-sub").textContent = "Правило «завтра як сьогодні» впіймало б " + i.caught + " з " + i.events + " і помилилося б " + i.false_alarms + " " + plural(i.false_alarms, "раз", "рази", "разів") + " (" + who + " — " + f.false_alarms + "). " + (i.starts && !i.starts_caught && !f.starts_caught ? "Початку епізоду не передбачив жоден із цих двох підходів." : "");
     if (mc && mc.n) {
       var row = function (name, m, note) {
         return "<tr><th scope=\"row\">" + name + (note ? '<span class="muted small"> ' + note + "</span>" : "") + "</th><td>" + m.caught + " з " + m.events + "</td><td>" + m.false_alarms + "</td><td>" + m.starts_caught + " з " + m.starts + "</td><td>" + String(m.brier).replace(".", ",") + "</td></tr>";
@@ -197,7 +203,7 @@
       $("compare").hidden = false;
       $("compare").innerHTML = '<h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3>" +
         '<div class="tbl"><table><thead><tr><th></th><th>Попередили вчасно</th><th>Даремні тривоги</th><th>Перші дні епізодів</th><th>Помилка ймовірності (Brier)</th></tr></thead><tbody>' +
-        row("«Завтра як сьогодні»", mc.inertia) + row("Формула", mc.formula, "(зараз на сайті)") + row("Навчена модель", mc.model, "(логістична регресія)") +
+        row("«Завтра як сьогодні»", mc.inertia) + row("Формула", mc.formula, "(для порівняння)") + row("Навчена модель", mc.model, "(зараз на сайті)") +
         "</tbody></table></div>" +
         '<p class="muted small">Головне: перший день епізоду — найцінніший і найважчий. Інерція його не бачить ніколи; формула ловить частину, але ціною багатьох даремних тривог; навчена модель поки зводиться до інерції — інші сигнали майже нічого не додають. Тож гіпотезу «тривоги, погода й повідомлення попереджають заздалегідь» на цих даних не підтверджено. Мітки після лютого — попередні, з повідомлень Укренерго, і чекають ручної перевірки.</p>';
     }

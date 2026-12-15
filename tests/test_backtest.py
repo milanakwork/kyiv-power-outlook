@@ -59,3 +59,17 @@ def test_provisional_labels_do_not_override_verified(tmp_path):
     got = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT date, emergency_flag, source FROM outcomes")}
     assert got == {"2026-11-03": (1, "ukrenergo_rule_v1"), "2026-11-04": (0, "manual"),
                    "2026-11-05": (0, "ukrenergo_rule_v1")}  # 6-го дописів не було — невідомо
+
+
+def test_forecast_uses_trained_model_when_given(tmp_path):
+    from datetime import datetime, timezone
+    from src.forecast import logreg, model
+    conn = db.connect(tmp_path / "t.db")
+    m = logreg.Model().fit([[1, 0, 0, 0, 0]] * 10 + [[0, 0, 0, 0, 0]] * 90, [1] * 9 + [0] + [0] * 88 + [1] * 2)
+    trained = {"model": m, "trained_on": {"after_quiet": [2, 90], "after_emergency": [9, 10]}}
+    fc = model.make_forecast(conn, datetime(2026, 12, 15, 18, tzinfo=timezone.utc), trained=trained)
+    assert fc["method"] == "model" and fc["model_version"] == model.LOGREG_VERSION
+    assert fc["probability"] < 0.25 and fc["formula_probability"] > 0
+    assert fc["reasons"][0]["title"] == "Сьогодні екстрених не було" and "2 з 90" in fc["reasons"][0]["detail"]
+    fc2 = model.make_forecast(conn, datetime(2026, 12, 15, 18, tzinfo=timezone.utc))
+    assert fc2["method"] == "formula"  # без навченої моделі — формула

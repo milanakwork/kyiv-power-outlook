@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
+LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
@@ -265,6 +266,30 @@ def reasons(sig: Signals, parts: dict) -> list[dict]:
     return out[:3]
 
 
+def model_reasons(sig: Signals, parts: dict, trained: dict) -> list[dict]:
+    """Причини для навченої моделі: перша — те, на що вона зважає найбільше
+    (чи були екстрені сьогодні), з частотою з історії; далі — решта сигналів."""
+    t = trained.get("trained_on") or {}
+    emerg = sig.emergency_today or sig.kyiv_emergency_announced
+    hit, n = t.get("after_emergency" if emerg else "after_quiet", [0, 0])
+    share = f"{round(100 * hit / n)}%" if n else "—"
+    off = sig.extra.get("official") or {}
+    src = off.get("emergency") or {}
+    first = {
+        "kind": "emergency" if emerg else "schedule",
+        "weight": 99.0,
+        "title": "Сьогодні в Києві екстрені відключення" if emerg else "Сьогодні екстрених не було",
+        "detail": (f"Модель зважає на це найбільше. За історією, після такого дня екстрені наступного дня були "
+                   f"в {share} випадків ({hit} з {n})."),
+        "link": src.get("link"),
+    }
+    rest = [r for r in reasons(sig, parts) if r["kind"] != "emergency"]
+    for r in rest:
+        if abs(r["weight"]) < 0.05:
+            r["detail"] += " На прогноз моделі майже не впливає."
+    return [first] + rest[:2]
+
+
 MONTHS = [None, "січня", "лютого", "березня", "квітня", "травня", "червня", "липня",
           "серпня", "вересня", "жовтня", "листопада", "грудня"]
 
@@ -280,21 +305,44 @@ HINT = {
 }
 
 
-def make_forecast(conn: sqlite3.Connection, now: datetime) -> dict:
+# Внесок ознаки моделі → тип причини на сайті
+MODEL_KINDS = ["emergency", "alerts", "weather", "official", "damage"]
+
+
+def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None = None) -> dict:
+    """Головний прогноз — навчена модель (logreg), якщо вона є; інакше формула.
+    Формулу рахуємо завжди: її показуємо для порівняння."""
+    from src.forecast import logreg  # тут, щоб уникнути циклічного імпорту
+
     sig = signals(conn, now)
-    p, parts = score(sig)
+    p_formula, parts = score(sig)
+    m = (trained or {}).get("model")
+    version, p = MODEL_VERSION, p_formula
+    if m is not None:
+        x = logreg.features(sig)
+        p = m.predict(x)
+        version = LOGREG_VERSION
+        # Внесок кожної ознаки у логітах: вага × (значення − середнє) / розкид.
+        # Причини показуємо в порядку того, що найбільше ПІДНЯЛО ризик.
+        contrib = [w * (xi - mu) / sd for w, xi, mu, sd in zip(m.w, x, m.mu, m.sd)]
+        parts = {k: 0.0 for k in ("alerts", "weather", "schedule", "emergency", "official", "damage")}
+        for k, c in zip(MODEL_KINDS, contrib):
+            parts[k] = c
     lvl = level_of(p)
     target = now.astimezone(KYIV).date() + timedelta(days=1)
     return {
         "target_date": target.isoformat(),
         "probability": round(p, 3),
+        "method": "model" if version == LOGREG_VERSION else "formula",
         "level": lvl,
         "hint": HINT[lvl],
         "advice": ADVICE[lvl],
-        "reasons": reasons(sig, parts),
+        "reasons": model_reasons(sig, parts, trained) if version == LOGREG_VERSION else reasons(sig, parts),
         "official": sig.extra.get("official"),
         "signals": {k: v for k, v in sig.__dict__.items() if k != "extra"},
-        "model_version": MODEL_VERSION,
+        "model_version": version,
+        "formula_probability": round(p_formula, 3),
+        "trained_on": (trained or {}).get("trained_on"),
     }
 
 

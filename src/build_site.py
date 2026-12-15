@@ -82,7 +82,10 @@ def build(out: Path, save: bool) -> dict:
     today = now.astimezone(model.KYIV).date()
     with db.connect() as conn:
         model.update_outcomes(conn, today)
-        fc = model.make_forecast(conn, now)
+        # Спершу бектест: він же навчає модель на всій відомій історії для живого прогнозу
+        trained: dict = {}
+        bt = backtest.run(conn, keep_model=trained)
+        fc = model.make_forecast(conn, now, trained=trained)
         if save:
             model.save_forecast(conn, fc, now)
         last_ok = conn.execute("SELECT MAX(ts_fetched) FROM fetch_log WHERE ok = 1").fetchone()[0]
@@ -95,7 +98,7 @@ def build(out: Path, save: bool) -> dict:
             "weather": {"t_min": fc["signals"]["t_min"], "t_max": fc["signals"]["t_max"]},
             "schedule": schedules(conn),
             "track": model.track_record(conn, today),
-            "backtest": backtest.run(conn),
+            "backtest": bt,
             "sources": {"sirens_last": sirens_last},
         }
         places = places_mod.load(conn)

@@ -74,7 +74,9 @@ def metrics(days: list[dict], key: str) -> dict:
     }
 
 
-def run(conn) -> dict:
+def run(conn, keep_model: dict | None = None) -> dict:
+    """keep_model — словник, куди покласти модель, навчену на ВСІЙ відомій історії
+    (для живого прогнозу); у JSON результату вона не потрапляє."""
     rows = conn.execute("SELECT date, emergency_flag, source FROM outcomes"
                         " WHERE emergency_flag IS NOT NULL ORDER BY date").fetchall()
     outcomes = {r[0]: r[1] for r in rows}
@@ -132,6 +134,18 @@ def run(conn) -> dict:
         "model_version": model.MODEL_VERSION,
         "days": days,
     }
+    if keep_model is not None and days:
+        sts = sum(1 for y in days if y["start"])
+        if len(days) >= MIN_TRAIN and sts >= 2:
+            final = logreg.Model().fit([feats[y["date"]] for y in days], [y["actual"] for y in days])
+            keep_model["model"] = final
+            quiet = [y for y in days if not y["inertia"]]
+            loud = [y for y in days if y["inertia"]]
+            keep_model["trained_on"] = {"days": len(days), "events": sum(y["actual"] for y in days),
+                                        # як часто екстрені завтра, якщо сьогодні їх не було / були
+                                        "after_quiet": [sum(y["actual"] for y in quiet), len(quiet)],
+                                        "after_emergency": [sum(y["actual"] for y in loud), len(loud)],
+                                        "starts": sts, "until": days[-1]["date"], "weights": final.weights()}
     return result
 
 
