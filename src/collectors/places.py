@@ -92,6 +92,12 @@ def store(conn: sqlite3.Connection, places: list[dict], ts: str) -> None:
     conn.commit()
 
 
+def outdated(conn: sqlite3.Connection) -> bool:
+    """Збережений перелік записаний старішою версією колектора (без поля edited)."""
+    row = conn.execute("SELECT data FROM places LIMIT 1").fetchone()
+    return row is not None and '"edited"' not in row[0]
+
+
 def load(conn: sqlite3.Connection) -> list[dict]:
     return [json.loads(r[0]) for r in conn.execute("SELECT data FROM places ORDER BY id")]
 

@@ -36,3 +36,12 @@ def test_store_replaces_list(tmp_path):
     places.store(conn, places.parse({"features": [feature(), feature(globalid="{B}")]}), "2026-12-15T10:00:00Z")
     places.store(conn, places.parse({"features": [feature(globalid="{B}")]}), "2026-12-16T10:00:00Z")
     assert [p["id"] for p in places.load(conn)] == ["{B}"]
+
+
+def test_outdated_detects_old_format(tmp_path):
+    conn = db.connect(tmp_path / "t.db")
+    assert not places.outdated(conn)  # порожньо — не застаріло, просто ще не збирали
+    conn.execute("INSERT INTO places (id, fetched_at, data) VALUES ('x', 't', '{\"name\": \"a\"}')")
+    assert places.outdated(conn)
+    places.store(conn, places.parse({"features": [feature()]}), "t")
+    assert not places.outdated(conn)

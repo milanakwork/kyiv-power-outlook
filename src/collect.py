@@ -47,7 +47,8 @@ def main() -> int:
     results = {}
     with db.connect() as conn:
         for name, fn, every in plan:
-            if every is not None and not due(conn, name, every):
+            stale = name == "places" and places.outdated(conn)  # новий формат — оновити одразу
+            if every is not None and not stale and not due(conn, name, every):
                 continue
             try:
                 result = fn(conn)
