@@ -32,7 +32,8 @@ def test_main_numbers_in_html_without_js():
     assert '<section id="week" class="card week">' in out            # тиждень не схований
     assert "пʼятниця" in t and "30%" in t and "Середній" in t
     assert "Бектест walk-forward, 90 днів" in t                       # «Для тих, хто любить цифри» не порожній
-    assert 'id="tg-top" href="https://t.me/kyiv_power_bot"' in out and 'id="tg" hidden' not in out
+    assert 'id="tg-top" href="https://t.me/kyiv_power_bot"' in out
+    assert out.count("kyiv_power_bot?") + out.count('id="tg-top"') >= 1 and 'class="tg"' not in out   # один блок бота
 
 
 def test_no_empty_or_misleading_markup():

@@ -114,7 +114,7 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     need('favicon.svg?v=' in html, "index.html: іконка без ?v= (браузери тримають стару в кеші)")
     # Telegram-бот: ім'я в даних і обидва блоки на сторінці
     need(bool(d.get("bot")), "data.json: немає імені Telegram-бота — блок бота зникне")
-    need('id="tg-top"' in html and 'id="tg"' in html, "index.html: немає блоку Telegram-бота")
+    need('id="tg-top"' in html, "index.html: немає блоку Telegram-бота")
     # Без JavaScript сторінка має бути змістовною (src/prerender.py), без «зірочок» і порожніх кнопок
     need('id="week" class="card week" hidden' not in html, "index.html: «Тиждень» схований без скриптів")
     need(not re.search(r'<p id="nerd">\s*</p>', html), "index.html: «Для тих, хто любить цифри» порожній")

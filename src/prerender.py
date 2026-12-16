@@ -122,8 +122,6 @@ def prerender(page: str, data: dict) -> str:
     bot = data.get("bot")
     if bot:
         url = f"https://t.me/{bot}"
-        for el in ("tg-top", "tg"):
-            page = _unhide(page, el)
+        page = _unhide(page, "tg-top")
         page = _attr(page, "tg-top", "href", url)
-        page = _attr(page, "tg-btn", "href", url)
     return page
