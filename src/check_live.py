@@ -111,6 +111,9 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     for icon in ("favicon-32.png", "apple-touch-icon.png"):
         need(_get(base, icon)[:8] == b"\x89PNG\r\n\x1a\n", f"{icon} битий")
     need('favicon.svg?v=' in html, "index.html: іконка без ?v= (браузери тримають стару в кеші)")
+    # Telegram-бот: ім'я в даних і обидва блоки на сторінці
+    need(bool(d.get("bot")), "data.json: немає імені Telegram-бота — блок бота зникне")
+    need('id="tg-top"' in html and 'id="tg"' in html, "index.html: немає блоку Telegram-бота")
     return errs
 
 

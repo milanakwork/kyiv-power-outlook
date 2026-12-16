@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import logging
 import shutil
 from datetime import datetime, timedelta
@@ -81,9 +82,11 @@ def dedupe(extra: list[dict], official: list[dict], metres: float = 40) -> list[
 def _bot_username() -> str | None:
     p = config.DATA_DIR / "bot" / "public.json"
     try:
-        return json.loads(p.read_text(encoding="utf-8")).get("username") if p.exists() else None
+        name = json.loads(p.read_text(encoding="utf-8")).get("username") if p.exists() else None
     except (OSError, ValueError):
-        return None
+        name = None
+    # Ім'я бота публічне й не змінюється — блок на сайті не має зникати через збій одного запуску
+    return name or os.getenv("BOT_USERNAME", "kyiv_power_bot")
 
 
 def build(out: Path, save: bool) -> dict:

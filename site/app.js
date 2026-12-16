@@ -232,6 +232,10 @@
       renderWindows(g, isTomorrow, f);
       if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
         $("tg").hidden = false;
+        $("tg-top").hidden = false;
+        $("tg-top").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
+        $("tg-top-name").textContent = "@" + bot;
+        $("tg-top-go").textContent = "Черга " + g.name + " →";
         $("tg-btn").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
         $("tg-btn").textContent = "Черга " + g.name + " у Telegram";
         $("group-help").innerHTML = 'Не знаєте свою чергу? Надішліть адресу боту <a href="https://t.me/' + esc(bot) + '" rel="noopener" target="_blank">@' + esc(bot) +
