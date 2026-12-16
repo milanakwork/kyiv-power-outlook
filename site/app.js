@@ -236,6 +236,11 @@
         $("tg-top").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
         $("tg-top-name").textContent = "@" + bot;
         $("tg-top-go").textContent = "Черга " + g.name + " →";
+        // Без застосунку Telegram посилання t.me веде на tg://, і браузер пише «недійсна адреса».
+        // Веб-версія Telegram відкриває того самого бота з тією ж чергою просто в браузері.
+        var web = "https://web.telegram.org/a/#?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + bot + "&start=g" + g.name.replace(".", "_"));
+        $("tg-web-a").href = web; $("tg-web-b").href = web;
+        $("tg-web-top").hidden = false; $("tg-web").hidden = false;
         $("tg-btn").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
         $("tg-btn").textContent = "Черга " + g.name + " у Telegram";
         $("group-help").innerHTML = 'Не знаєте свою чергу? Надішліть адресу боту <a href="https://t.me/' + esc(bot) + '" rel="noopener" target="_blank">@' + esc(bot) +
