@@ -91,14 +91,7 @@ jobs:
         if: always()
         run: python -m src.build_site --out _site --save
 
-      # Telegram-бот (src/bot/run.py): відповіді, прогноз увечері, нагадування.
-      # Без секрету TELEGRAM_BOT_TOKEN крок нічого не робить.
-      - name: Telegram-бот
-        if: always() && github.ref == 'refs/heads/main'
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: |
-          python -m src.bot.run --site _site || echo "бот — помилка, спробуємо наступного запуску"
+      # Telegram-бот працює окремо, у «живому» режимі: .github/workflows/bot.yml
 
       - name: Зберегти в гілку data
         if: always()

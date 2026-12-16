@@ -149,3 +149,28 @@ def test_telegram_retries_on_connection_reset(monkeypatch):
     monkeypatch.setattr(botrun.requests, "post", post)
     monkeypatch.setattr(botrun.time, "sleep", lambda s: None)
     assert botrun.Telegram("t").call("getMe") == {"username": "x"} and len(calls) == 3
+
+
+def test_live_mode_answers_immediately_and_keeps_state(tmp_path, monkeypatch):
+    from src.bot import live
+    from src.bot import run as botrun
+    sent, polls, t = [], [], {"now": 0.0}
+
+    class FakeTG:
+        def call(self, method, **p):
+            polls.append(p)
+            t["now"] += 30                       # кожне довге опитування «триває» 30 с
+            if len(polls) == 1:
+                return [{"update_id": 7, "message": {"chat": {"id": 9, "type": "private"}, "text": "/start g3_2"}}]
+            return []
+        def send(self, chat, msg): sent.append((chat, t["now"], msg["text"]))
+
+    monkeypatch.setattr(live, "forecast", lambda: FC)
+    monkeypatch.setattr(botrun, "schedules", lambda conn: SCHED)
+    monkeypatch.setattr(live.db, "connect", lambda: __import__("contextlib").nullcontext(None))
+    p = tmp_path / "state.enc"
+    r = live.live("tok", 2, p, clock=lambda: t["now"], tg=FakeTG())
+    assert sent and sent[0][0] == "9" and sent[0][1] == 30      # відповідь одразу після першого опитування
+    assert polls[0]["timeout"] > 0 and r["replies"] == 1
+    st = state.load(p, "tok")
+    assert st["offset"] == 8 and st["subs"]["9"]["group"] == "3.2"

@@ -1,0 +1,76 @@
+# Telegram-бот у «живому» режимі (src/bot/live.py): відповідає за секунди.
+#
+# Кожен запуск ~9 хв тримає довге опитування Telegram, наприкінці зберігає
+# стан у гілку `bot-state` і сам ставить наступний запуск (як collect.yml).
+# concurrency не дає двом запускам читати повідомлення одночасно.
+# cron — запасний, якщо ланцюжок колись обірветься.
+# Вимкнути: Actions → bot → «Disable workflow».
+name: bot
+
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  bot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Дані (графіки) і стан бота
+        run: |
+          git config user.name  "kpo-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch --depth=1 origin data && git worktree add data FETCH_HEAD
+          if git ls-remote --exit-code --heads origin bot-state >/dev/null; then
+            git fetch --depth=1 origin bot-state
+            git worktree add state FETCH_HEAD
+            git -C state switch -c bot-state
+          else
+            # перший запуск: переносимо підписників зі старого місця (гілка data)
+            git worktree add --orphan -b bot-state state
+            cp data/bot/state.enc state/state.enc 2>/dev/null || true
+          fi
+
+      - name: Бот (~9 хв)
+        run: python -m src.bot.live --minutes 9 --state state/state.enc
+
+      - name: Зберегти стан
+        if: always()
+        run: |
+          cd state
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "bot: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push origin HEAD:bot-state
+          fi
+
+      - name: Наступний запуск
+        if: always()
+        run: |
+          others=$(gh run list -w bot.yml -L 10 --json databaseId,status \
+            -q "[.[] | select(.databaseId != ${GITHUB_RUN_ID} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\" or .status == \"requested\"))] | length")
+          if [ "$others" -gt 0 ]; then echo "інший запуск уже є — наступний не ставлю"; exit 0; fi
+          gh workflow run bot.yml --ref main
