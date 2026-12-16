@@ -183,7 +183,7 @@
           '<p class="nw-meta">' + when(n.posted_at) + (n.count > 1 ? " · " + n.count + " " + plural(n.count, "повідомлення", "повідомлення", "повідомлень") : "") +
           '</p><p class="nw-meta"><a class="nw-src" href="' + esc(n.link) + '" rel="noopener" target="_blank">' + esc(n.source) + " ↗</a></p></div>";
       }).join("") + "</div>" +
-      '<p class="muted small">За новинами Української правди й Суспільного Київ, оновлюється кожні 10 хвилин.</p>';
+      '<p class="muted small">За новинами Української правди й Суспільного Київ. Перевіряємо кожні 10 хвилин — востаннє ' + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" })) + ".</p>";
   }
 
   // Банер «зараз тривога» — за каналом КМДА, оновлюється разом із даними
@@ -242,7 +242,8 @@
     $("risk-title").textContent = "Ризик понад графік — " + L.lower;
     $("risk-title").style.color = L.text;
     $("risk-note").textContent = L.note;
-    sel.addEventListener("change", draw);
+    sel.onchange = draw;               // властивість, а не addEventListener: при автооновленні не дублюється
+    window.KPO_REDRAW_SCHEDULE = draw; // щохвилини: «зараз», минулі вікна
     draw();
   }
 
@@ -509,24 +510,13 @@
   // Автооновлення: кожні 2 хв перевіряємо, чи зібралися нові дані, і тихо оновлюємо
   // головні блоки (без перезавантаження сторінки й без заставки).
   var lastGen = null;
-  function refresh() {
-    fetch("data.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d || d.generated_at === lastGen) return;
-      lastGen = d.generated_at;
-      renderHeader(d);
-      renderForecast(d.forecast);
-      renderAlert(d.forecast);
-      renderWeek(d.week);
-      window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
-      renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
-    }).catch(function () {});
-  }
-
-  load().then(function (d) {
-    lastGen = d.generated_at;
-    setInterval(refresh, 120000);
-    renderAlert(d.forecast);
+  // Автооновлення: нові дані з'являються кожні ~10 хв — перевіряємо кожні 2 хв і щойно
+  // людина повертається на вкладку. Перемальовуємо ВСІ блоки, а не лише верх сторінки.
+  var DATA = null;
+  function renderAll(d) {
+    DATA = d;
     renderHeader(d);
+    renderAlert(d.forecast);
     renderForecast(d.forecast);
     renderWeek(d.week);
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
@@ -535,6 +525,45 @@
     renderTrack(d.track);
     if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
     renderWeather(d.weather);
+    stamps();
+  }
+  // «Оновлено N хв тому» біля кожного блоку — щоб було видно, що дані живі
+  function ago(iso) {
+    var m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    return m < 1 ? "щойно" : m < 60 ? m + " хв тому" : "о " + fmt(iso, { hour: "2-digit", minute: "2-digit" });
+  }
+  function stamps(fresh) {
+    if (!DATA) return;
+    var d = DATA, src = {
+      data: [d.updated_at, "Оновлено"],
+      forecast: [d.generated_at, "Перераховано"],
+      schedule: [d.schedule.fetched_at || d.updated_at, "Графік YASNO перевірено"],
+      track: [d.generated_at, "Перераховано"]
+    };
+    document.querySelectorAll("[data-upd]").forEach(function (el) {
+      var k = src[el.dataset.upd]; if (!k || !k[0]) return;
+      var age = (Date.now() - new Date(k[0]).getTime()) / 60000;
+      el.classList.toggle("stale", age > 40);
+      el.innerHTML = '<i aria-hidden="true"></i>' + k[1] + " " + ago(k[0]) + (age > 40 ? " · дані затримуються" : " · наступне о " + fmt(d.next_update_at, { hour: "2-digit", minute: "2-digit" }));
+      if (fresh) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+    });
+  }
+  function refresh() {
+    fetch("data.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || d.generated_at === lastGen) return;
+      lastGen = d.generated_at;
+      renderAll(d);
+      stamps(true);
+    }).catch(function () {});
+  }
+
+  load().then(function (d) {
+    lastGen = d.generated_at;
+    setInterval(refresh, 120000);
+    // телефони «присипляють» таймери у фонових вкладках — оновлюємо, щойно вкладка знову видима
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+    setInterval(function () { stamps(); if (window.KPO_REDRAW_SCHEDULE) window.KPO_REDRAW_SCHEDULE(); }, 60000);
+    renderAll(d);
     spy();
     window.dispatchEvent(new Event("kpo:ready"));  // заставка може йти
   }).catch(function (err) {

@@ -420,3 +420,25 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 .tg-txt { flex: 1; min-width: 0; } .tg-txt p { margin: 0; } .tg .muted { color: rgba(255,255,255,.7); }
 .tg-btn { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: #D4F34A; color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
 @media (max-width: 640px) { .tg { flex-wrap: wrap; } .tg-btn { width: 100%; justify-content: center; } }
+
+/* «Оновлено N хв тому» біля блоків */
+.upd { display: inline-flex; align-items: center; gap: 7px; margin: 6px 0 0; font-size: 12.5px; color: var(--grey); border-radius: 999px; }
+.upd:empty { display: none; }
+.upd i { width: 7px; height: 7px; border-radius: 50%; background: #9DBA16; box-shadow: 0 0 0 3px rgba(212, 243, 74, .35); animation: upd-pulse 2.4s ease-in-out infinite; }
+.upd.stale i { background: #FFB547; box-shadow: 0 0 0 3px rgba(255, 181, 71, .3); animation: none; }
+.upd.stale { color: #8A4B00; }
+.upd.flash { animation: upd-flash 1.6s ease-out; }
+@keyframes upd-pulse { 50% { box-shadow: 0 0 0 6px rgba(212, 243, 74, 0); } }
+@keyframes upd-flash { 0% { background: #D4F34A; color: var(--ink); box-shadow: 0 0 0 6px #D4F34A; } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .upd i, .upd.flash { animation: none; } }
+
+/* «З турботою до киян» */
+.care { margin: 8px 0 28px; }
+.care-ill { display: block; width: 100%; height: auto; max-height: 300px; }
+.care figcaption { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--grey); max-width: 60ch; }
+.care figcaption b { color: var(--ink); }
+.care-ill .tw { animation: care-tw 4s ease-in-out infinite; animation-delay: var(--d); }
+.care-heart { transform-origin: 262px 52px; animation: care-beat 2.8s ease-in-out infinite; }
+@keyframes care-tw { 0%, 100% { opacity: 1; } 45% { opacity: .15; } 60% { opacity: 1; } }
+@keyframes care-beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.1); } 24% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .care-ill .tw, .care-heart { animation: none; } }
