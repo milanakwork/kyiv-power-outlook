@@ -122,3 +122,14 @@ def test_full_run_with_fake_telegram(tmp_path, monkeypatch):
     sent.clear()
     botrun.run("tok", tmp_path / "site", now=utc("2026-12-16T18:10"))   # повторний запуск — без дублів
     assert sent == []
+
+
+def test_status_today_recommends_only_upcoming_windows():
+    from src.bot.run import day_message
+    off = [[300, 600], [900, 1200]]                       # світло 00:00–05:00, 10:00–15:00, 20:00–24:00
+    t = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=7 * 60)
+    assert "00:00–05:00" not in t.split("Без світла")[1].split("\n")[1] and "10:00–15:00" in t
+    t = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=12 * 60)
+    assert "Найдовше світло далі: <b>20:00–24:00</b>" in t     # 4 год попереду довше за решту 12:00–15:00
+    t = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=21 * 60)
+    assert "Світло зараз: <b>21:00–24:00</b>" in t

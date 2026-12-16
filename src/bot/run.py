@@ -81,7 +81,9 @@ def off_text(off: list[list[int]]) -> str:
 
 # ---------- тексти ----------
 
-def day_message(group: str, target: str, off: list[list[int]] | None, fc: dict, head: str) -> str:
+def day_message(group: str, target: str, off: list[list[int]] | None, fc: dict, head: str,
+                after: int | None = None) -> str:
+    """after — хвилина доби «зараз» для сьогоднішнього дня: радимо лише вікна попереду."""
     d = date.fromisoformat(target)
     lines = [f"<b>{head}, {day_name(d)}</b> · черга {group}", ""]
     if off is None:
@@ -91,10 +93,14 @@ def day_message(group: str, target: str, off: list[list[int]] | None, fc: dict, 
     else:
         total = sum(b - a for a, b in off)
         lines.append(f"Без світла за графіком: {off_text(off)} (разом {duration(total)})")
-        w = light_windows(off)
+        w = [[max(a, after or 0), b] for a, b in light_windows(off) if after is None or b > after]
+        w = [x for x in w if x[1] - x[0] >= 30]
         if w:
             best = max(w, key=lambda x: x[1] - x[0])
-            lines.append(f"Найдовше світло: <b>{span(best)}</b> ({duration(best[1] - best[0])}) — час для прання, готування й зарядки")
+            what = "Світло зараз" if after is not None and best[0] == after else "Найдовше світло" + (" далі" if after is not None else "")
+            lines.append(f"{what}: <b>{span(best)}</b> ({duration(best[1] - best[0])}) — час для прання, готування й зарядки")
+        elif after is not None:
+            lines.append("Вікон зі світлом за графіком сьогодні більше немає.")
     if fc and fc.get("target_date") == target:
         lvl = fc["level"]
         lines += ["", f"Ризик відключень понад графік: <b>{LEVEL[lvl]}</b> (≈{round(fc['probability'] * 100)}%)"]
@@ -171,7 +177,7 @@ def subscribe(chat: str, g: str, st: dict, now: datetime, fc: dict, sched: dict,
 def status(g: str, now: datetime, fc: dict, sched: dict) -> list[dict]:
     loc = now.astimezone(KYIV)
     today, target = loc.date().isoformat(), (fc or {}).get("target_date")
-    out = [{"text": day_message(g, today, sched.get(g, {}).get(today), {}, "Сьогодні")}]
+    out = [{"text": day_message(g, today, sched.get(g, {}).get(today), {}, "Сьогодні", after=loc.hour * 60 + loc.minute)}]
     if target and target != today:
         out.append({"text": day_message(g, target, sched.get(g, {}).get(target), fc, "Завтра")})
     return out

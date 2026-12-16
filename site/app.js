@@ -205,6 +205,7 @@
 
     function draw() {
       var g = s.groups.filter(function (x) { return x.name === sel.value; })[0];
+      if (!g) { g = s.groups[0]; sel.value = g.name; }   // збережена черга зникла з даних YASNO
       localStorage.setItem("kpo-group", g.name);
       if (window.KPO_ON_GROUP) window.KPO_ON_GROUP(g.name);
       // «Завтра» — за датою в Києві: після опівночі YASNO ще кілька годин віддає вже сьогоднішній день як tomorrow
@@ -259,10 +260,14 @@
     var w = lightWindows(g.off), box = $("windows");
     if (!g.off.length) { box.innerHTML = '<p class="lw-plan"><b>Світло весь день</b> — за графіком відключень немає.</p>'; return; }
     if (!w.length) { box.innerHTML = '<p class="lw-plan"><b>Вікон зі світлом майже немає.</b> Зарядіть усе заздалегідь і тримайте павербанк під рукою.</p>'; return; }
-    var best = w.reduce(function (a, b) { return b[1] - b[0] > a[1] - a[0] ? b : a; });
     // «Зараз» має сенс лише для сьогоднішнього графіка
     var now = null;
     if (!isTomorrow) { var p = fmt(new Date().toISOString(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":"); now = +p[0] * 60 + +p[1]; }
+    // Радимо лише вікна, що ще попереду (для поточного — скільки лишилося)
+    var ahead = w.filter(function (x) { return now === null || x[1] > now; });
+    if (!ahead.length) { box.innerHTML = '<p class="lw-plan"><b>Сьогодні вікон зі світлом за графіком більше немає.</b> Графік на завтра з\'явиться ввечері.</p>'; return; }
+    var left = function (x) { return x[1] - Math.max(x[0], now === null ? 0 : now); };
+    var best = ahead.reduce(function (a, b) { return left(b) > left(a) ? b : a; });
     var span = function (x) { return hhmm(x[0]) + "–" + hhmm(x[1]); };
     // Перед найдовшим відключенням — порада зарядитися
     var longestOff = g.off.reduce(function (a, b) { return b[1] - b[0] > a[1] - a[0] ? b : a; });
@@ -270,10 +275,11 @@
       ? " Зарядіть павербанк до " + hhmm(longestOff[0]) + ": далі " + dur(longestOff[1] - longestOff[0]) + " без світла." : "";
     var risky = f.level !== "low" ? ' <span class="lw-warn">Ризик понад графік — ' + LEVEL[f.level].lower + ": вікна можуть скоротитися, заряджайтеся раніше.</span>" : "";
     box.innerHTML =
-      '<p class="lw-plan"><b>Найдовше світло ' + span(best) + "</b> (" + dur(best[1] - best[0]) + ")" + (best[1] - best[0] >= 180 ? " — найкращий час для прання й готування." : best[1] - best[0] >= 90 ? " — встигніть приготувати їжу й зарядитися." : " — встигніть зарядити телефон.") + tip + risky + "</p>" +
+      '<p class="lw-plan"><b>' + (now !== null && best[0] <= now ? "Світло зараз — до " + hhmm(best[1]) : (now !== null ? "Найдовше світло далі: " : "Найдовше світло ") + span(best)) + "</b> (" +
+        (now !== null && best[0] <= now ? "ще " : "") + dur(left(best)) + ")" + (left(best) >= 180 ? " — найкращий час для прання й готування." : left(best) >= 90 ? " — встигніть приготувати їжу й зарядитися." : " — встигніть зарядити телефон.") + tip + risky + "</p>" +
       '<ol class="lw-list">' + w.map(function (x) {
         var len = x[1] - x[0], past = now !== null && x[1] <= now, live = now !== null && x[0] <= now && now < x[1];
-        return '<li class="lw-i' + (x === best ? " best" : "") + (past ? " past" : "") + '">' +
+        return '<li class="lw-i' + (x === best && !past ? " best" : "") + (past ? " past" : "") + '">' +
           '<span class="lw-t">' + span(x) + "</span>" +
           '<span class="lw-d">' + dur(len) + (live ? " · зараз" : past ? " · минуло" : "") + "</span>" +
           '<span class="lw-a">' + (x === best ? "Найдовше · " : "") + lwAdvice(len) + "</span></li>";
