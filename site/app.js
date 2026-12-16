@@ -562,6 +562,14 @@
     }).catch(function () {});
   }
 
+  // Ілюстрація «Нічний Київ» анімується лише, коли її видно
+  (function () {
+    var kn = document.querySelector(".kn");
+    if (!kn || !("IntersectionObserver" in window)) return;
+    kn.classList.add("kn-paused");
+    new IntersectionObserver(function (e) { kn.classList.toggle("kn-paused", !e[0].isIntersecting); }).observe(kn);
+  })();
+
   load().then(function (d) {
     lastGen = d.generated_at;
     setInterval(refresh, 120000);
