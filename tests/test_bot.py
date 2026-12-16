@@ -204,3 +204,15 @@ def test_status_says_what_is_now():
     assert "Зараз світла немає — до <b>15:30</b>" in m and "Найдовше світло далі" in m
     m = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=300)
     assert "Світло зараз" in m and "Зараз світ" not in m          # без дубля
+
+
+def test_house_needs_exact_match(monkeypatch):
+    """YASNO шукає будинок за підрядком: на «1а» може повернути лише «11А» — це не та адреса."""
+    from src.bot import address
+    monkeypatch.setattr(address, "streets", lambda q: [{"id": 1, "value": "просп. Оболонський"}])
+    monkeypatch.setattr(address, "houses", lambda sid, q: [{"id": 7, "value": "11А"}])
+    monkeypatch.setattr(address, "group", lambda sid, hid: "7.1")
+    r = address.lookup("просп. Оболонський 1а")
+    assert "group" not in r and r["choices"] == ["просп. Оболонський, 11А"]
+    monkeypatch.setattr(address, "houses", lambda sid, q: [{"id": 7, "value": "1А"}])
+    assert address.lookup("Оболонський 1а")["group"] == "7.1"

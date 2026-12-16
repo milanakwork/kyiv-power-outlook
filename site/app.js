@@ -248,7 +248,7 @@
         $("tg-web-lead").textContent = phone ? "Немає застосунку Telegram? " : "Відкриється веб-версія Telegram у браузері. Встановлений Telegram Desktop? ";
         $("tg-web-tail").textContent = phone ? " — у браузері, без встановлення." : ".";
         $("tg-web-top").hidden = false;
-        $("group-help").innerHTML = "Не знаєте свою чергу? Надішліть адресу <a href=\"#tg-top\">боту в Telegram</a> — він знайде її за даними YASNO.";
+        if ($("addr").hidden) $("group-help").innerHTML = "Не знаєте свою чергу? Надішліть адресу <a href=\"#tg-top\">боту в Telegram</a> — він знайде її за даними YASNO.";
       }
     }
     $("risk-box").style.background = L.box;
@@ -522,6 +522,111 @@
 
   // Автооновлення: кожні 2 хв перевіряємо, чи зібралися нові дані, і тихо оновлюємо
   // головні блоки (без перезавантаження сторінки й без заставки).
+  // ---------- Пошук черги за адресою ----------
+  // YASNO відповідає браузеру лише з yasno.ua, тож питаємо через нашого посередника
+  // (worker/address-proxy.js). Логіка та сама, що в боті (src/bot/address.py):
+  // вулиця → будинок → черга; незрозуміле — пропонуємо варіанти.
+  var ADDR = {
+    KIND: { "вул": "вул", "вулиця": "вул", "просп": "просп", "проспект": "просп", "пр-т": "просп", "бульв": "бул", "бульвар": "бул",
+      "бул": "бул", "б-р": "бул", "пров": "пров", "провулок": "пров", "пл": "пл", "площа": "пл", "майдан": "пл", "наб": "наб",
+      "набережна": "наб", "узвіз": "узвіз", "шосе": "шосе", "тупик": "тупик", "проїзд": "проїзд", "пр-д": "проїзд", "сел": "сел", "селище": "сел" },
+    HOUSE: /[\s,]+(?:буд(?:инок)?\.?\s*)?(\d+[\p{L}\p{N}_\/\-]*(?:[,\s]?корп\.?\s*\d+)?)\s*$/iu,
+    words: function (s) {
+      var toks = (s.toLocaleLowerCase("uk").replace(/[’`]/g, "'").match(/[\p{L}\p{N}_'-]+/gu) || []), kind = null, rest = [];
+      toks.forEach(function (t) { var k = ADDR.KIND[t.replace(/\.$/, "")]; if (k && kind === null && !rest.length) kind = k; else rest.push(t); });
+      return { kind: kind, set: rest.filter(function (w) { return w.length > 1; }).sort() };
+    },
+    same: function (a, b) {
+      var x = ADDR.words(a), y = ADDR.words(b);
+      return x.set.join(" ") === y.set.join(" ") && (!x.kind || !y.kind || x.kind === y.kind);
+    },
+    sameHouse: function (a, b) { var n = function (s) { return s.toLocaleLowerCase("uk").replace(/[\s.]|корп/g, ""); }; return n(a) === n(b); },
+    parse: function (text) {
+      var t = text.replace(/[’`]/g, "'").split(/\s+/).join(" ").trim(), m = ADDR.HOUSE.exec(t);
+      if (!m) return null;
+      var street = t.slice(0, m.index).replace(/^[\s,]+|[\s,]+$/g, "");
+      return ADDR.words(street).set.length ? { street: street, house: m[1].replace(/\s/g, "") } : null;
+    },
+    pick: function (items, wanted, eq, isStreet) {
+      var exact = items.filter(function (x) { return eq(x.value, wanted); });
+      if (exact.length === 1) return { one: exact[0] };
+      // будинок — лише дослівно: YASNO шукає підрядок, і на «1а» може повернути «11А»
+      if (items.length === 1 && isStreet && !ADDR.words(wanted).kind) return { one: items[0] };
+      return { choices: (exact.length ? exact : items).slice(0, 6), fuzzy: !exact.length };
+    }
+  };
+  function initAddress(api) {
+    var form = $("addr");
+    if (!api || !form) return;
+    form.hidden = false;
+    $("group-help").innerHTML = "Не знаєте свою чергу? Знайдіть її за адресою вгорі цього блоку. Ми запам'ятаємо вибір у цьому браузері.";
+    if (form.dataset.ready) return;
+    form.dataset.ready = "1";
+    var base = api.replace(/\/+$/, "");
+    function get(path, q) {
+      return fetch(base + "/" + path + "?" + new URLSearchParams(q)).then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      });
+    }
+    function streets(street) {   // як у боті: уся назва, а без точного збігу — ще найдовше слово
+      var w = ADDR.words(street), name = w.set.slice().sort(function (a, b) { return street.toLocaleLowerCase("uk").indexOf(a) - street.toLocaleLowerCase("uk").indexOf(b); }).join(" ");
+      return (name.length >= 3 ? get("streets", { query: name }) : Promise.resolve([])).then(function (found) {
+        found = found || [];
+        var longest = w.set.reduce(function (a, b) { return b.length > a.length ? b : a; }, "");
+        if ((w.kind === null || !found.some(function (x) { return ADDR.same(x.value, street); })) && longest.length >= 3 && longest !== name) {
+          return get("streets", { query: longest }).then(function (more) {
+            var seen = {}; found.forEach(function (x) { seen[x.id] = 1; });
+            return found.concat((more || []).filter(function (x) { return !seen[x.id]; }));
+          });
+        }
+        return found;
+      });
+    }
+    function out(html, kind) { $("addr-out").className = "addr-out" + (kind ? " " + kind : ""); $("addr-out").innerHTML = html; }
+    function choices(list) {
+      $("addr-choices").innerHTML = list.map(function (c) { return '<button type="button" class="chip">' + esc(c) + "</button>"; }).join("");
+      $("addr-choices").querySelectorAll("button").forEach(function (b) {
+        b.onclick = function () { $("addr-q").value = b.textContent; form.requestSubmit ? form.requestSubmit() : form.onsubmit(); };
+      });
+    }
+    form.onsubmit = function (e) {
+      if (e) e.preventDefault();
+      var text = $("addr-q").value, p = ADDR.parse(text);
+      choices([]);
+      if (!p) { out("Напишіть вулицю й номер будинку, наприклад: <b>Хрещатик 1</b>.", "warn"); return; }
+      $("addr-go").disabled = true;
+      out("Шукаємо…");
+      streets(p.street).then(function (list) {
+        var st = ADDR.pick(list, p.street, ADDR.same, true);
+        if (!st.one) {
+          if (!st.choices.length) return out("Не знайшли такої вулиці в Києві. Її могли перейменувати — спробуйте нову назву.", "warn");
+          out(st.fuzzy ? "Точно такої вулиці немає. Можливо, ви мали на увазі:" : "Уточніть вулицю:");
+          return choices(st.choices.map(function (c) { return c.value + ", " + p.house; }));
+        }
+        return get("houses", { streetId: st.one.id, query: p.house }).then(function (hs) {
+          var h = ADDR.pick(hs || [], p.house, ADDR.sameHouse, false);
+          if (!h.one) {
+            if (!h.choices.length) return out("Не знайшли будинку " + esc(p.house) + " на вулиці " + esc(st.one.value) + ". Перевірте номер.", "warn");
+            out(h.fuzzy ? "Будинку " + esc(p.house) + " на " + esc(st.one.value) + " немає. Можливо, ви мали на увазі:" : "Уточніть будинок:");
+            return choices(h.choices.map(function (c) { return st.one.value + ", " + c.value; }));
+          }
+          return get("group", { streetId: st.one.id, houseId: h.one.id }).then(function (g) {
+            if (!g || !g.group) return out("YASNO не повертає черги для цієї адреси.", "warn");
+            var name = g.group + "." + g.subgroup, sel = $("group"), has = [].some.call(sel.options, function (o) { return o.value === name; });
+            var addr = esc(st.one.value + ", " + h.one.value);
+            if (!has) return out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графіка для неї зараз немає в даних YASNO.", "ok");
+            sel.value = name;
+            sel.onchange();
+            out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графік нижче вже для неї.", "ok");
+          });
+        });
+      }).catch(function () {
+        out("Пошук зараз не відповідає. Спробуйте пізніше або оберіть чергу зі списку.", "warn");
+      }).then(function () { $("addr-go").disabled = false; });
+    };
+  }
+
   var lastGen = null;
   // Автооновлення: нові дані з'являються кожні ~10 хв — перевіряємо кожні 2 хв і щойно
   // людина повертається на вкладку. Перемальовуємо ВСІ блоки, а не лише верх сторінки.
@@ -535,6 +640,7 @@
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
     renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast, d.bot);
+    initAddress(d.address_api);
     renderTrack(d.track);
     if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
     renderWeather(d.weather);

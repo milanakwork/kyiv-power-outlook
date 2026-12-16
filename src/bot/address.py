@@ -82,12 +82,14 @@ def same_house(a: str, b: str) -> bool:
 
 
 def pick(items: list[dict], wanted: str, eq=same) -> tuple[dict | None, list[dict]]:
-    """Точний збіг або єдиний варіант; інакше — кандидати.
+    """Точний збіг (або єдина вулиця, якщо тип не вказано); інакше — кандидати.
     Вулиці: тип + слова назви, без регістру й порядку. Будинки: номер дослівно."""
     exact = [x for x in items if eq(x["value"], wanted)]
     if len(exact) == 1:
         return exact[0], []
-    if len(items) == 1 and (eq is not same or not words(wanted)[0]):
+    # Єдиний варіант без точного збігу беремо лише для вулиці без типу («Хрещатик»).
+    # Будинок — тільки дослівно: пошук YASNO шукає підрядок, і на «1а» може повернути «11А».
+    if len(items) == 1 and eq is same and not words(wanted)[0]:
         return items[0], []
     return None, (exact or items)[:6]
 

@@ -90,6 +90,8 @@ jobs:
       - name: Прогноз і сайт
         if: always()
         run: python -m src.build_site --out _site --save
+        env:
+          ADDRESS_API: ${{ vars.ADDRESS_API }}   # адреса посередника пошуку (docs/address_search.md)
 
       # Telegram-бот працює окремо, у «живому» режимі: .github/workflows/bot.yml
 

@@ -121,6 +121,8 @@ def build(out: Path, save: bool) -> dict:
             "news": news_mod.latest(conn, now),
             # ім'я Telegram-бота пише src/bot/run.py після першого запуску з токеном
             "bot": _bot_username(),
+            # посередник адресного пошуку (worker/address-proxy.js); без нього поле пошуку сховане
+            "address_api": os.getenv("ADDRESS_API") or None,
             "sources": {"sirens_last": sirens_last},
         }
         places = places_mod.load(conn)

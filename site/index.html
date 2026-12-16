@@ -237,6 +237,16 @@
       <select id="group"></select>
     </div>
   </div>
+  <form class="addr" id="addr" hidden autocomplete="off">
+    <label for="addr-q" class="strong">Знайти чергу за адресою</label>
+    <div class="addr-row">
+      <input id="addr-q" type="text" placeholder="Наприклад: Хрещатик 1" maxlength="80" enterkeyhint="search" spellcheck="false">
+      <button type="submit" id="addr-go">Знайти</button>
+    </div>
+    <p class="addr-out" id="addr-out" aria-live="polite"></p>
+    <div class="addr-choices" id="addr-choices"></div>
+    <p class="muted small">Шукаємо в адресному довіднику YASNO. Адресу ніде не зберігаємо — лише номер черги в цьому браузері.</p>
+  </form>
   <p id="schedule-warn" class="warn" hidden></p>
   <div class="hours" id="hours" role="img" aria-label=""></div>
   <div class="axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>

@@ -486,3 +486,19 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
   .tbl tbody th, .tbl thead th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 var(--track); }
 }
 @media (max-width: 400px) { .status .w { display: none; } }
+
+/* ---------- пошук черги за адресою ---------- */
+.addr { margin: 4px 0 18px; padding: 16px 18px; border-radius: 20px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+.addr-row { display: flex; gap: 8px; }
+.addr input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 12px 16px; border-radius: 14px; border: 1.5px solid var(--track); background: #fff; color: var(--ink); }
+.addr input:focus { outline: none; border-color: var(--ink); }
+.addr button[type=submit] { font: inherit; font-weight: 600; padding: 12px 20px; border-radius: 14px; border: 0; background: var(--ink); color: #fff; cursor: pointer; }
+.addr button[type=submit]:disabled { opacity: .5; cursor: wait; }
+.addr-out { margin: 0; font-size: 14px; }
+.addr-out:empty { display: none; }
+.addr-out.ok { color: #4A5A00; } .addr-out.warn { color: #8A4B00; }
+.addr-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.addr-choices:empty { display: none; }
+.addr-choices .chip { font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--track); background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+.addr-choices .chip:hover { border-color: var(--ink); }
+.addr .small { margin: 0; }
