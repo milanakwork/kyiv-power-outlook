@@ -29,7 +29,7 @@
   function renderHeader(d) {
     var ageMin = (Date.now() - new Date(d.updated_at).getTime()) / 60000;
     var sameDay = fmt(d.updated_at, { day: "numeric", month: "numeric" }) === fmt(new Date().toISOString(), { day: "numeric", month: "numeric" });
-    $("updated").innerHTML = "Оновлено <span class=\"full\">" + (sameDay ? "сьогодні" : esc(fmt(d.updated_at, { day: "numeric", month: "long" }))) + " о </span>" + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" }));
+    $("updated").innerHTML = "<span class=\"w\">Оновлено </span><span class=\"full\">" + (sameDay ? "сьогодні" : esc(fmt(d.updated_at, { day: "numeric", month: "long" }))) + " о </span>" + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" }));
     var stale = ageMin > 40;  // збір кожні 10 хв: 40 хв без нових даних — уже затримка
     document.querySelector(".status .dot").classList.toggle("stale", stale);
     if (stale) $("updated").insertAdjacentText("beforeend", " · застаріло");
@@ -478,7 +478,7 @@
       };
       $("compare").hidden = false;
       $("compare").innerHTML = '<h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3>" +
-        '<div class="tbl"><table><thead><tr><th></th><th>Попередили вчасно</th><th>Даремні тривоги</th><th>Перші дні епізодів</th><th>Помилка ймовірності (Brier)</th></tr></thead><tbody>' +
+        '<p class="tbl-hint">Таблицю можна гортати вбік →</p><div class="tbl"><table><thead><tr><th></th><th>Попередили вчасно</th><th>Даремні тривоги</th><th>Перші дні епізодів</th><th>Помилка ймовірності (Brier)</th></tr></thead><tbody>' +
         row("«Завтра як сьогодні»", mc.inertia) + row("Формула", mc.formula, "(для порівняння)") + row("Навчена модель", mc.model, "(зараз на сайті)") +
         "</tbody></table></div>" +
         '<p class="muted small">Головне: перший день епізоду — найцінніший і найважчий. Інерція його не бачить ніколи; формула ловить частину, але ціною багатьох даремних тривог; навчена модель точніша за інерцію в імовірностях (менша помилка Brier) завдяки історії відключень і морозу, але перших днів епізодів теж не передбачає. Тож гіпотезу «зовнішні сигнали попереджають про початок епізоду заздалегідь» на цих даних не підтверджено. Мітки після лютого — попередні, з повідомлень Укренерго, і чекають ручної перевірки.</p>';

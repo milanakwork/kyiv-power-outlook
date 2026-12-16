@@ -190,3 +190,17 @@ def test_commands_match_menu_and_description():
     again = handle("/start", "1", st, set(SCHED), now, FC, SCHED)[0]["text"]
     assert "чергу 3.2" in again and again != WELCOME          # повторний /start не вітається наново
     assert handle("/stop", "1", st, set(SCHED), now, FC, SCHED) and "1" not in st["subs"]
+
+
+def test_status_says_what_is_now():
+    """О 18:57 світло ще є до 19:00 — бот не має казати «вікон більше немає» без пояснення."""
+    from src.bot.run import day_message
+    off = [[0, 210], [600, 930], [1140, 1440]]
+    m = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=1137)
+    assert "Зараз світло є — до <b>19:00</b>" in m and "Інших вікон" in m
+    m = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=1150)
+    assert "Зараз світла немає — до <b>опівночі</b>" in m
+    m = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=700)
+    assert "Зараз світла немає — до <b>15:30</b>" in m and "Найдовше світло далі" in m
+    m = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=300)
+    assert "Світло зараз" in m and "Зараз світ" not in m          # без дубля

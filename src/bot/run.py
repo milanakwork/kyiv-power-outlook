@@ -93,13 +93,20 @@ def day_message(group: str, target: str, off: list[list[int]] | None, fc: dict, 
         total = sum(b - a for a, b in off)
         lines.append(f"Без світла за графіком: {off_text(off)} (разом {duration(total)})")
         w = [[max(a, after or 0), b] for a, b in light_windows(off) if after is None or b > after]
+        later = [x for x in w if after is not None and x[0] > after]   # вікна світла, що ще почнуться
         w = [x for x in w if x[1] - x[0] >= 30]
-        if w:
-            best = max(w, key=lambda x: x[1] - x[0])
+        best = max(w, key=lambda x: x[1] - x[0]) if w else None
+        if after is not None and not (best and best[0] == after):   # що зараз — як на сайті
+            cur = next((b for a, b in off if a <= after < b), None)
+            nxt = next((a for a, b in off if a > after), None)
+            lines.append(f"Зараз світла немає — до <b>{'опівночі' if cur == 1440 else hm(cur)}</b>." if cur is not None else
+                         f"Зараз світло є — до <b>{hm(nxt)}</b>." if nxt is not None else "Зараз світло є — до кінця доби.")
+        if best:
             what = "Світло зараз" if after is not None and best[0] == after else "Найдовше світло" + (" далі" if after is not None else "")
             lines.append(f"{what}: <b>{span(best)}</b> ({duration(best[1] - best[0])}) — час для прання, готування й зарядки")
         elif after is not None:
-            lines.append("Вікон зі світлом за графіком сьогодні більше немає.")
+            lines.append("Інших вікон зі світлом сьогодні вже не буде." if not later else
+                         "Довгих вікон зі світлом за графіком сьогодні вже не буде.")
     if fc and fc.get("target_date") == target:
         lvl = fc["level"]
         lines += ["", f"Ризик відключень понад графік: <b>{LEVEL[lvl]}</b> (≈{round(fc['probability'] * 100)}%)"]

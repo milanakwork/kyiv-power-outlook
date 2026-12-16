@@ -101,6 +101,7 @@ main { display: flex; flex-direction: column; gap: 20px; }
 .days .bar.miss { outline: 2px solid var(--ink); outline-offset: 1px; }
 #compare { display: flex; flex-direction: column; gap: 10px; }
 .tbl { overflow-x: auto; }
+.tbl-hint, .axis-m { display: none; }
 .tbl table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
 .tbl th, .tbl td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--track); }
 .tbl thead th { font-size: 12px; color: var(--grey); font-weight: 600; }
@@ -477,3 +478,11 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 .tg-av { width: 44px; height: 44px; }
 .tg-cmds { margin-top: 4px; }
 .tg-cmds code { font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--track); color: var(--ink); }
+
+/* ---------- вузькі телефони ---------- */
+@media (max-width: 640px) {
+  .axis-m { display: block; margin: 8px 0 0; font-size: 12px; color: var(--grey); }
+  .tbl-hint { display: block; margin: 0 0 6px; font-size: 12px; color: var(--grey); }
+  .tbl tbody th, .tbl thead th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 var(--track); }
+}
+@media (max-width: 400px) { .status .w { display: none; } }
