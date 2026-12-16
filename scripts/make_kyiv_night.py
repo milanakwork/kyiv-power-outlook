@@ -3,7 +3,7 @@
 Вантовий міст з одним А-подібним пілоном: ноги пілона сходяться в щоглу, від неї
 віялом ідуть ванти до прогонової будови. Пілон підсвічений знизу, уздовж мосту
 горять ліхтарі й їдуть машини, у Дніпрі — відбиття. На березі — київські панельки
-(9-поверхівки, «хрущовки», «свічки»), за ними пагорби з фунікулером і
+(9-поверхівки, «хрущовки», «свічки»), за ними пагорби з деревами й
 телевежею. Вікна поділено на 6 «черг» світла: кожна вмикається й вимикається за своїм
 таймером (цикл 18 с, зсув 3 с), тож у кожен момент десь світло є, а десь — ні.
 
@@ -49,23 +49,11 @@ def hills() -> str:
     return ridge + f'<g fill="#232B32">{trees}</g><g fill="#FFD98A" opacity=".7">{lights}</g>'
 
 
-def funicular() -> str:
-    """Фунікулер: рейки по схилу від Подолу вгору і вагончик з теплими вікнами."""
-    x1, y1, x2, y2 = 470, WATER - 60, 548, hill_y(548) + 6
-    mx, my = x1 + (x2 - x1) * .72, y1 + (y2 - y1) * .72
-    ang = math.degrees(math.atan2(y2 - y1, x2 - x1))
-    return (f'<path d="M{x1} {y1}L{x2} {y2:.1f}" stroke="#5B616C" stroke-width="2"/>'
-            f'<g transform="translate({mx:.1f} {my:.1f}) rotate({ang:.1f})">'
-            f'<rect x="-7" y="-6" width="14" height="6" rx="1" fill="#E7E5DE"/>'
-            f'<rect x="-5.5" y="-4.8" width="11" height="2.4" fill="#FFD98A"/></g>')
-
-
 def landmarks() -> str:
-    """Силуети, з яких Київ упізнають: фунікулер на схилі над Подолом, телевежа з червоними вогнями."""
+    """Силуети, з яких Київ упізнають: телевежа з червоними вогнями."""
     out = []
-    # пагорб над Подолом: фунікулер і дерева
+    # пагорб над Подолом: дерева
     cx, b = 600, hill_y(600) + 4
-    out.append(funicular())
     out.append('<g fill="#232B32">' + "".join(          # дерева на схилі
         f'<circle cx="{x}" cy="{b - rnd.uniform(0, 5):.1f}" r="{rnd.uniform(4, 8):.1f}"/>'
         for x in list(range(cx - 74, cx - 34, 6)) + list(range(cx + 36, cx + 76, 6))) + '</g>')
@@ -191,7 +179,7 @@ def svg() -> str:
                         for x in range(18, W, 36) for k in range(rnd.randint(3, 6)))
     br = bridge()
     return f'''<svg class="kn" viewBox="0 36 {W} 344" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="kn-t">
-<title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; на пагорбі — фунікулер, далі телевежа; у панельках на березі по черзі вмикається й вимикається світло</title>
+<title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; на пагорбах — дерева й телевежа; у панельках на березі по черзі вмикається й вимикається світло</title>
 <defs>
   <linearGradient id="kn-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0D11"/><stop offset=".7" stop-color="#171B23"/><stop offset="1" stop-color="#262A2A"/></linearGradient>
   <linearGradient id="kn-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D4F34A" stop-opacity="0"/><stop offset="1" stop-color="#E9EDC9" stop-opacity=".09"/></linearGradient>
