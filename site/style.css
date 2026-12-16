@@ -504,9 +504,5 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 .addr .small { margin: 0; }
 
 /* ---------- погода завтра ---------- */
-.wx-row { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-end; }
-.wx-part { display: flex; flex-direction: column; gap: 4px; }
-.wx-lbl { display: flex; align-items: center; gap: 6px; height: 20px; }
-.wx-ic { width: 18px; height: 18px; flex: none; fill: var(--ink); }
-.wx-ic.sun { fill: #FFB547; stroke: #FFB547; stroke-width: 2; stroke-linecap: round; }
-.wx-part .num { line-height: 1; }
+.wx-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
+.wx-w { font: 500 14px/1 Inter, system-ui, sans-serif; letter-spacing: 0; color: var(--grey); margin-right: 18px; }
