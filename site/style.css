@@ -436,16 +436,22 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 .care { margin: 8px 0 28px; }
 /* Нічний Київ: 6 «черг» світла, кожна за своїм таймером (цикл 18 с, зсув 3 с).
    Анімується лише opacity груп — це робить відеокарта, без підтормажувань. */
-.kn { display: block; width: 100%; height: auto; border-radius: 28px; background: #0E1014; }
+.kn { display: block; width: 100%; height: auto; aspect-ratio: 960 / 344; border-radius: 28px; background: #0E1014; }
+@media (max-width: 640px) { .kn { aspect-ratio: 4 / 3; border-radius: 22px; } }   /* на телефоні — центральна частина кадру з пілоном */
 .kn .kn-q { animation: kn-q 18s linear infinite; animation-delay: calc(var(--q) * -3s); will-change: opacity; }
 .kn .kn-r { will-change: auto; }
 .kn .kn-beam { animation: kn-breathe 6s ease-in-out infinite; }
-.kn .kn-glow { animation: kn-breathe 6s ease-in-out infinite reverse; }
+.kn .kn-lane-l { animation: kn-l 48s linear infinite; will-change: transform; }
+.kn .kn-lane-r { animation: kn-r 56s linear infinite; will-change: transform; }
+.kn .kn-aero { animation: kn-aero 1.6s steps(1) infinite; }
 .kn .kn-s { animation: kn-tw 5s ease-in-out infinite; }
 .kn .kn-s1 { animation-delay: -2.5s; }
 .kn.kn-paused * { animation-play-state: paused; }   /* поза екраном — не витрачаємо батарею */
 @keyframes kn-q { 0%, 48% { opacity: 1; } 49.5% { opacity: .55; } 50.5% { opacity: 1; } 52%, 90% { opacity: 0; } 92%, 100% { opacity: 1; } }
 @keyframes kn-breathe { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes kn-l { to { transform: translateX(-960px); } }
+@keyframes kn-r { to { transform: translateX(960px); } }
+@keyframes kn-aero { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }
 @keyframes kn-tw { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .kn * { animation: none !important; } }
 
