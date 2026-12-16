@@ -8,6 +8,14 @@
  *   GET /houses?streetId=123&query=1        → будинки на вулиці
  *   GET /group?streetId=123&houseId=456     → {group, subgroup}
  *
+ * Ще один запит — для банера «зараз тривога» без 10-хвилинної затримки збору:
+ *
+ *   GET /alert                              → {state: active|clear|unknown, since, red, last_post_at, checked_at}
+ *
+ * Читає публічний веб-перегляд офіційного каналу КМДА (t.me/s/KyivCityOfficial) — те саме
+ * джерело й ті самі правила, що src/processing/live_alerts.py. Сторінка кешується на 20 с,
+ * тож скільки б людей не відкрили сайт, до Telegram іде щонайбільше 3 запити на хвилину.
+ *
  * Приватність: адреси ніде не зберігаються й не логуються; відповіді YASNO кешуються
  * на годину лише як відповіді (без того, хто питав). Відповідає тільки нашому сайту.
  * Розгортання — docs/address_search.md.
@@ -20,6 +28,67 @@ const ROUTES = {
   houses: { streetId: /^\d{1,9}$/, query: /^.{1,20}$/su },
   group: { streetId: /^\d{1,9}$/, houseId: /^\d{1,9}$/ },
 };
+
+// ---- тривога зараз (КМДА) — правила як у src/processing/live_alerts.py ----
+const KMDA = "https://t.me/s/KyivCityOfficial";
+const START_RE = /У\s+Києві\s+оголошен|Повітряна\s+тривога\s+в\s+(?:м\.\s*)?Києві/i;
+const END_RE = /Відбій\s+(?:повітряної\s+)?тривоги/i;
+const RED_RE = /ракетн|балістичн|🔴/i;
+const LOOKBACK_MS = 12 * 3600 * 1000;   // як у live_alerts.current
+
+function postText(fragment) {
+  return fragment.replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+/** Сторінка t.me/s/… → [{posted_at, text}] у порядку часу. Чиста функція — для тестів. */
+export function parsePosts(page) {
+  const out = [];
+  const parts = page.split('data-post="').slice(1);
+  for (const body of parts) {
+    const t = body.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
+    const d = body.match(/<time datetime="([^"]+)"/);
+    if (t && d) out.push({ posted_at: new Date(d[1]).toISOString().replace(/\.000Z$/, "Z"), text: postText(t[1]) });
+  }
+  return out.sort((a, b) => a.posted_at.localeCompare(b.posted_at));
+}
+
+/** Дописи → {state: "active"|"clear"|"unknown", since, red}. Нова загроза під час тривоги — та сама тривога.
+ *  Сторінка показує лише ~20 останніх дописів: якщо серед них немає ні оголошення, ні відбою,
+ *  а сторінка не сягає 12 годин назад, — не знаємо (сайт тоді візьме data.json). */
+export function currentAlert(posts, now = new Date()) {
+  let cur = null, seen = false;
+  for (const p of posts) {
+    const t = new Date(p.posted_at);
+    if (t > now || now - t > LOOKBACK_MS) continue;
+    if (END_RE.test(p.text)) { cur = null; seen = true; }
+    else if (START_RE.test(p.text)) {
+      const red = RED_RE.test(p.text);
+      cur = cur ? { since: cur.since, red: cur.red || red } : { since: p.posted_at, red };
+      seen = true;
+    }
+  }
+  if (cur) return { state: "active", since: cur.since, red: cur.red };
+  const covers = posts.length && now - new Date(posts[0].posted_at) >= LOOKBACK_MS;
+  return { state: seen || covers ? "clear" : "unknown", since: null, red: false };
+}
+
+async function alertNow(origin) {
+  try {
+    const r = await fetch(KMDA, {
+      headers: { "User-Agent": "kyiv-power-outlook (open-source portfolio project)" },
+      cf: { cacheTtl: 20, cacheEverything: true },
+    });
+    if (!r.ok) return reply(502, { error: "upstream", status: r.status }, origin);
+    const posts = parsePosts(await r.text());
+    if (!posts.length) return reply(502, { error: "parse" }, origin);   // змінилася розмітка — сайт візьме data.json
+    const a = currentAlert(posts);
+    return reply(200, { state: a.state, since: a.since, red: a.red,
+      last_post_at: posts[posts.length - 1].posted_at, checked_at: new Date().toISOString() }, origin);
+  } catch (e) {
+    return reply(502, { error: "upstream" }, origin);
+  }
+}
 
 function cors(origin) {
   const ok = ALLOWED.some((re) => re.test(origin || ""));
@@ -42,6 +111,7 @@ export default {
 
     const url = new URL(request.url);
     const route = url.pathname.replace(/^\/+|\/+$/g, "");
+    if (route === "alert") return alertNow(origin);
     const rules = ROUTES[route];
     if (!rules) return reply(404, { error: "route" }, origin);
     const q = new URLSearchParams(KYIV);

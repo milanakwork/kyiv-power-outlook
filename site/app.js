@@ -186,14 +186,36 @@
       '<p class="muted small">За новинами Української правди й Суспільного Київ. Перевіряємо кожні 10 хвилин — востаннє ' + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" })) + ".</p>";
   }
 
-  // Банер «зараз тривога» — за каналом КМДА, оновлюється разом із даними
+  // Банер «зараз тривога» — за каналом КМДА. Якщо є посередник (address_api), питаємо його
+  // кожні 30 с (/alert читає канал напряму); інакше — те, що зібрав останній запуск (до 10 хв).
+  var ALERT = { file: null, live: null, liveAt: 0 };
+  var LIVE_FRESH_MS = 3 * 60000;   // свіжа відповідь посередника важливіша за data.json
   function renderAlert(f) {
-    var a = f.alert_now, box = $("alert-now");
+    if (f) ALERT.file = f.alert_now || null;
+    var live = ALERT.live && Date.now() - ALERT.liveAt < LIVE_FRESH_MS ? ALERT.live : null;
+    var a = live ? (live.state === "active" ? { since: live.since, red: live.red } : null) : ALERT.file;
+    var box = $("alert-now");
     if (!a) { box.hidden = true; return; }
     box.hidden = false;
     box.className = "alert-now" + (a.red ? " red" : "");
     box.innerHTML = "<b>Зараз у Києві " + (a.red ? "ракетна загроза" : "повітряна тривога") + "</b> · з " + esc(fmt(a.since, { hour: "2-digit", minute: "2-digit" })) +
-      ". Ідіть в укриття. Дані КМДА, оновлюємо кожні 10 хвилин — для миттєвих сповіщень користуйтеся застосунком «Повітряна тривога».";
+      ". Ідіть в укриття. Дані КМДА, " + (live ? "перевіряємо щопів хвилини" : "оновлюємо кожні 10 хвилин") +
+      " — для миттєвих сповіщень користуйтеся застосунком «Повітряна тривога».";
+  }
+  function initLiveAlert(api) {
+    if (!api || ALERT.timer) return;
+    var url = api.replace(/\/+$/, "") + "/alert";
+    function poll() {
+      if (document.hidden) return;
+      fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || (j.state !== "active" && j.state !== "clear")) return;   // «не знаємо» чи помилка — лишаємо data.json
+        ALERT.live = j; ALERT.liveAt = Date.now();
+        renderAlert(null);
+      }).catch(function () {});
+    }
+    poll();
+    ALERT.timer = setInterval(poll, 30000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
   }
 
   function renderSchedule(s, f, bot) {
@@ -648,6 +670,7 @@
     renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast, d.bot);
     initAddress(d.address_api);
+    initLiveAlert(d.address_api);
     renderTrack(d.track);
     if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
     renderWeather(d.weather);
