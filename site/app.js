@@ -232,13 +232,21 @@
       renderWindows(g, isTomorrow, f);
       if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
         $("tg-top").hidden = false;
-        $("tg-top").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
         $("tg-top-name").textContent = "@" + bot;
         $("tg-top-go").textContent = "Черга " + g.name + " →";
-        // Без застосунку Telegram посилання t.me веде на tg://, і браузер пише «недійсна адреса».
-        // Веб-версія Telegram відкриває того самого бота з тією ж чергою просто в браузері.
-        var web = "https://web.telegram.org/a/#?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + bot + "&start=g" + g.name.replace(".", "_"));
-        $("tg-web-a").href = web;
+        // Посилання t.me відкриває ЗАСТОСУНОК Telegram (через tg://). Якщо його немає — як у Safari
+        // на Mac без Telegram Desktop — браузер пише «недійсна адреса». Тому на комп'ютері головна
+        // кнопка веде у веб-версію Telegram (працює в будь-якому браузері), а на телефоні — у застосунок.
+        // Друге посилання під кнопкою — протилежний варіант.
+        var start = "g" + g.name.replace(".", "_");
+        var app = "https://t.me/" + encodeURIComponent(bot) + "?start=" + start;
+        var web = "https://web.telegram.org/a/#?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + bot + "&start=" + start);
+        var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+        $("tg-top").href = phone ? app : web;
+        $("tg-web-a").href = phone ? web : app;
+        $("tg-web-a").textContent = phone ? "Відкрийте бота у веб-версії" : "відкрийте в застосунку Telegram";
+        $("tg-web-lead").textContent = phone ? "Немає застосунку Telegram? " : "Відкриється веб-версія Telegram у браузері. Встановлений Telegram Desktop? ";
+        $("tg-web-tail").textContent = phone ? " — у браузері, без встановлення." : ".";
         $("tg-web-top").hidden = false;
         $("group-help").innerHTML = "Не знаєте свою чергу? Надішліть адресу <a href=\"#tg-top\">боту в Telegram</a> — він знайде її за даними YASNO.";
       }
