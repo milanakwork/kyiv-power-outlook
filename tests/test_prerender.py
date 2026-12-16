@@ -1,0 +1,47 @@
+"""Сторінка змістовна й без JavaScript (src/prerender.py)."""
+import re
+
+from src.prerender import prerender
+
+PAGE = open("site/index.html", encoding="utf-8").read()
+DATA = {
+    "forecast": {"target_date": "2026-12-17", "probability": 0.03, "level": "low",
+                 "hint": "Графік, найімовірніше, втримається.", "advice": "Плануйте день за графіком."},
+    "week": {"days": [{"date": "2026-12-17", "p": 0.03, "interval": [0, 0.05], "level": "low", "t_min": 0.4, "main": True},
+                      {"date": "2026-12-18", "p": 0.3, "interval": None, "level": "medium", "t_min": None}],
+             "week": {"level": "low", "p": 0.157}},
+    "track": {"checked": 0},
+    "backtest": {"n": 90, "period": ["2026-01-01", "2026-03-31"], "model_version": "v2",
+                 "formula": {"recall": 0.6, "precision": 0.5, "brier": 0.08, "events": 19},
+                 "inertia": {"recall": 0.9, "precision": 0.8, "brier": 0.07}},
+    "bot": "kyiv_power_bot",
+}
+
+
+def text(html):
+    """Що бачить читалка без скриптів."""
+    html = re.sub(r"(?s)<(script|style|svg)\b.*?</\1>", " ", html)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_main_numbers_in_html_without_js():
+    out = prerender(PAGE, DATA)
+    t = text(out)
+    assert "Що буде завтра, четвер, 17 грудня" in t
+    assert "Низький" in t and "≈3%" in t and "Плануйте день за графіком." in t
+    assert '<section id="week" class="card week">' in out            # тиждень не схований
+    assert "пʼятниця" in t and "30%" in t and "Середній" in t
+    assert "Бектест walk-forward, 90 днів" in t                       # «Для тих, хто любить цифри» не порожній
+    assert 'id="tg-top" href="https://t.me/kyiv_power_bot"' in out and 'id="tg" hidden' not in out
+
+
+def test_no_empty_or_misleading_markup():
+    out = prerender(PAGE, DATA)
+    assert not re.search(r"<i[ >]", out)                 # курсив читалки показують зірочками
+    assert "<text" not in out                            # «z z» котика були текстом
+    assert 'href="#"' not in out                         # кнопки нікуди не ведуть
+    assert re.search(r'<p id="nerd">\s*</p>', out) is None
+
+
+def test_without_data_page_is_unchanged_but_safe():
+    assert prerender(PAGE, {}) .count("<section") == PAGE.count("<section")

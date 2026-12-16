@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -114,6 +115,11 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     # Telegram-бот: ім'я в даних і обидва блоки на сторінці
     need(bool(d.get("bot")), "data.json: немає імені Telegram-бота — блок бота зникне")
     need('id="tg-top"' in html and 'id="tg"' in html, "index.html: немає блоку Telegram-бота")
+    # Без JavaScript сторінка має бути змістовною (src/prerender.py), без «зірочок» і порожніх кнопок
+    need('id="week" class="card week" hidden' not in html, "index.html: «Тиждень» схований без скриптів")
+    need(not re.search(r'<p id="nerd">\s*</p>', html), "index.html: «Для тих, хто любить цифри» порожній")
+    need('href="#"' not in html, "index.html: є кнопка, що веде на #")
+    need(not re.search(r"<i[ >]", html) and "<text" not in html, "index.html: <i>/<text> — читалки покажуть * чи «z z»")
     return errs
 
 

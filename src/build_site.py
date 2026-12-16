@@ -22,6 +22,7 @@ from src.collectors import osm_places
 from src.collectors import places as places_mod
 from src.forecast import backtest, horizon, model
 from src.processing import news as news_mod
+from src.prerender import prerender
 
 log = logging.getLogger("build_site")
 SITE_SRC = config.ROOT / "site"
@@ -136,6 +137,7 @@ def build(out: Path, save: bool) -> dict:
     page = (out / "index.html").read_text(encoding="utf-8")
     for f in ("style.css", "app.js", "map.js"):
         page = page.replace(f'"{f}"', f'"{f}?v={ver}"')
+    page = prerender(page, data)   # головне — одразу в HTML, для тих, хто без скриптів
     (out / "index.html").write_text(page, encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, indent=1)
     (out / "data.json").write_text(payload, encoding="utf-8")
