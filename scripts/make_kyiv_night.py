@@ -2,8 +2,9 @@
 
 Вантовий міст з одним А-подібним пілоном: ноги пілона сходяться в щоглу, від неї
 віялом ідуть ванти до прогонової будови. Пілон підсвічений знизу, уздовж мосту
-горять ліхтарі й їдуть машини, у Дніпрі — відбиття. На тому березі — багатоповерхівки,
-вікна яких поділено на 6 «черг» світла: кожна вмикається й вимикається за своїм
+горять ліхтарі й їдуть машини, у Дніпрі — відбиття. На березі — київські панельки
+(9-поверхівки, «хрущовки», «свічки»), за ними пагорби з дзвіницею, золотими банями й
+телевежею. Вікна поділено на 6 «черг» світла: кожна вмикається й вимикається за своїм
 таймером (цикл 18 с, зсув 3 с), тож у кожен момент десь світло є, а десь — ні.
 
 Продуктивність: анімуються лише opacity шести груп вікон і transform груп машин —
@@ -13,6 +14,7 @@
 """
 from __future__ import annotations
 
+import math
 import random
 import re
 from pathlib import Path
@@ -28,36 +30,113 @@ QUEUES = 6
 rnd = random.Random(1976)   # рік відкриття мосту — просто стабільне зерно
 
 
+FL = 8.0               # висота поверху панельки в пікселях
+
+
+def onion(cx: float, b: float, w: float, h: float) -> str:
+    """Цибулеподібна баня з шпилем — як на київських церквах."""
+    return (f'<path d="M{cx-w/2:.1f} {b:.1f}C{cx-w*.8:.1f} {b-h*.45:.1f} {cx-w*.08:.1f} {b-h*.62:.1f} {cx:.1f} {b-h:.1f}'
+            f'C{cx+w*.08:.1f} {b-h*.62:.1f} {cx+w*.8:.1f} {b-h*.45:.1f} {cx+w/2:.1f} {b:.1f}Z" fill="url(#kn-gold)"/>'
+            f'<rect x="{cx-.4:.1f}" y="{b-h-5:.1f}" width=".8" height="5" fill="#C9A24A"/>')
+
+
+def hill_y(x: float) -> float:
+    """Правий берег — київські пагорби; лівий — пласкі масиви."""
+    t = min(1, max(0, (x - 410) / 190))
+    t = t * t * (3 - 2 * t)
+    return WATER - 30 - 118 * t + 7 * math.sin(x / 37)
+
+
+def hills() -> str:
+    pts = " ".join(f"L{x} {hill_y(x):.1f}" for x in range(0, W + 1, 8))
+    ridge = f'<path d="M0 {WATER} {pts} L{W} {WATER}Z" fill="#1F262E"/>'
+    trees = "".join(f'<circle cx="{x}" cy="{hill_y(x) + 2:.1f}" r="{rnd.uniform(3, 6.5):.1f}"/>'
+                    for x in range(400, W + 6, 5))
+    lights = "".join(f'<circle cx="{x}" cy="{hill_y(x) + rnd.uniform(8, 40):.1f}" r=".9"/>' for x in range(430, W, 19))
+    return ridge + f'<g fill="#232B32">{trees}</g><g fill="#FFD98A" opacity=".7">{lights}</g>'
+
+
+def landmarks() -> str:
+    """Силуети, з яких Київ упізнають: дзвіниця з золотою банею, церква з п'ятьма банями,
+    телевежа з червоними вогнями. Підсвічені тепло й неяскраво."""
+    out = []
+    # дзвіниця: ярус на ярусі, звужується догори
+    bx, b = 684, hill_y(684) + 4
+    for w, h in ((24, 22), (19, 19), (15, 16), (11, 12)):
+        out.append(f'<rect x="{bx-w/2}" y="{b-h}" width="{w}" height="{h}" fill="url(#kn-stone)"/>'
+                   f'<rect x="{bx-w/2-1}" y="{b-h}" width="{w+2}" height="1.4" fill="#B7B19C"/>')
+        for k in range(-1, 2):                  # арки ярусу
+            out.append(f'<rect x="{bx + k*w/3.4 - .9:.1f}" y="{b-h+5}" width="1.8" height="{h-9}" rx=".9" fill="#3B3A35"/>')
+        b -= h
+    out.append(onion(bx, b + 1, 11, 13))
+    # церква з п'ятьма банями
+    cx, b = 604, hill_y(604) + 3
+    out.append(f'<rect x="{cx-22}" y="{b-20}" width="44" height="20" fill="url(#kn-stone)"/>'
+               f'<path d="M{cx-24} {b-20}L{cx} {b-29}L{cx+24} {b-20}Z" fill="#8F8A78"/>'
+               f'<rect x="{cx-5}" y="{b-38}" width="10" height="14" fill="url(#kn-stone)"/>')
+    for k in (-1, 1):
+        out.append(f'<rect x="{cx + k*15 - 3.5}" y="{b-30}" width="7" height="10" fill="url(#kn-stone)"/>'
+                   + onion(cx + k*15, b - 29, 8, 9))
+    out.append(onion(cx, b - 37, 11, 14))
+    # телевежа: ґратчаста, тонка, з вогнями
+    tx, b = 892, hill_y(892) + 4
+    out.append(f'<path d="M{tx-9} {b}L{tx-1.6} {b-150}H{tx+1.6}L{tx+9} {b}H{tx+6.5}L{tx} {b-40}L{tx-6.5} {b}Z" fill="#2C313B"/>'
+               f'<rect x="{tx-5}" y="{b-96}" width="10" height="3" fill="#2C313B"/>'
+               f'<rect x="{tx-.6}" y="{b-182}" width="1.2" height="34" fill="#2C313B"/>')
+    for k, y in enumerate((b - 182, b - 150, b - 96)):
+        out.append(f'<circle cx="{tx}" cy="{y}" r="1.4" fill="#FF5A36" class="kn-aero" style="animation-delay:{k*.7}s"/>')
+    return f'<g>{"".join(out)}</g><ellipse cx="650" cy="{hill_y(650)-10:.1f}" rx="70" ry="26" fill="url(#kn-warm)"/>'
+
+
 def skyline() -> tuple[str, dict[int, list[str]], list[str]]:
-    """Багатоповерхівки лівого берега (Оболонь/Троєщина): два плани, вікна по чергах."""
+    """Київські панельки: довгі 9-поверхівки, «хрущовки», 16-поверхові «свічки».
+    Кожен під'їзд — своя черга світла, як у житті: черга залежить від адреси."""
     far, near, lit, dark = [], [], {q: [] for q in range(QUEUES)}, []
     x = -6
-    while x < W:                               # дальній план — силуети без вікон
-        w, h = rnd.randint(22, 46), rnd.randint(40, 96)
-        far.append(f'<rect x="{x}" y="{WATER - h}" width="{w}" height="{h}" fill="#1D212A"/>')
-        x += w + rnd.randint(-2, 6)
-    x = 4
-    while x < W - 10:                          # ближній план — 14–26 поверхів, з вікнами
-        w = rnd.randint(26, 44)
-        floors = rnd.randint(14, 26)
-        h = floors * 6 + 8
-        y = WATER - h
+    while x < 470:                             # дальній план лівого берега — пласкі масиви
+        w, h = rnd.randint(50, 110), rnd.choice((60, 76, 100, 128))
+        far.append(f'<rect x="{x}" y="{WATER - 14 - h}" width="{w}" height="{h}" fill="#1B1F27"/>')
+        x += w + rnd.randint(4, 18)
+    kinds = (("slab", 9, 90, 170, 4), ("slab", 16, 90, 140, 2), ("khr", 5, 64, 110, 2), ("tower", 16, 34, 42, 3))
+    x = 2
+    while x < W - 10:
+        kind, floors, wmin, wmax, _ = rnd.choices(kinds, weights=[k[4] for k in kinds])[0]
+        if x > 470 and floors == 16:           # під пагорбами нижче — щоб було видно бані
+            kind, floors, wmin, wmax = rnd.choice((("slab", 9, 90, 150), ("khr", 5, 64, 110)))
+        w = rnd.randint(wmin, wmax)
+        h = floors * FL + 3
+        y = WATER - 6 - h
         near.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#171A21"/>'
-                    f'<rect x="{x}" y="{y}" width="{w}" height="2" fill="#242833"/>')
-        q = rnd.randrange(QUEUES)              # увесь будинок — одна черга, як у житті
-        cols = max(3, (w - 6) // 6)
-        gx = (w - cols * 3) / (cols + 1)
-        for r in range(floors):
-            for c in range(cols):
-                wx, wy = x + gx + c * (3 + gx), y + 6 + r * 6
-                if wy > DECK + 30:
+                    f'<rect x="{x}" y="{y}" width="{w}" height="1.6" fill="#262A34"/>')
+        if kind == "tower":                    # машинне відділення ліфта на даху
+            near.append(f'<rect x="{x + w/2 - 5}" y="{y - 5}" width="10" height="5" fill="#171A21"/>')
+        elif kind == "slab":
+            for sx in range(x + 18, x + w - 12, 38):
+                near.append(f'<rect x="{sx}" y="{y - 3}" width="8" height="3" fill="#171A21"/>')
+        cols = max(3, int((w - 4) // 7))
+        gx = (w - cols * 3.4) / (cols + 1)
+        per = 5 if kind != "tower" else cols   # вікон на під'їзд
+        qs = [rnd.randrange(QUEUES) for _ in range(cols // per + 1)]
+        for c in range(cols):
+            q = qs[c // per]
+            stair = kind != "tower" and c % per == per // 2   # сходова клітка: вікна між поверхами
+            for r in range(floors):
+                wx = x + gx + c * (3.4 + gx)
+                wy = y + 4 + r * FL + (FL / 2 if stair else 0)
+                if wy > WATER - 9 or (stair and r == floors - 1):
                     continue
-                cell = f'x="{wx:.1f}" y="{wy}" width="3" height="3.2"'
+                cell = f'x="{wx:.1f}" y="{wy:.1f}" width="3.4" height="3.6"'
                 dark.append(f"<rect {cell}/>")
-                if rnd.random() < 0.55:        # хтось спить, когось нема вдома
+                if rnd.random() < (0.35 if stair else 0.58):
                     lit[q].append(f"<rect {cell}/>")
-        x += w + rnd.randint(8, 26)
+        x += w + rnd.randint(6, 22)
     return "".join(far) + "".join(near), lit, dark
+
+
+def trees() -> str:
+    """Зелений Київ: крони вздовж набережної ховають нижні поверхи."""
+    return "".join(f'<circle cx="{x}" cy="{WATER - rnd.uniform(4, 10):.1f}" r="{rnd.uniform(6, 13):.1f}"/>'
+                   for x in range(-4, W + 8, 9))
 
 
 def bridge() -> str:
@@ -121,7 +200,7 @@ def svg() -> str:
                         for x in range(18, W, 36) for k in range(rnd.randint(3, 6)))
     br = bridge()
     return f'''<svg class="kn" viewBox="0 36 {W} 344" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="kn-t">
-<title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; у будинках на березі по черзі вмикається й вимикається світло</title>
+<title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; на пагорбах — дзвіниця, церква з золотими банями й телевежа; у панельках на березі по черзі вмикається й вимикається світло</title>
 <defs>
   <linearGradient id="kn-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0D11"/><stop offset=".7" stop-color="#171B23"/><stop offset="1" stop-color="#262A2A"/></linearGradient>
   <linearGradient id="kn-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D4F34A" stop-opacity="0"/><stop offset="1" stop-color="#E9EDC9" stop-opacity=".09"/></linearGradient>
@@ -131,15 +210,21 @@ def svg() -> str:
   <linearGradient id="kn-beam" gradientUnits="userSpaceOnUse" x1="0" y1="{WATER}" x2="0" y2="{TOP-30}"><stop offset="0" stop-color="#E9EDC9" stop-opacity=".22"/><stop offset="1" stop-color="#E9EDC9" stop-opacity="0"/></linearGradient>
   <linearGradient id="kn-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161A20"/><stop offset="1" stop-color="#090B0E"/></linearGradient>
   <linearGradient id="kn-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="kn-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3D27A"/><stop offset="1" stop-color="#A9802F"/></linearGradient>
+  <linearGradient id="kn-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9A493"/><stop offset="1" stop-color="#6E6A5E"/></linearGradient>
+  <radialGradient id="kn-warm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F3D27A" stop-opacity=".16"/><stop offset="1" stop-color="#F3D27A" stop-opacity="0"/></radialGradient>
   <mask id="kn-refl-m" maskUnits="userSpaceOnUse" x="0" y="{WATER}" width="{W}" height="{H-WATER}"><rect y="{WATER}" width="{W}" height="{H-WATER}" fill="url(#kn-fade)"/></mask>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#kn-sky)"/>
 <g fill="#E7E5DE">{stars}</g>
 <circle cx="822" cy="62" r="17" fill="#EEF0E4"/><circle cx="829" cy="56" r="15.5" fill="#0D0F13"/>
 <rect y="{WATER-110}" width="{W}" height="110" fill="url(#kn-haze)"/>
+{hills()}
+{landmarks()}
 {sky}
 <g fill="#252A33">{"".join(dark)}</g>
 <g fill="#D4F34A">{queues}</g>
+<g fill="#101318">{trees()}</g>
 <rect y="{WATER-20}" width="{W}" height="20" fill="url(#kn-haze)"/>
 <rect y="{WATER}" width="{W}" height="{H-WATER}" fill="url(#kn-water)"/>
 <g mask="url(#kn-refl-m)">
