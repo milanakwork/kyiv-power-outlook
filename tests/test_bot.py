@@ -133,3 +133,19 @@ def test_status_today_recommends_only_upcoming_windows():
     assert "Найдовше світло далі: <b>20:00–24:00</b>" in t     # 4 год попереду довше за решту 12:00–15:00
     t = day_message("1.1", "2026-12-16", off, {}, "Сьогодні", after=21 * 60)
     assert "Світло зараз: <b>21:00–24:00</b>" in t
+
+
+def test_telegram_retries_on_connection_reset(monkeypatch):
+    import requests
+    from src.bot import run as botrun
+    calls = []
+    class R:
+        def json(self): return {"ok": True, "result": {"username": "x"}}
+    def post(url, json, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise requests.ConnectionError("reset")
+        return R()
+    monkeypatch.setattr(botrun.requests, "post", post)
+    monkeypatch.setattr(botrun.time, "sleep", lambda s: None)
+    assert botrun.Telegram("t").call("getMe") == {"username": "x"} and len(calls) == 3

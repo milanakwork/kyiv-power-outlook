@@ -244,7 +244,17 @@ class Telegram:
         self.url = f"https://api.telegram.org/bot{token}/"
 
     def call(self, method: str, **params):
-        r = requests.post(self.url + method, json=params, timeout=30)
+        # Мережа GitHub → Telegram іноді рве з'єднання (бачили «Connection reset by peer»).
+        # Повторюємо двічі, щоб нагадування не загубилося через одну секундну помилку.
+        for attempt, pause in enumerate((2, 5, None)):
+            try:
+                r = requests.post(self.url + method, json=params, timeout=30)
+                break
+            except (requests.ConnectionError, requests.Timeout) as exc:
+                if pause is None:
+                    raise
+                log.warning("%s: %s — повтор через %d с", method, type(exc).__name__, pause)
+                time.sleep(pause)
         data = r.json()
         if not data.get("ok"):
             raise RuntimeError(f"{method}: {data.get('description')}")
