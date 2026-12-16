@@ -3,7 +3,7 @@
 Вантовий міст з одним А-подібним пілоном: ноги пілона сходяться в щоглу, від неї
 віялом ідуть ванти до прогонової будови. Пілон підсвічений знизу, уздовж мосту
 горять ліхтарі й їдуть машини, у Дніпрі — відбиття. На березі — київські панельки
-(9-поверхівки, «хрущовки», «свічки»), за ними пагорби з дзвіницею, золотими банями й
+(9-поверхівки, «хрущовки», «свічки»), за ними пагорби з фунікулером і
 телевежею. Вікна поділено на 6 «черг» світла: кожна вмикається й вимикається за своїм
 таймером (цикл 18 с, зсув 3 с), тож у кожен момент десь світло є, а десь — ні.
 
@@ -31,13 +31,6 @@ rnd = random.Random(1976)   # рік відкриття мосту — прос�
 
 
 FL = 8.0               # висота поверху панельки в пікселях
-
-
-def onion(cx: float, b: float, w: float, h: float) -> str:
-    """Цибулеподібна баня з шпилем — як на київських церквах."""
-    return (f'<path d="M{cx-w/2:.1f} {b:.1f}C{cx-w*.8:.1f} {b-h*.45:.1f} {cx-w*.08:.1f} {b-h*.62:.1f} {cx:.1f} {b-h:.1f}'
-            f'C{cx+w*.08:.1f} {b-h*.62:.1f} {cx+w*.8:.1f} {b-h*.45:.1f} {cx+w/2:.1f} {b:.1f}Z" fill="url(#kn-gold)"/>'
-            f'<rect x="{cx-.4:.1f}" y="{b-h-5:.1f}" width=".8" height="5" fill="#C9A24A"/>')
 
 
 def hill_y(x: float) -> float:
@@ -68,17 +61,8 @@ def funicular() -> str:
 
 
 def landmarks() -> str:
-    """Силуети, з яких Київ упізнають: фунікулер на схилі над Подолом, дзвіниця з золотою банею, телевежа з червоними вогнями."""
+    """Силуети, з яких Київ упізнають: фунікулер на схилі над Подолом, телевежа з червоними вогнями."""
     out = []
-    # дзвіниця: ярус на ярусі, звужується догори
-    bx, b = 792, hill_y(792) + 4
-    for w, h in ((24, 22), (19, 19), (15, 16), (11, 12)):
-        out.append(f'<rect x="{bx-w/2}" y="{b-h}" width="{w}" height="{h}" fill="url(#kn-stone)"/>'
-                   f'<rect x="{bx-w/2-1}" y="{b-h}" width="{w+2}" height="1.4" fill="#B7B19C"/>')
-        for k in range(-1, 2):                  # арки ярусу
-            out.append(f'<rect x="{bx + k*w/3.4 - .9:.1f}" y="{b-h+5}" width="1.8" height="{h-9}" rx=".9" fill="#3B3A35"/>')
-        b -= h
-    out.append(onion(bx, b + 1, 11, 13))
     # пагорб над Подолом: фунікулер і дерева
     cx, b = 600, hill_y(600) + 4
     out.append(funicular())
@@ -207,7 +191,7 @@ def svg() -> str:
                         for x in range(18, W, 36) for k in range(rnd.randint(3, 6)))
     br = bridge()
     return f'''<svg class="kn" viewBox="0 36 {W} 344" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="kn-t">
-<title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; на пагорбі — фунікулер, далі дзвіниця й телевежа; у панельках на березі по черзі вмикається й вимикається світло</title>
+<title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; на пагорбі — фунікулер, далі телевежа; у панельках на березі по черзі вмикається й вимикається світло</title>
 <defs>
   <linearGradient id="kn-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0D11"/><stop offset=".7" stop-color="#171B23"/><stop offset="1" stop-color="#262A2A"/></linearGradient>
   <linearGradient id="kn-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D4F34A" stop-opacity="0"/><stop offset="1" stop-color="#E9EDC9" stop-opacity=".09"/></linearGradient>
@@ -217,9 +201,6 @@ def svg() -> str:
   <linearGradient id="kn-beam" gradientUnits="userSpaceOnUse" x1="0" y1="{WATER}" x2="0" y2="{TOP-30}"><stop offset="0" stop-color="#E9EDC9" stop-opacity=".22"/><stop offset="1" stop-color="#E9EDC9" stop-opacity="0"/></linearGradient>
   <linearGradient id="kn-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161A20"/><stop offset="1" stop-color="#090B0E"/></linearGradient>
   <linearGradient id="kn-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <linearGradient id="kn-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3D27A"/><stop offset="1" stop-color="#A9802F"/></linearGradient>
-  <linearGradient id="kn-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9A493"/><stop offset="1" stop-color="#6E6A5E"/></linearGradient>
-  <radialGradient id="kn-warm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F3D27A" stop-opacity=".16"/><stop offset="1" stop-color="#F3D27A" stop-opacity="0"/></radialGradient>
   <mask id="kn-refl-m" maskUnits="userSpaceOnUse" x="0" y="{WATER}" width="{W}" height="{H-WATER}"><rect y="{WATER}" width="{W}" height="{H-WATER}" fill="url(#kn-fade)"/></mask>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#kn-sky)"/>
