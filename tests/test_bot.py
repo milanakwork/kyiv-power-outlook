@@ -174,3 +174,19 @@ def test_live_mode_answers_immediately_and_keeps_state(tmp_path, monkeypatch):
     assert polls[0]["timeout"] > 0 and r["replies"] == 1
     st = state.load(p, "tok")
     assert st["offset"] == 8 and st["subs"]["9"]["group"] == "3.2"
+
+
+def test_commands_match_menu_and_description():
+    from src.bot.run import handle, HELP, WELCOME
+    st = {"subs": {}, "offset": 0}
+    now = utc("2026-12-16T10:00")
+    r = handle("/start", "1", st, set(SCHED), now, FC, SCHED)
+    assert r[0]["text"] == WELCOME and "30 хв" in WELCOME and "не зберігаю" in WELCOME
+    for cmd in ("/status", "/help", "/stop"):
+        assert cmd in HELP                                   # усе, що є в меню BotFather
+    assert handle("/help", "1", st, set(SCHED), now, FC, SCHED)[0]["text"] == HELP
+    assert "/help@kyiv_power_bot" and handle("/help@kyiv_power_bot", "1", st, set(SCHED), now, FC, SCHED)[0]["text"] == HELP
+    handle("3.2", "1", st, set(SCHED), now, FC, SCHED)
+    again = handle("/start", "1", st, set(SCHED), now, FC, SCHED)[0]["text"]
+    assert "чергу 3.2" in again and again != WELCOME          # повторний /start не вітається наново
+    assert handle("/stop", "1", st, set(SCHED), now, FC, SCHED) and "1" not in st["subs"]

@@ -235,6 +235,7 @@
         $("tg-top").hidden = false;
         $("tg-top").href = "https://t.me/" + encodeURIComponent(bot) + "?start=g" + g.name.replace(".", "_");
         $("tg-top-name").textContent = "@" + bot;
+        $("tg-name").textContent = "@" + bot;
         $("tg-top-go").textContent = "Черга " + g.name + " →";
         // Без застосунку Telegram посилання t.me веде на tg://, і браузер пише «недійсна адреса».
         // Веб-версія Telegram відкриває того самого бота з тією ж чергою просто в браузері.

@@ -109,12 +109,20 @@ def day_message(group: str, target: str, off: list[list[int]] | None, fc: dict, 
     return "\n".join(lines)
 
 
-WELCOME = ("Привіт! Я надсилатиму прогноз відключень для вашої черги ввечері напередодні "
-           "і нагадування приблизно за 30 хв до відключення за графіком.\n\n"
+WELCOME = ("Привіт! Я допомагаю планувати день під відключення світла в Києві:\n"
+           "• увечері — графік вашої черги на завтра й вікна зі світлом;\n"
+           "• наш прогноз, чи вимикатимуть понад графік;\n"
+           "• нагадування приблизно за 30 хв до відключення.\n\n"
            "Надішліть <b>номер черги</b> (наприклад, <code>3.2</code>) або <b>адресу</b> "
            "(наприклад, <code>Хрещатик 1</code>) — я знайду чергу за даними YASNO.\n\n"
-           "Адресу не зберігаю — лише номер черги.\n\n"
-           "/status — графік і прогноз зараз · /stop — відписатися")
+           "Адресу не зберігаю — лише номер черги. Неофіційний прогноз.")
+HELP = ("<b>Що я вмію</b>\n"
+        "• Надішліть номер черги (<code>3.2</code>) або адресу (<code>Хрещатик 1</code>) — підпишу на сповіщення.\n"
+        "• Щоб змінити чергу, просто надішліть нову.\n\n"
+        "/status — графік і прогноз зараз\n"
+        "/help — ця довідка\n"
+        "/stop — відписатися від сповіщень\n\n"
+        f'<a href="{SITE}">Сайт</a>: прогноз на тиждень, карта пунктів незламності, точність прогнозу.')
 
 
 # ---------- обробка повідомлень ----------
@@ -128,7 +136,13 @@ def handle(text: str, chat: str, st: dict, groups: set[str], now: datetime, fc: 
     deep = re.match(r"^/start\s+g(\d{1,2})_(\d)$", t)
     if deep and (not groups or f"{int(deep.group(1))}.{deep.group(2)}" in groups):
         return [{"text": WELCOME.split("\n\n")[0]}] + subscribe(chat, f"{int(deep.group(1))}.{deep.group(2)}", st, now, fc, sched)
-    if t.startswith("/start") or t.startswith("/help"):
+    if t.startswith("/help"):
+        return [{"text": HELP}]
+    if t.startswith("/start"):
+        sub = subs.get(chat)
+        if sub:   # уже підписані — нагадуємо чергу, а не вітаємось наново
+            return [{"text": f"Ви підписані на <b>чергу {sub['group']}</b>. Щоб змінити — надішліть нову чергу чи адресу.\n\n"
+                             "/status — графік і прогноз зараз · /help — що я вмію"}]
         return [{"text": WELCOME}]
     if t.startswith("/stop"):
         subs.pop(chat, None)
@@ -168,7 +182,7 @@ def subscribe(chat: str, g: str, st: dict, now: datetime, fc: dict, sched: dict,
     sent = {"evening": target, "evening_hash": digest(sched.get(g, {}).get(target))} if target else {}
     st["subs"][chat] = {"group": g, "since": now.isoformat(timespec="minutes"), "sent": sent}
     head = (f"За адресою {found} — <b>черга {g}</b>.\n" if found else f"Черга <b>{g}</b> збережена.\n")
-    return [{"text": head + "Надсилатиму прогноз увечері й нагадування перед відключеннями. /stop — відписатися.",
+    return [{"text": head + "Надсилатиму прогноз увечері й нагадування перед відключеннями.\n/status — зараз · /help — що я вмію · /stop — відписатися",
              "remove_keyboard": True}] + status(g, now, fc, sched)
 
 
