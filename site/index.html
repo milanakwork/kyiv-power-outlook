@@ -266,7 +266,14 @@
 </section>
 
 <section class="row" aria-label="Коротко">
-  <div class="card tile"><span class="muted small">Погода завтра</span><span class="num" id="weather">—</span><span class="muted small">Open-Meteo</span></div>
+  <div class="card tile wx">
+    <span class="muted small">Погода завтра</span>
+    <div class="wx-row" id="weather">
+      <div class="wx-part"><svg class="wx-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><span class="muted small">Вночі</span><span class="num" id="wx-night">—</span></div>
+      <div class="wx-part"><svg class="wx-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span class="muted small">Вдень</span><span class="num" id="wx-day">—</span></div>
+    </div>
+    <span class="muted small" id="wx-note">Open-Meteo</span>
+  </div>
   <div class="card tile"><span class="muted small">Наступне оновлення</span><span class="num" id="next">—</span><span class="muted small">Дані перевіряємо кожні 10 хвилин, сторінка оновлюється сама</span></div>
 </section>
 

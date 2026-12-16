@@ -488,7 +488,14 @@
 
   function renderWeather(w) {
     if (w.t_min == null) return;
-    $("weather").textContent = temp(w.t_min) + " … " + temp(w.t_max);
+    $("wx-night").textContent = temp(w.t_min);
+    $("wx-day").textContent = temp(w.t_max);
+    // мороз — головне, що в погоді впливає на мережу (модель теж зважає на нічний мінімум)
+    var t = Math.round(w.t_min);
+    var note = t <= -10 ? "Сильний мороз — мережа під більшим навантаженням" :
+      t <= -3 ? "Мороз — навантаження на мережу вище звичайного" :
+      t <= 3 ? "Близько нуля, без сильного морозу" : "Без морозу";
+    $("wx-note").textContent = note + " · Open\u2011Meteo";
   }
 
   // активний пункт меню під час прокрутки

@@ -96,6 +96,11 @@ def week_rows(days: list[dict]) -> str:
 
 def prerender(page: str, data: dict) -> str:
     f = data.get("forecast") or {}
+    w = data.get("weather") or {}
+    if w.get("t_min") is not None:   # плитка «Погода завтра»: вночі / вдень
+        t = lambda v: "0°" if round(v) == 0 else f"{'+' if v > 0 else '−'}{abs(round(v))}°"
+        page = _fill(page, "wx-night", t(w["t_min"]))
+        page = _fill(page, "wx-day", t(w["t_max"]))
     if f.get("level"):
         wd, dm = _day(f["target_date"])
         page = _fill(page, "tomorrow-title", f"Що буде завтра, {wd}, {dm}")
