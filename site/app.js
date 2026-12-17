@@ -482,7 +482,7 @@
     if (useModel) { f = mc.model; i = mc.inertia; from = fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }); to = fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" }); }
     $("track-empty").hidden = false;
     $("track-empty").textContent = (live && live.checked
-      ? "Наживо ми перевіряємо прогнози з 15 грудня 2026 року — поки перевірено " + live.checked + " " + plural(live.checked, "день", "дні", "днів") + "; такі дні позначені рискою внизу клітинки. Решта календаря — перевірка на історії"
+      ? "Наживо ми перевіряємо прогнози з 15 грудня 2026 року — поки перевірено " + live.checked + " " + plural(live.checked, "день", "дні", "днів") + "; такі дні позначені точкою-кільцем. Решта календаря — перевірка на історії"
       : "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії") + ": як " + (useModel ? "навчена модель" : "формула") + " спрацювала б " + from + " – " + to + ", якби працювала тоді й бачила лише те, що було відомо напередодні.";
     var dm = function (iso) { return fmt(iso + "T12:00:00Z", { day: "numeric", month: "long" }); };
     var items = pool.slice(-90).map(function (d) {
