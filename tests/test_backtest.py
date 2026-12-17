@@ -57,8 +57,8 @@ def test_provisional_labels_do_not_override_verified(tmp_path):
     ])
     assert t.apply(conn, "2026-11-03", "2026-11-06") == {"emergency": 2, "schedule": 1}
     got = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT date, emergency_flag, source FROM outcomes")}
-    assert got == {"2026-11-03": (1, "ukrenergo_rule_v1"), "2026-11-04": (0, "manual"),
-                   "2026-11-05": (0, "ukrenergo_rule_v1")}  # 6-го дописів не було — невідомо
+    assert got == {"2026-11-03": (1, "ukrenergo_rule_v2"), "2026-11-04": (0, "manual"),
+                   "2026-11-05": (0, "ukrenergo_rule_v2")}  # 6-го дописів не було — невідомо
 
 
 def test_forecast_uses_trained_model_when_given(tmp_path):

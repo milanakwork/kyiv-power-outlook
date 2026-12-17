@@ -35,3 +35,14 @@ def test_candidates_include_next_day(tmp_path):
     path = tmp_path / "r.csv"
     t.write_review(rows, path)
     assert "https://t.me/Ukrenergo/1" in path.read_text(encoding="utf-8-sig")
+
+
+def test_mass_blackout_counts_as_emergency():
+    """Масштабне знеструмлення Києва після атаки — теж «понад графік», хоч слова «аварійні» немає."""
+    assert t.kind("Внаслідок цього у кількох районах столиці відбулось масштабне знеструмлення споживачів.") == "blackout"
+    s1 = "Відбулось знеструмлення кількох елементів мережі, що живлять частину м. Київ та Київської області."
+    s2 = "Внаслідок цього – значна частина споживачів у регіоні наразі знеструмлена."
+    assert t.kind(s1) is None and t.kind(s1, s2) == "blackout"
+    # локальні знеструмлення й область без міста — ні
+    assert t.kind("Знеструмлена частина споживачів у м. Києві.") is None
+    assert t.kind("На Київщині відбулось масштабне знеструмлення споживачів.") is None

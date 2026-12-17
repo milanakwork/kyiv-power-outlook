@@ -4,8 +4,10 @@
 окремо повідомляє, коли «у Києві застосовані аварійні відключення» і коли їх
 «скасовано».
 
-Правило ukrenergo_rule_v1 (ПОПЕРЕДНІ мітки, доки людина не перевірить таблицю):
+Правило ukrenergo_rule_v2 (ПОПЕРЕДНІ мітки, доки людина не перевірить таблицю):
 - у день є допис про аварійні в Києві (або про їх скасування — отже, зранку вони діяли) → 1;
+- або про масштабне знеструмлення районів Києва після атаки (v2: v1 такі дні пропускало,
+  бо в тексті немає слова «аварійні», хоча світла не було понад графік) → 1;
 - у день Укренерго щось публікував, але про аварійні в Києві нічого → 0
   (ПРИПУЩЕННЯ: про екстрені в столиці Укренерго повідомляє завжди);
 - у день дописів не було → невідомо, день пропускаємо.
@@ -33,14 +35,26 @@ KYIV_TZ = ZoneInfo("Europe/Kyiv")
 SOURCES = {"Ukrenergo": "Укренерго", "KyivCityOfficial": "КМДА"}
 
 
-def kind(sentence: str) -> str | None:
-    """'emergency' — оголосили аварійні в Києві; 'end' — скасували / повернулися до графіків."""
+# «масштабне знеструмлення», «значна частина споживачів … знеструмлена» — не локальна аварія
+MASS_OFF = re.compile(
+    r"масштабн\w*\s+(?:\w+\s+){0,2}?знеструмлен\w*"
+    r"|значн\w*\s+частин\w*\s+(?:\w+\s+){0,4}?знеструмлен\w*"
+    r"|знеструмлен\w*\s+(?:\w+\s+){0,3}?значн\w*\s+частин\w*", re.I)
+OFF = re.compile(r"знеструмл\w*", re.I)
+
+
+def kind(sentence: str, following: str = "") -> str | None:
+    """'emergency' — оголосили аварійні в Києві; 'end' — скасували / повернулися до графіків;
+    'blackout' — масштабне знеструмлення в Києві після атаки. following — наступне речення:
+    Укренерго часто пише «…живлення частини м. Київ. Внаслідок цього значна частина споживачів знеструмлена»."""
     if not (KYIV_CITY.search(sentence) and KYIV.search(sentence)):
         return None
     if EMERGENCY.search(sentence) and (CANCEL.search(sentence) or RETURN_RE.search(sentence)):
         return "end"
     if EMERGENCY.search(sentence):
         return "emergency"
+    if OFF.search(sentence) and MASS_OFF.search(sentence + " " + following):
+        return "blackout"
     return None
 
 
@@ -55,8 +69,9 @@ def candidates(conn: sqlite3.Connection, since: str, until: str | None = None) -
         d = datetime.fromisoformat(posted.replace("Z", "+00:00")).astimezone(KYIV_TZ)
         if until and d.date().isoformat() > until:
             continue
-        for s in sentences(text):
-            k = kind(s)
+        ss = sentences(text)
+        for i, s in enumerate(ss):
+            k = kind(s, ss[i + 1] if i + 1 < len(ss) else "")
             if k:
                 hits.setdefault(d.date().isoformat(), []).append({
                     "kind": k, "time": d.strftime("%H:%M"), "quote": " ".join(s.split())[:300],
@@ -68,13 +83,13 @@ def candidates(conn: sqlite3.Connection, since: str, until: str | None = None) -
     for d in sorted(days):
         h = hits.get(d, [])
         kinds = {x["kind"] for x in h}
-        rule = ("екстрені" if "emergency" in kinds and "end" not in kinds else
+        rule = ("екстрені" if kinds & {"emergency", "blackout"} and "end" not in kinds else
                 "кінець епізоду" if "end" in kinds else "немає згадок")
         out.append({"date": d, "rule": rule, "hits": h})
     return out
 
 
-RULE_VERSION = "ukrenergo_rule_v1"
+RULE_VERSION = "ukrenergo_rule_v2"
 
 
 def apply(conn: sqlite3.Connection, since: str, until: str) -> dict:
