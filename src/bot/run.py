@@ -186,7 +186,12 @@ def handle(text: str, chat: str, st: dict, groups: set[str], now: datetime, fc: 
 def subscribe(chat: str, g: str, st: dict, now: datetime, fc: dict, sched: dict, found: str | None = None) -> list[dict]:
     target = (fc or {}).get("target_date")
     # Прогноз на завтра вже йде у відповіді нижче — увечері не дублюємо його
-    sent = {"evening": target, "evening_hash": digest(sched.get(g, {}).get(target))} if target else {}
+    # Нижче у відповіді — сьогодні й завтра: запам'ятовуємо, що людина бачила, щоб не дублювати
+    # і щоб надіслати графік, щойно YASNO його опублікує чи змінить
+    today = now.astimezone(KYIV).date().isoformat()
+    sent = {"days": {today: digest(sched.get(g, {}).get(today))}}
+    if target and target != today:
+        sent["days"][target] = digest(sched.get(g, {}).get(target))
     st["subs"][chat] = {"group": g, "since": now.isoformat(timespec="minutes"), "sent": sent}
     head = (f"За адресою {found} — <b>черга {g}</b>.\n" if found else f"Черга <b>{g}</b> збережена.\n")
     return [{"text": head + "Надсилатиму прогноз увечері й нагадування перед відключеннями.\n/status — зараз · /help — що я вмію · /stop — відписатися",
@@ -227,30 +232,48 @@ def notifications(st: dict, now: datetime, fc: dict, sched: dict) -> list[tuple[
     loc = now.astimezone(KYIV)
     target = (fc or {}).get("target_date")
     out = []
+    today = loc.date().isoformat()
+    night = loc.hour >= 22 or loc.hour < 7   # тихі години: без звуку
     for chat, sub in st["subs"].items():
         g, sent = sub["group"], sub.setdefault("sent", {})
         days = sched.get(g, {})
-        # 1) Вечірній прогноз на завтра (12:00–23:00): щойно є графік, або о 21:00 — без нього
-        if target and target > loc.date().isoformat() and 12 <= loc.hour < 23:
+        # told: {дата: відбиток графіка, який людина вже бачила} (digest(None) — «графіка ще немає,
+        # надішлю, щойно з'явиться»). Старий формат стану — лише evening/evening_hash для завтра.
+        told = sent.setdefault("days", {})
+        if sent.get("evening") and sent.get("evening_hash") and sent["evening"] not in told:
+            told[sent["evening"]] = sent["evening_hash"]
+        # 1) Вечірній прогноз на завтра (з 12:00): щойно є графік, або о 21:00 — без нього
+        if target and target > today and loc.hour >= 12:
             off = days.get(target)
-            if sent.get("evening") != target and (off is not None or loc.hour >= 21):
-                out.append((chat, {"text": day_message(g, target, off, fc, "Завтра")}))
-                sent["evening"], sent["evening_hash"] = target, digest(off)
-            elif sent.get("evening") == target and off is not None and sent.get("evening_hash") != digest(off):
+            if target not in told and (off is not None or loc.hour >= 21):
+                out.append((chat, {"text": day_message(g, target, off, fc, "Завтра"), "silent": night}))
+                told[target] = digest(off)
+            elif target in told and off is not None and told[target] != digest(off):
                 # графік з'явився після вечірнього повідомлення без нього — або YASNO його змінило
-                head = "Завтра" if sent.get("evening_hash") == digest(None) else "Графік змінився · завтра"
-                out.append((chat, {"text": day_message(g, target, off, fc, head)}))
-                sent["evening_hash"] = digest(off)
+                head = "Завтра" if told[target] == digest(None) else "Графік змінився · завтра"
+                out.append((chat, {"text": day_message(g, target, off, fc, head), "silent": night}))
+                told[target] = digest(off)
+        # 2) Сьогодні: YASNO часто публікує графік уже після опівночі. Обіцяли «надішлю, щойно
+        #    з'явиться» — надсилаємо й тоді, коли «завтра» вже стало «сьогодні»; так само — зміни.
+        off = days.get(today)
+        if today in told and off is not None and told[today] != digest(off):
+            head = "Сьогодні" if told[today] == digest(None) else "Графік змінився · сьогодні"
+            out.append((chat, {"text": day_message(g, today, off, fc if (fc or {}).get("target_date") == today else {},
+                                                   head, after=loc.hour * 60 + loc.minute), "silent": night}))
+            told[today] = digest(off)
+        yday = (loc.date() - timedelta(days=1)).isoformat()
+        sent["days"] = {d: h for d, h in told.items() if d >= yday}
+        sent.pop("evening", None), sent.pop("evening_hash", None)
         # 2) Нагадування перед відключенням
         reminded = sent.setdefault("remind", [])
         for a, b in outages(days):
             mins = (a - now).total_seconds() / 60
             key = a.isoformat(timespec="minutes")
             if 0 < mins <= REMIND_MIN and key not in reminded:
-                night = a.hour >= 22 or a.hour < 7   # тихі години: без звуку
+                quiet = a.hour >= 22 or a.hour < 7   # тихі години: без звуку
                 out.append((chat, {"text": f"⏰ О {a:%H:%M} (через {round(mins)} хв) вимкнуть світло за графіком — "
                                            f"до {b:%H:%M}" + (" наступного дня" if b.date() != a.date() else "") +
-                                           f". Черга {g}. Встигніть зарядитися.", "silent": night}))
+                                           f". Черга {g}. Встигніть зарядитися.", "silent": quiet}))
                 reminded.append(key)
         sent["remind"] = [k for k in reminded if k >= (loc - timedelta(days=2)).isoformat(timespec="minutes")]
     return out

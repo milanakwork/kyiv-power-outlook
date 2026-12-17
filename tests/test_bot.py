@@ -216,3 +216,29 @@ def test_house_needs_exact_match(monkeypatch):
     assert "group" not in r and r["choices"] == ["просп. Оболонський, 11А"]
     monkeypatch.setattr(address, "houses", lambda sid, q: [{"id": 7, "value": "1А"}])
     assert address.lookup("Оболонський 1а")["group"] == "7.1"
+
+
+def test_schedule_published_after_midnight_is_still_delivered():
+    """Випадок 16→17.12: підписка вдень, графік на завтра YASNO дало лише о 00:15.
+    Бот пообіцяв «надішлю, щойно з'явиться» — і має надіслати, хоч «завтра» вже стало «сьогодні»."""
+    st = {"offset": 0, "subs": {}}
+    no_tomorrow = {"3.2": {"2026-12-16": SCHED["3.2"]["2026-12-16"]}}
+    r = handle("3.2", "9", st, GROUPS, utc("2026-12-16T13:19"), FC, no_tomorrow)
+    assert "надішлю, щойно з'явиться" in r[-1]["text"]
+    assert notifications(st, utc("2026-12-16T21:05"), FC, no_tomorrow) == []   # «завтра без графіка» вже було
+    fc_next = {"target_date": "2026-12-18", "level": "low", "probability": 0.03}
+    late = {"3.2": {"2026-12-17": [[420, 750], [960, 1320]]}}
+    n = notifications(st, utc("2026-12-17T00:15"), fc_next, late)
+    assert len(n) == 1 and "Сьогодні" in n[0][1]["text"] and "07:00–12:30" in n[0][1]["text"] and n[0][1]["silent"]
+    assert notifications(st, utc("2026-12-17T00:25"), fc_next, late) == []      # без дублів
+    changed = {"3.2": {"2026-12-17": [[420, 780], [960, 1320]]}}
+    n = notifications(st, utc("2026-12-17T09:00"), fc_next, changed)
+    assert len(n) == 1 and "Графік змінився · сьогодні" in n[0][1]["text"] and not n[0][1]["silent"]
+
+
+def test_old_state_format_is_migrated():
+    """Стан живого підписника в старому форматі (evening/evening_hash) не губить обіцянку."""
+    st = {"offset": 0, "subs": {"1": {"group": "3.2", "sent": {"evening": "2026-12-17", "evening_hash": digest(None)}}}}
+    fc_next = {"target_date": "2026-12-18", "level": "low", "probability": 0.03}
+    n = notifications(st, utc("2026-12-17T13:40"), fc_next, SCHED)
+    assert len(n) == 1 and n[0][1]["text"].startswith("<b>Сьогодні") and "evening" not in st["subs"]["1"]["sent"]
