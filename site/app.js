@@ -484,8 +484,8 @@
     if (useModel) { f = mc.model; i = mc.inertia; from = fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }); to = fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" }); }
     $("track-empty").hidden = false;
     $("track-empty").textContent = (live && live.checked
-      ? "Наживо ми перевіряємо прогнози з 15 грудня 2026 року — поки перевірено " + live.checked + " " + plural(live.checked, "день", "дні", "днів") + "; такі дні позначені точкою-кільцем. Решта календаря — перевірка на історії"
-      : "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії") + ": як " + (useModel ? "навчена модель" : "формула") + " спрацювала б у кожен із цих днів, якби працювала тоді й бачила лише те, що було відомо напередодні ввечері.";
+      ? "Дні з кільцем — живі прогнози (з 15 грудня перевірено " + live.checked + " " + plural(live.checked, "день", "дні", "днів") + "). Решта — перевірка на історії"
+      : "Живих перевірених днів ще немає. Календар — перевірка на історії") + ": як " + (useModel ? "модель" : "формула") + " спрацювала б, знаючи лише те, що було відомо напередодні ввечері.";
     var dm = function (iso) { return fmt(iso + "T12:00:00Z", { day: "numeric", month: "long" }); };
     var items = pool.slice(-90).map(function (d) {
       var p = d[key], lv = lvl(p);
@@ -528,27 +528,27 @@
     var N = items.length, Nw = N + " " + plural(N, "день", "дні", "днів");
     $("days-sum").textContent = "За ці " + Nw + ": світло вимикали понад графік " + ev.length + " " + plural(ev.length, "день", "дні", "днів") +
       ", " + who + " попередила напередодні про " + hit.length + "; даремних тривог — " + fa.length + ".";
-    $("days-legend").innerHTML = '<span class="muted small">Клітинка — день, стовпчик — тиждень. Колір — прогноз ' + (useModel ? "моделі" : "формули") + ' напередодні ввечері, крапка — що сталося насправді. Наведіть або торкніться дня, щоб побачити подробиці.</span><span class="cal-legend">' + CAL_LEGEND + '</span><span class="muted small">Мітки днів: січень–лютий — зведення Міненерго, перевірені вручну; далі — попередні, з повідомлень Укренерго про аварійні відключення чи масштабні знеструмлення в Києві; з 15 грудня — наш власний збір.</span>';
+    $("days-legend").innerHTML = '<span class="muted small">Колір — прогноз напередодні ввечері, крапка — що сталося насправді. Торкніться дня, щоб побачити подробиці.</span><span class="cal-legend">' + CAL_LEGEND + '</span>';
     $("t-caught").textContent = hit.length + " з " + ev.length;
-    $("t-caught-sub").textContent = "За останні " + Nw + " світло вимикали понад графік " + ev.length + " " + plural(ev.length, "день", "дні", "днів") + "; про " + hit.length + " " + who + " попередила напередодні." +
-      (firsts.length ? " Перших днів серій — " + firsts.length + ", з них передбачено " + firstHit + ": удари по енергосистемі стаються раптово, напередодні ввечері про них ще нічого не відомо." : "");
+    $("t-caught-sub").textContent = "Днів з відключеннями понад графік за " + Nw + "." +
+      (firsts.length ? " Перші дні серій: передбачено " + firstHit + " з " + firsts.length + " — удари стаються раптово." : "");
     $("t-false").textContent = fa.length + " " + plural(fa.length, "день", "дні", "днів");
-    $("t-false-sub").textContent = "Попереджали (середній чи високий ризик), а світло вимикали лише за графіком. Здебільшого це перший спокійний день після серії: модель ще чекає продовження.";
+    $("t-false-sub").textContent = "Попереджали, а вимикали лише за графіком — здебільшого це перший спокійний день після серії.";
     // різниця менша за 10% — у межах випадковості на кількох серіях
     var better = bM < bI * 0.9, worse = bM > bI * 1.1;
     $("t-base").textContent = better ? "Так" : worse ? "Поки ні" : "Майже так само";
-    $("t-base-sub").textContent = "На цих же днях правило «завтра як сьогодні» впіймало б " + iCaught + " з " + iEv + " і помилилося б " + iFa + " " + plural(iFa, "раз", "рази", "разів") +
-      ". Модель " + (better ? "точніша в імовірностях" : worse ? "поки менш точна в імовірностях" : "майже так само точна в імовірностях, бо обидві бачать лише те, що серія вже почалася") + ": помилка (Brier) " + bM.toFixed(3).replace(".", ",") + " проти " + bI.toFixed(3).replace(".", ",") + ".";
+    $("t-base-sub").textContent = "Правило «завтра як сьогодні» на цих днях: " + iCaught + " з " + iEv + ", даремних — " + iFa + ". Помилка ймовірності (Brier): модель " + bM.toFixed(3).replace(".", ",") + ", правило " + bI.toFixed(3).replace(".", ",") + " — менше краще.";
     if (mc && mc.n) {
       var row = function (name, m, note) {
         return "<tr><th scope=\"row\">" + name + (note ? '<span class="muted small"> ' + note + "</span>" : "") + "</th><td>" + m.caught + " з " + m.events + "</td><td>" + m.false_alarms + "</td><td>" + m.starts_caught + " з " + m.starts + "</td><td>" + String(m.brier).replace(".", ",") + "</td></tr>";
       };
       $("compare").hidden = false;
-      $("compare").innerHTML = '<h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3>" +
+      var prevCmp = $("compare").querySelector("details.cmp");   // автооновлення не згортає й не розгортає таблицю саме
+      $("compare").innerHTML = '<details class="cmp"' + ((prevCmp ? prevCmp.open : matchMedia("(min-width: 641px)").matches) ? " open" : "") + '><summary><h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3></summary>" +
         '<p class="tbl-hint">Таблицю можна гортати вбік →</p><div class="tbl"><table><thead><tr><th></th><th>Попередили вчасно</th><th>Даремні тривоги</th><th>Перші дні епізодів</th><th>Помилка ймовірності (Brier)</th></tr></thead><tbody>' +
         row("«Завтра як сьогодні»", mc.inertia) + row("Формула", mc.formula, "(для порівняння)") + row("Навчена модель", mc.model, "(зараз на сайті)") +
         "</tbody></table></div>" +
-        '<p class="muted small">Головне: перший день епізоду — найцінніший і найважчий. Інерція його не бачить ніколи; формула ловить частину, але ціною багатьох даремних тривог; навчена модель точніша за інерцію в імовірностях (менша помилка Brier) завдяки історії відключень і морозу, але перших днів епізодів теж не передбачає. Тож гіпотезу «зовнішні сигнали попереджають про початок епізоду заздалегідь» на цих даних не підтверджено. Мітки після лютого — попередні, з повідомлень Укренерго, і чекають ручної перевірки.</p>';
+        '<p class="muted small">Головне: перший день епізоду — найцінніший і найважчий. Інерція його не бачить ніколи; формула ловить частину, але ціною багатьох даремних тривог; навчена модель точніша за інерцію в імовірностях (менша помилка Brier) завдяки історії відключень і морозу, але перших днів епізодів теж не передбачає. Тож гіпотезу «зовнішні сигнали попереджають про початок епізоду заздалегідь» на цих даних не підтверджено. Мітки після лютого — попередні, з повідомлень Укренерго, і чекають ручної перевірки.</p></details>';
     }
     var eps = b.days.filter(function (d) { return d.start && (!useModel || d.date >= mc.period[0]); }).length;
     $("nerd").textContent = "Бектест walk-forward, " + b.n + " " + plural(b.n, "день", "дні", "днів") + " (" + b.period[0] + " – " + b.period[1] + "): на кожен день модель вчиться лише на тому, що було відомо до вечора напередодні. " +
@@ -746,9 +746,20 @@
       if (fresh) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
     });
   }
+  var SITE_VER = (function () { var sc = document.querySelector('script[src*="app.js?v="]'); return sc ? sc.src.split("v=")[1] : null; })();
   function refresh() {
     fetch("data.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d || d.generated_at === lastGen) return;
+      if (!d) return;
+      // Вийшла нова версія сайту (дизайн, логіка) — довго відкрита вкладка інакше лишалася б на старій
+      // Pages кешує сторінку до 10 хв: на одну нову версію перезавантажуємося лише раз, без циклу
+      if (d.site_version && SITE_VER && d.site_version !== SITE_VER) {
+        var tried; try { tried = sessionStorage.getItem("kpo-reload"); } catch (e) {}
+        if (tried !== d.site_version) {
+          try { sessionStorage.setItem("kpo-reload", d.site_version); } catch (e) {}
+          location.reload(); return;
+        }
+      }
+      if (d.generated_at === lastGen) return;
       lastGen = d.generated_at;
       renderAll(d);
       stamps(true);

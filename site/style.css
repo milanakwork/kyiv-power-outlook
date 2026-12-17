@@ -339,12 +339,7 @@ button.cal-c.sel { transform: scale(1.14); z-index: 2; box-shadow: 0 0 0 2px var
   border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
 .cal-c.live.v-hit::after, .cal-c.live.v-miss::after { width: 52%; max-width: 22px; }
 .cal-lg .cal-c.live::after { width: 8px; box-shadow: inset 0 0 0 1.5px var(--ink); }
-/* у дрібній клітинці (телефон) кільце 30% зливалося в суцільну точку — і живий день виглядав
-   як «вимикали понад графік»; робимо кільце більшим і тоншим, щоб середина лишалась порожньою */
-@media (max-width: 600px) {
-  .cal-c.live::after { width: 62%; max-width: none; box-shadow: inset 0 0 0 1.5px var(--ink); }
-  .cal-c.live.v-hit::after, .cal-c.live.v-miss::after { width: 86%; }
-}
+
 .cal-c.miss, .cal-c.v-miss { box-shadow: inset 0 0 0 2.5px var(--ink); }
 button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px var(--card, #fff), 0 0 0 4px var(--ink); }
 .cal-dot { width: 30%; max-width: 12px; aspect-ratio: 1; border-radius: 50%; background: var(--ink); }
@@ -518,3 +513,40 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 /* ---------- погода завтра ---------- */
 .wx-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
 .wx-w { font: 500 14px/1 Inter, system-ui, sans-serif; letter-spacing: 0; color: var(--grey); margin-right: 18px; }
+
+/* порівняння підходів — розгортний блок (на телефоні згорнутий) */
+.cmp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.cmp > summary::-webkit-details-marker { display: none; }
+.cmp > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg); transition: transform .2s; }
+.cmp[open] > summary::after { transform: rotate(-135deg); }
+.cmp[open] > summary { margin-bottom: 10px; }
+
+/* «Точність» на телефоні: менше, тихіше, компактніше */
+@media (max-width: 640px) {
+  .cal-dot { width: 5px; max-width: 5px; }
+  .cal-c.miss, .cal-c.v-miss { box-shadow: inset 0 0 0 1.5px var(--ink); }
+  button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 2px var(--card, #fff), 0 0 0 3px var(--ink); }
+  button.cal-c.sel { transform: none; box-shadow: 0 0 0 2px var(--card, #fff), 0 0 0 3px var(--ink); }
+  /* кільце — тонке й порожнє всередині, щоб не плутати з крапкою «вимикали» */
+  .cal-c.live::after { width: 9px; max-width: none; box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .cal-c.live.v-hit::after, .cal-c.live.v-miss::after { width: 13px; }
+  .cal-lg .cal-c { width: 13px; height: 13px; }
+  .cal-lg .cal-c.live::after { width: 7px; }
+  .cal-legend { gap: 6px 12px; font-size: 12px; }
+  .days-legend .muted.small { font-size: 12px; }
+  .cal-card { padding: 14px 16px; gap: 8px; border-radius: 16px; }
+  .cc-verdict { font-size: 17px; gap: 8px; }
+  .cc-ic { width: 11px; height: 11px; }
+  .cc-d { font-size: 13px; line-height: 1.4; }
+  .cc-row { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 8px; }
+  .cc-row b { font-size: 14px; text-align: right; }
+  .cc-scale { display: none; }
+  .empty { padding: 12px 14px; font-size: 13px; line-height: 1.45; }
+  #accuracy .row.tight { gap: 8px; }
+  #accuracy .box { padding: 14px 16px; border-radius: 16px; }
+  #accuracy .box .num { font-size: 22px; margin: 2px 0 4px; }
+  #accuracy .box .muted { font-size: 13px; }
+  .learn { padding: 16px 18px; gap: 12px; }
+  #days-sum { font-size: 14px; font-weight: 500; }
+  #days-title { font-size: 15px; }
+}

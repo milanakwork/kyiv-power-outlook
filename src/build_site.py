@@ -141,6 +141,7 @@ def build(out: Path, save: bool) -> dict:
         page = page.replace(f'"{f}"', f'"{f}?v={ver}"')
     page = prerender(page, data)   # головне — одразу в HTML, для тих, хто без скриптів
     (out / "index.html").write_text(page, encoding="utf-8")
+    data["site_version"] = ver   # сторінка порівнює з власною й перезавантажується, коли вийшла нова версія
     payload = json.dumps(data, ensure_ascii=False, indent=1)
     (out / "data.json").write_text(payload, encoding="utf-8")
     # Та сама копія як скрипт: сторінка працює, навіть якщо відкрити файл з диска.
