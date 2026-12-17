@@ -131,6 +131,18 @@ def test_emergency_outcome_and_track_record(conn):
     assert t["checked"] == 1 and t["events"] == 1 and t["caught"] == 1
     assert t["inertia_caught"] == 0  # учора екстрених не було
     assert t["collected_days"] == 2
+    assert t["upcoming"] == []   # на 16–17.12 прогнозів немає
+
+    # сьогодні: лише прогноз, зроблений до початку дня; завтра — останній наявний
+    conn.execute("INSERT INTO forecasts (issued_at, target_date, risk_level, probability, model_version)"
+                 " VALUES ('2026-12-15T20:00:00Z', '2026-12-16', 'low', 0.04, 'x')")
+    conn.execute("INSERT INTO forecasts (issued_at, target_date, risk_level, probability, model_version)"
+                 " VALUES ('2026-12-16T09:00:00Z', '2026-12-16', 'high', 0.9, 'x')")
+    conn.execute("INSERT INTO forecasts (issued_at, target_date, risk_level, probability, model_version)"
+                 " VALUES ('2026-12-16T09:00:00Z', '2026-12-17', 'medium', 0.3, 'x')")
+    up = model.track_record(conn, date(2026, 12, 16), days=3)["upcoming"]
+    assert [(u["date"], u["level"], u["pending"]) for u in up] == [
+        ("2026-12-16", "low", "today"), ("2026-12-17", "medium", "tomorrow")]
 
 
 # ---------- збирання сайту ----------

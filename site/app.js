@@ -385,14 +385,15 @@
       var V = VERDICT[x.v], pc = x.p === null || x.p === undefined ? null : Math.round(x.p * 100);
       card.style.setProperty("--vb", V.bg);
       card.innerHTML =
-        '<p class="cc-date">' + esc(fmt(date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" })) + "</p>" +
+        '<p class="cc-date">' + esc(fmt(date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" })) + (x.pending === "today" ? " · сьогодні" : x.pending === "tomorrow" ? " · завтра" : "") + "</p>" +
         '<p class="cc-verdict" style="color:' + V.c + '"><i class="cc-ic v-' + x.v + '"></i>' + V.t + "</p>" +
-        '<p class="cc-d">' + V.d + (x.start && x.actual ? " Це перший день серії — їх найважче передбачити." : "") + "</p>" +
-        '<div class="cc-row"><span>Прогноз напередодні</span><b style="color:' + (x.level ? LEVEL[x.level].text : "inherit") + '">' +
+        '<p class="cc-d">' + (x.pending === "today" ? "День ще триває — перевіримо прогноз завтра, коли стане відомо, чи вимикали світло понад графік." :
+                              x.pending === "tomorrow" ? "Цей день ще не настав. Прогноз оновлюється до опівночі, а перевіримо його, щойно день мине." : V.d) + (x.start && x.actual ? " Це перший день серії — їх найважче передбачити." : "") + "</p>" +
+        '<div class="cc-row"><span>' + (x.pending === "tomorrow" ? "Прогноз зараз" : "Прогноз напередодні") + '</span><b style="color:' + (x.level ? LEVEL[x.level].text : "inherit") + '">' +
           (x.level ? LEVEL[x.level].label : "—") + (pc !== null ? " · " + pc + "%" : "") + "</b></div>" +
         (pc !== null ? '<div class="cc-scale" aria-hidden="true"><i style="left:' + Math.min(100, Math.max(0, pc)) + '%"></i></div>' : "") +
-        '<div class="cc-row"><span>Що було насправді</span><b>' + (x.actual === true ? "Відключення понад графік" : x.actual === false ? "Лише за графіком" : "Ще невідомо") + "</b></div>" +
-        '<div class="cc-row"><span>Звідки прогноз</span><b>' + (x.live ? "Живий — збережений напередодні" : "Перевірка на історії") + "</b></div>" +
+        '<div class="cc-row"><span>Що було насправді</span><b>' + (x.actual === true ? "Відключення понад графік" : x.actual === false ? "Лише за графіком" : x.pending === "tomorrow" ? "День ще не настав" : "Ще невідомо") + "</b></div>" +
+        '<div class="cc-row"><span>Звідки прогноз</span><b>' + (x.pending === "tomorrow" ? "Живий — оновлюється до опівночі" : x.live ? "Живий — збережений напередодні" : "Перевірка на історії") + "</b></div>" +
         (x.verified === false && x.actual !== null && x.actual !== undefined ? '<p class="cc-note">Мітка попередня — з повідомлень Укренерго, чекає ручної перевірки.</p>' : "");
     }
     function filter(f) {
@@ -439,8 +440,9 @@
   function renderTrack(t) {
     $("track-empty").hidden = true;
     var map = { low: LEVEL.low.bar, medium: LEVEL.medium.bar, high: LEVEL.high.bar };
-    mountCalendar($("days"), t.days.map(function (d) {
+    mountCalendar($("days"), t.days.concat(t.upcoming || []).map(function (d) {
       return { date: d.date, level: d.level, actual: d.actual === true ? true : d.actual === false ? false : null, p: d.probability,
+        live: !!d.level, pending: d.pending || null,
         label: fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + (d.level ? "прогноз " + LEVEL[d.level].lower : "прогнозу не було") + (d.actual === true ? ", були екстрені відключення" : d.actual === false ? ", лише за графіком" : "") };
     }), "прогноз");
     var pct = Math.min(100, Math.round(100 * t.collected_days / t.days_needed));
@@ -492,18 +494,18 @@
     });
     // Живі прогнози, збережені напередодні, замінюють історичну перевірку того ж дня
     var byDate = {}; items.forEach(function (x) { byDate[x.date] = x; });
-    var liveDays = (live && live.days || []).filter(function (d) { return d.level; });
+    var liveDays = (live && live.days || []).filter(function (d) { return d.level; }).concat(live && live.upcoming || []);
     liveDays.forEach(function (d) {
       var x = byDate[d.date];
       if (!x) { x = byDate[d.date] = { date: d.date, start: false, verified: true }; items.push(x); }
-      x.level = d.level; x.live = true;
+      x.level = d.level; x.live = true; x.pending = d.pending || null;
       x.p = d.probability === null || d.probability === undefined ? null : d.probability;
       x.actual = d.actual === true ? true : d.actual === false ? false : (d.actual === null ? null : x.actual);
       x.label = dm(d.date) + ": живий прогноз — " + LEVEL[d.level].lower + (x.p !== null ? " (" + Math.round(x.p * 100) + "%)" : "") +
-        (x.actual === true ? ", були екстрені відключення" : x.actual === false ? ", лише графіки" : ", результату ще немає");
+        (x.actual === true ? ", були екстрені відключення" : x.actual === false ? ", лише графіки" : x.pending === "tomorrow" ? ", день ще не настав" : ", результату ще немає");
     });
     items.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    var nLive = liveDays.filter(function (d) { return d.actual !== null && d.actual !== undefined; }).length;
+    var nLive = liveDays.length;
     $("days-title").textContent = nLive ? "Останні " + items.length + " " + plural(items.length, "день", "дні", "днів") + ": історія і живі прогнози"
                                         : "Перевірка на історії: останні " + items.length + " " + plural(items.length, "день", "дні", "днів");
     mountCalendar($("days"), items, who);

@@ -429,6 +429,21 @@ def track_record(conn: sqlite3.Connection, today: date, days: int = 30) -> dict:
             false_alarms += 1
     checked = sum(1 for x in out_days if x["level"] and x["actual"] is not None)
     collected = conn.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0]
-    return {"days": out_days, "checked": checked, "events": events, "caught": caught,
+    # Сьогодні й завтра: живий прогноз уже є, результату ще немає. У метрики не входять.
+    upcoming = []
+    for d in (today, today + timedelta(days=1)):
+        start, _ = day_bounds_utc(d)
+        f = conn.execute(
+            "SELECT risk_level, probability FROM forecasts WHERE target_date = ? AND issued_at < ?"
+            " ORDER BY issued_at DESC LIMIT 1",
+            (d.isoformat(), start.strftime("%Y-%m-%dT%H:%M:%SZ")),
+        ).fetchone()
+        if d > today:   # завтра ще не почалося — беремо останній прогноз, який є зараз
+            f = conn.execute("SELECT risk_level, probability FROM forecasts WHERE target_date = ?"
+                             " ORDER BY issued_at DESC LIMIT 1", (d.isoformat(),)).fetchone()
+        if f:
+            upcoming.append({"date": d.isoformat(), "level": f[0], "probability": f[1],
+                             "actual": None, "pending": "today" if d == today else "tomorrow"})
+    return {"days": out_days, "upcoming": upcoming, "checked": checked, "events": events, "caught": caught,
             "false_alarms": false_alarms, "inertia_caught": inertia_caught,
             "collected_days": collected, "days_needed": DAYS_NEEDED}
