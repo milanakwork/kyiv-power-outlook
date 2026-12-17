@@ -528,8 +528,8 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
   button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 2px var(--card, #fff), 0 0 0 3px var(--ink); }
   button.cal-c.sel { transform: none; box-shadow: 0 0 0 2px var(--card, #fff), 0 0 0 3px var(--ink); }
   /* кільце — тонке й порожнє всередині, щоб не плутати з крапкою «вимикали» */
-  .cal-c.live::after { width: 9px; max-width: none; box-shadow: inset 0 0 0 1.5px var(--ink); }
-  .cal-c.live.v-hit::after, .cal-c.live.v-miss::after { width: 13px; }
+  .cal-c.live::after { width: 7px; max-width: none; box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .cal-c.live.v-hit::after, .cal-c.live.v-miss::after { width: 11px; }
   .cal-lg .cal-c { width: 13px; height: 13px; }
   .cal-lg .cal-c.live::after { width: 7px; }
   .cal-legend { gap: 6px 12px; font-size: 12px; }
