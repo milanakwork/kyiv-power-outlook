@@ -497,7 +497,10 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 /* ---------- пошук черги за адресою ---------- */
 .addr { margin: 4px 0 18px; padding: 16px 18px; border-radius: 20px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
 .addr-row { display: flex; gap: 8px; }
-.addr input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 12px 16px; border-radius: 14px; border: 1.5px solid var(--track); background: #fff; color: var(--ink); }
+/* список підказок — на всю ширину рядка (поле + кнопка), а не лише поля */
+.addr-row { position: relative; }
+.addr-field { flex: 1; min-width: 0; }
+.addr input { width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: 16px; padding: 12px 16px; border-radius: 14px; border: 1.5px solid var(--track); background: #fff; color: var(--ink); }
 .addr input:focus { outline: none; border-color: var(--ink); }
 .addr button[type=submit] { font: inherit; font-weight: 600; padding: 12px 20px; border-radius: 14px; border: 0; background: var(--ink); color: #fff; cursor: pointer; }
 .addr button[type=submit]:disabled { opacity: .5; cursor: wait; }
@@ -550,3 +553,14 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
   #days-sum { font-size: 14px; font-weight: 500; }
   #days-title { font-size: 15px; }
 }
+
+/* підказки адрес під полем пошуку */
+.addr-sug { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; margin: 0; padding: 6px; list-style: none;
+  max-height: 320px; overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(22, 24, 29, .14), 0 0 0 1px rgba(22, 24, 29, .06); }
+.addr-sug[hidden] { display: none; }
+.addr-sug li { padding: 11px 12px; border-radius: 10px; font-size: 15px; line-height: 1.3; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.addr-sug li b { font-weight: 700; background: #EEF8C4; border-radius: 3px; }
+.addr-sug li .sg-street { color: var(--grey); }
+.addr-sug li:hover, .addr-sug li.on { background: var(--bg); }
+@media (max-width: 640px) { .addr-sug { max-height: 260px; } .addr-sug li { padding: 12px 10px; } }

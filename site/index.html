@@ -249,7 +249,11 @@
   <form class="addr" id="addr" hidden autocomplete="off">
     <label for="addr-q" class="strong">Знайти чергу за адресою</label>
     <div class="addr-row">
-      <input id="addr-q" type="text" placeholder="Наприклад: Хрещатик 1" maxlength="80" enterkeyhint="search" spellcheck="false">
+      <div class="addr-field">
+        <input id="addr-q" type="text" placeholder="Почніть вводити вулицю: Хрещатик" maxlength="80" enterkeyhint="search" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addr-sug">
+        <ul class="addr-sug" id="addr-sug" role="listbox" aria-label="Підказки адрес" hidden></ul>
+      </div>
       <button type="submit" id="addr-go">Знайти</button>
     </div>
     <p class="addr-out" id="addr-out" aria-live="polite"></p>

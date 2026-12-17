@@ -668,8 +668,120 @@
         b.onclick = function () { $("addr-q").value = b.textContent; form.requestSubmit ? form.requestSubmit() : form.onsubmit(); };
       });
     }
+    function finish(st, h) {   // вулиця й будинок відомі → черга
+      return get("group", { streetId: st.id, houseId: h.id }).then(function (g) {
+        if (!g || !g.group) return out("YASNO не повертає черги для цієї адреси.", "warn");
+        var name = g.group + "." + g.subgroup, sel = $("group"), has = [].some.call(sel.options, function (o) { return o.value === name; });
+        var addr = esc(st.value + ", " + h.value);
+        if (!has) return out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графіка для неї зараз немає в даних YASNO.", "ok");
+        sel.value = name;
+        sel.onchange();
+        out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графік нижче вже для неї.", "ok");
+      });
+    }
+
+    // ---------- Підказки під час набору ----------
+    // Вулиця (від 3 літер) → список вулиць; вулицю обрано й далі номер → будинки на ній;
+    // обрали будинок → одразу черга. Запит — лише після паузи в наборі (250 мс), однакові
+    // запити беремо з пам'яті, а відповіді, що запізнилися, відкидаємо.
+    var input = $("addr-q"), box = $("addr-sug");
+    var sug = { items: [], kind: null, active: -1, street: null, seq: 0, timer: 0, cache: {} };
+    function cached(path, q) {
+      var k = path + "?" + new URLSearchParams(q);
+      if (!sug.cache[k]) sug.cache[k] = get(path, q).catch(function (e) { delete sug.cache[k]; throw e; });
+      return sug.cache[k];
+    }
+    function closeSug() {
+      box.hidden = true; box.innerHTML = ""; sug.items = []; sug.active = -1;
+      input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+    }
+    function hl(text, q) {   // збіг з набраним — жирним
+      var words = ADDR.words(q).set.filter(function (w) { return w.length >= 1; }), low = text.toLocaleLowerCase("uk"), best = null;
+      words.forEach(function (w) { var i = low.indexOf(w); if (i >= 0 && (!best || w.length > best[1])) best = [i, w.length]; });
+      if (!best) return esc(text);
+      return esc(text.slice(0, best[0])) + "<b>" + esc(text.slice(best[0], best[0] + best[1])) + "</b>" + esc(text.slice(best[0] + best[1]));
+    }
+    function showSug(items, q, kind) {
+      sug.items = items.slice(0, 8); sug.kind = kind; sug.active = -1;
+      if (!sug.items.length) return closeSug();
+      box.innerHTML = sug.items.map(function (x, i) {
+        return '<li role="option" id="addr-o' + i + '" data-i="' + i + '" aria-selected="false">' +
+          (kind === "house" ? '<span class="sg-street">' + esc(sug.street.value) + ", </span>" + hl(x.value, q) : hl(x.value, q)) + "</li>";
+      }).join("");
+      box.hidden = false; input.setAttribute("aria-expanded", "true");
+    }
+    function moveSug(step) {
+      if (!sug.items.length) return;
+      var a = sug.active + step, n = sug.items.length;   // -1 — нічого не виділено (лишається набраний текст)
+      sug.active = a < -1 ? n - 1 : a >= n ? -1 : a;
+      [].forEach.call(box.children, function (li, i) { var on = i === sug.active; li.classList.toggle("on", on); li.setAttribute("aria-selected", on); if (on) li.scrollIntoView({ block: "nearest" }); });
+      if (sug.active >= 0) input.setAttribute("aria-activedescendant", "addr-o" + sug.active); else input.removeAttribute("aria-activedescendant");
+    }
+    function houseQuery(v) { return sug.street && v.indexOf(sug.street.value) === 0 ? v.slice(sug.street.value.length).replace(/^[\s,]+/, "").trim() : null; }
+    function suggest() {
+      var v = input.value.replace(/\s+/g, " ").trim(), my = ++sug.seq, hq = houseQuery(v);
+      var late = function () { return my !== sug.seq; };
+      if (hq !== null) {   // вулицю вже обрано — підказуємо будинки
+        if (!hq) return closeSug();
+        return cached("houses", { streetId: sug.street.id, query: hq.slice(0, 20) }).then(function (hs) {
+          if (!late()) showSug(hs || [], hq, "house");
+        }, function () { if (!late()) closeSug(); });
+      }
+      sug.street = null;
+      var p = ADDR.parse(v), street = p ? p.street : v;
+      if (ADDR.words(street).set.join("").length < 3) return closeSug();
+      streets(street).then(function (list) {
+        if (late()) return;
+        // «Хрещатик 1»: вулиця однозначна — одразу будинки на ній
+        var st = p ? ADDR.pick(list, p.street, ADDR.same, true) : {};
+        if (st.one) {
+          sug.street = st.one;
+          return cached("houses", { streetId: st.one.id, query: p.house }).then(function (hs) { if (!late()) showSug(hs || [], p.house, "house"); });
+        }
+        showSug(list, street, "street");
+      }).catch(function () { if (!late()) closeSug(); });
+    }
+    function choose(i) {
+      var x = sug.items[i]; if (!x) return;
+      if (sug.kind === "street") {
+        var p = ADDR.parse(input.value);
+        sug.street = x;
+        input.value = x.value + ", " + (p ? p.house : "");
+        input.focus();
+        closeSug();
+        if (p) suggest();   // номер уже був набраний — одразу будинки
+        return;
+      }
+      var st = sug.street;
+      input.value = st.value + ", " + x.value;
+      closeSug(); choices([]);
+      $("addr-go").disabled = true;
+      out("Шукаємо…");
+      finish(st, x).catch(function () {
+        out("Пошук зараз не відповідає. Спробуйте пізніше або оберіть чергу зі списку.", "warn");
+      }).then(function () { $("addr-go").disabled = false; });
+    }
+    input.addEventListener("input", function () {
+      clearTimeout(sug.timer);
+      sug.timer = setTimeout(suggest, 250);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (box.hidden) return;
+        e.preventDefault(); moveSug(e.key === "ArrowDown" ? 1 : -1);
+      } else if (e.key === "Enter" && !box.hidden && sug.active >= 0) {
+        e.preventDefault(); choose(sug.active);
+      } else if (e.key === "Escape" && !box.hidden) {
+        e.preventDefault(); closeSug();
+      }
+    });
+    input.addEventListener("blur", function () { setTimeout(closeSug, 120); });
+    box.addEventListener("pointerdown", function (e) { e.preventDefault(); });   // не втрачати фокус поля до кліку
+    box.addEventListener("click", function (e) { var li = e.target.closest("li"); if (li) choose(+li.dataset.i); });
+
     form.onsubmit = function (e) {
       if (e) e.preventDefault();
+      clearTimeout(sug.timer); sug.seq++; closeSug();
       var text = $("addr-q").value, p = ADDR.parse(text);
       choices([]);
       if (!p) { out("Напишіть вулицю й номер будинку, наприклад: <b>Хрещатик 1</b>.", "warn"); return; }
@@ -689,15 +801,7 @@
             out(h.fuzzy ? "Будинку " + esc(p.house) + " на " + esc(st.one.value) + " немає. Можливо, ви мали на увазі:" : "Уточніть будинок:");
             return choices(h.choices.map(function (c) { return st.one.value + ", " + c.value; }));
           }
-          return get("group", { streetId: st.one.id, houseId: h.one.id }).then(function (g) {
-            if (!g || !g.group) return out("YASNO не повертає черги для цієї адреси.", "warn");
-            var name = g.group + "." + g.subgroup, sel = $("group"), has = [].some.call(sel.options, function (o) { return o.value === name; });
-            var addr = esc(st.one.value + ", " + h.one.value);
-            if (!has) return out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графіка для неї зараз немає в даних YASNO.", "ok");
-            sel.value = name;
-            sel.onchange();
-            out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графік нижче вже для неї.", "ok");
-          });
+          return finish(st.one, h.one);
         });
       }).catch(function () {
         out("Пошук зараз не відповідає. Спробуйте пізніше або оберіть чергу зі списку.", "warn");
