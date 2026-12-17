@@ -359,7 +359,7 @@
       for (var k = 0; k < 7; k++) {
         var iso = new Date(w.getTime() + k * 864e5).toISOString().slice(0, 10), x = byDate[iso];
         html.push(!x ? '<span class="cal-c none"></span>' :
-          '<button type="button" class="cal-c v-' + x.v + '" data-date="' + iso + '" tabindex="-1" style="--i:' + n + ';background:' + (x.level ? LEVEL[x.level].bar : "var(--track)") +
+          '<button type="button" class="cal-c v-' + x.v + (x.live ? " live" : "") + '" data-date="' + iso + '" tabindex="-1" style="--i:' + n + ';background:' + (x.level ? LEVEL[x.level].bar : "var(--track)") +
           '" aria-label="' + esc(x.label) + '">' + (x.actual ? '<i class="cal-dot"></i>' : "") + "</button>");
       }
       n++;
@@ -392,6 +392,7 @@
           (x.level ? LEVEL[x.level].label : "—") + (pc !== null ? " · " + pc + "%" : "") + "</b></div>" +
         (pc !== null ? '<div class="cc-scale" aria-hidden="true"><i style="left:' + Math.min(100, Math.max(0, pc)) + '%"></i></div>' : "") +
         '<div class="cc-row"><span>Що було насправді</span><b>' + (x.actual === true ? "Відключення понад графік" : x.actual === false ? "Лише за графіком" : "Ще невідомо") + "</b></div>" +
+        '<div class="cc-row"><span>Звідки прогноз</span><b>' + (x.live ? "Живий — збережений напередодні" : "Перевірка на історії") + "</b></div>" +
         (x.verified === false && x.actual !== null && x.actual !== undefined ? '<p class="cc-note">Мітка попередня — з повідомлень Укренерго, чекає ручної перевірки.</p>' : "");
     }
     function filter(f) {
@@ -430,9 +431,13 @@
     '<span class="cal-lg"><span class="cal-c" style="background:#FFB547"></span>середній</span>' +
     '<span class="cal-lg"><span class="cal-c" style="background:#FF5A36"></span>високий</span>' +
     '<span class="cal-lg"><span class="cal-c" style="background:var(--track)"><i class="cal-dot"></i></span>світло вимикали понад графік</span>' +
-    '<span class="cal-lg"><span class="cal-c miss" style="background:#E4F59A"><i class="cal-dot"></i></span>пропустили: прогноз був низький</span>';
+    '<span class="cal-lg"><span class="cal-c miss" style="background:#E4F59A"><i class="cal-dot"></i></span>пропустили: прогноз був низький</span>' +
+    '<span class="cal-lg"><span class="cal-c live" style="background:#E4F59A"></span>живий прогноз, збережений напередодні</span>';
 
+  // Поки живих перевірених днів менше за місяць, календар — це історія, а живі дні лягають поверх.
+  var LIVE_MIN = 30;
   function renderTrack(t) {
+    $("track-empty").hidden = true;
     var map = { low: LEVEL.low.bar, medium: LEVEL.medium.bar, high: LEVEL.high.bar };
     mountCalendar($("days"), t.days.map(function (d) {
       return { date: d.date, level: d.level, actual: d.actual === true ? true : d.actual === false ? false : null, p: d.probability,
@@ -465,7 +470,7 @@
   }
 
   // Поки живих перевірених днів немає, показуємо бектест на історії (зведення Міненерго).
-  function renderBacktest(b) {
+  function renderBacktest(b, live) {
     var f = b.formula, i = b.inertia;
     var from = fmt(b.period[0] + "T12:00:00Z", { day: "numeric", month: "long" });
     var to = fmt(b.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" });
@@ -475,18 +480,39 @@
     var lvl = function (p) { return p < 0.25 ? "low" : p < 0.6 ? "medium" : "high"; };
     var pool = useModel ? b.days.filter(function (d) { return d.model !== null && d.model !== undefined; }) : b.days;
     if (useModel) { f = mc.model; i = mc.inertia; from = fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }); to = fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" }); }
-    $("track-empty").textContent = "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії: як " + (useModel ? "навчена модель" : "формула") + " спрацювала б " + from + " – " + to + ", якби працювала тоді й бачила лише те, що було відомо напередодні.";
-    var shown = pool.slice(-90);
-    $("days-title").textContent = "Перевірка на історії: останні " + shown.length + " " + plural(shown.length, "день", "дні", "днів");
-    mountCalendar($("days"), shown.map(function (d) {
+    $("track-empty").hidden = false;
+    $("track-empty").textContent = (live && live.checked
+      ? "Наживо ми перевіряємо прогнози з 15 грудня 2026 року — поки перевірено " + live.checked + " " + plural(live.checked, "день", "дні", "днів") + "; такі дні позначені чорною крапкою в куті. Решта календаря — перевірка на історії"
+      : "Наживо ми перевіряємо прогнози лише з 15 грудня 2026 року, тож живих результатів ще немає. Нижче — перевірка на історії") + ": як " + (useModel ? "навчена модель" : "формула") + " спрацювала б " + from + " – " + to + ", якби працювала тоді й бачила лише те, що було відомо напередодні.";
+    var dm = function (iso) { return fmt(iso + "T12:00:00Z", { day: "numeric", month: "long" }); };
+    var items = pool.slice(-90).map(function (d) {
       var p = d[key], lv = lvl(p);
       return { date: d.date, level: lv, actual: !!d.actual, p: p, start: !!d.start, verified: d.verified,
-        label: fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + who + " — " + LEVEL[lv].lower + " (" + Math.round(p * 100) + "%), " + (d.actual ? "були екстрені відключення" : "лише графіки") + (d.start ? ", перший день епізоду" : "") };
-    }), who);
-    var ev = shown.filter(function (d) { return d.actual; }), hit = ev.filter(function (d) { return d[key] >= 0.25; });
-    var fa = shown.filter(function (d) { return !d.actual && d[key] >= 0.25; });
-    $("days-sum").textContent = "За ці " + shown.length + " " + plural(shown.length, "день", "дні", "днів") + ": екстрені були " + ev.length + " " + plural(ev.length, "раз", "рази", "разів") +
-      ", " + who + " попередила б про " + hit.length + "; даремних тривог — " + fa.length + ".";
+        label: dm(d.date) + ": " + who + " — " + LEVEL[lv].lower + " (" + Math.round(p * 100) + "%), " + (d.actual ? "були екстрені відключення" : "лише графіки") + (d.start ? ", перший день епізоду" : "") };
+    });
+    // Живі прогнози, збережені напередодні, замінюють історичну перевірку того ж дня
+    var byDate = {}; items.forEach(function (x) { byDate[x.date] = x; });
+    var liveDays = (live && live.days || []).filter(function (d) { return d.level; });
+    liveDays.forEach(function (d) {
+      var x = byDate[d.date];
+      if (!x) { x = byDate[d.date] = { date: d.date, start: false, verified: true }; items.push(x); }
+      x.level = d.level; x.live = true;
+      x.p = d.probability === null || d.probability === undefined ? null : d.probability;
+      x.actual = d.actual === true ? true : d.actual === false ? false : (d.actual === null ? null : x.actual);
+      x.label = dm(d.date) + ": живий прогноз — " + LEVEL[d.level].lower + (x.p !== null ? " (" + Math.round(x.p * 100) + "%)" : "") +
+        (x.actual === true ? ", були екстрені відключення" : x.actual === false ? ", лише графіки" : ", результату ще немає");
+    });
+    items.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var nLive = liveDays.filter(function (d) { return d.actual !== null && d.actual !== undefined; }).length;
+    $("days-title").textContent = nLive ? "Останні " + items.length + " " + plural(items.length, "день", "дні", "днів") + ": історія і живі прогнози"
+                                        : "Перевірка на історії: останні " + items.length + " " + plural(items.length, "день", "дні", "днів");
+    mountCalendar($("days"), items, who);
+    var known = items.filter(function (x) { return x.actual !== null && x.actual !== undefined; });
+    var warn = function (x) { return x.level && x.level !== "low"; };
+    var ev = known.filter(function (x) { return x.actual; }), hit = ev.filter(warn);
+    var fa = known.filter(function (x) { return !x.actual && warn(x); });
+    $("days-sum").textContent = "За ці " + items.length + " " + plural(items.length, "день", "дні", "днів") + ": екстрені були " + ev.length + " " + plural(ev.length, "раз", "рази", "разів") +
+      ", " + who + " попередила про " + hit.length + "; даремних тривог — " + fa.length + ".";
     $("days-legend").innerHTML = '<span class="muted small">Клітинка — день, стовпчик — тиждень. Колір — прогноз ' + (useModel ? "моделі" : "формули") + ' напередодні ввечері. Наведіть або торкніться дня, щоб побачити подробиці.</span><span class="cal-legend">' + CAL_LEGEND + '</span><span class="muted small">Мітки днів: січень–лютий — зведення Міненерго, перевірені вручну; далі — попередні, з повідомлень Укренерго.</span>';
     $("t-caught").textContent = f.caught + " з " + f.events;
     $("t-caught-sub").textContent = "Із " + f.events + " " + plural(f.events, "дня", "днів", "днів") + " з екстреними відключеннями " + who + " попередила б про " + f.caught + "." + (f.starts && !f.starts_caught ? " Перших днів епізодів не впіймала — їх найважче передбачити." : "");
@@ -672,7 +698,7 @@
     initAddress(d.address_api);
     initLiveAlert(d.address_api);
     renderTrack(d.track);
-    if (!d.track.checked && d.backtest && d.backtest.n) renderBacktest(d.backtest);
+    if (d.track.checked < LIVE_MIN && d.backtest && d.backtest.n) renderBacktest(d.backtest, d.track);
     renderWeather(d.weather);
     stamps();
   }

@@ -406,7 +406,7 @@ def track_record(conn: sqlite3.Connection, today: date, days: int = 30) -> dict:
         d = today - timedelta(days=i)
         start, _ = day_bounds_utc(d)
         f = conn.execute(
-            "SELECT risk_level FROM forecasts WHERE target_date = ? AND issued_at < ?"
+            "SELECT risk_level, probability FROM forecasts WHERE target_date = ? AND issued_at < ?"
             " ORDER BY issued_at DESC LIMIT 1",
             (d.isoformat(), start.strftime("%Y-%m-%dT%H:%M:%SZ")),
         ).fetchone()
@@ -416,7 +416,8 @@ def track_record(conn: sqlite3.Connection, today: date, days: int = 30) -> dict:
                             ((d - timedelta(days=1)).isoformat(),)).fetchone()
         level = f[0] if f else None
         actual = None if o is None else bool(o[0])
-        out_days.append({"date": d.isoformat(), "level": level, "actual": actual})
+        out_days.append({"date": d.isoformat(), "level": level, "actual": actual,
+                         "probability": f[1] if f else None})
         if level is None or actual is None:
             continue
         warned = level in ("medium", "high")
