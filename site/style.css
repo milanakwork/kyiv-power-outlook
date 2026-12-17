@@ -333,8 +333,9 @@ button.cal-c.sel { transform: scale(1.14); z-index: 2; box-shadow: 0 0 0 2px var
 @keyframes cal-in { from { opacity: 0; transform: translateY(6px) scale(.7); } }
 @media (prefers-reduced-motion: reduce) { button.cal-c { animation: none; transition: none; } }
 .cal-c.none { background: transparent; }
-.cal-c.live::after { content: ""; position: absolute; top: 14%; right: 14%; width: 22%; height: 22%; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--card, #fff); }
-.cal-lg .cal-c.live::after { top: 2px; right: 2px; width: 5px; height: 5px; box-shadow: none; }
+/* живий прогноз — риска внизу клітинки (крапка в центрі вже означає «вимикали понад графік») */
+.cal-c.live::after { content: ""; position: absolute; left: 28%; right: 28%; bottom: 13%; height: 3px; border-radius: 2px; background: var(--ink); }
+.cal-lg .cal-c.live::after { left: 3px; right: 3px; bottom: 2px; height: 2px; }
 .cal-c.miss, .cal-c.v-miss { box-shadow: inset 0 0 0 2.5px var(--ink); }
 button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px var(--card, #fff), 0 0 0 4px var(--ink); }
 .cal-dot { width: 30%; max-width: 12px; aspect-ratio: 1; border-radius: 50%; background: var(--ink); }
