@@ -220,7 +220,20 @@
 
   function renderSchedule(s, f, bot) {
     var sel = $("group"), saved = localStorage.getItem("kpo-group");
-    if (!s.groups.length) { $("schedule-warn").hidden = false; $("schedule-warn").textContent = "Графіки YASNO зараз недоступні. Спробуйте пізніше."; return; }
+    // Ризик — з нашого прогнозу, він є завжди, навіть коли YASNO не віддає графіків
+    var R = LEVEL[f.level];
+    $("risk-box").style.background = R.box;
+    $("risk-title").textContent = "Ризик понад графік — " + R.lower;
+    $("risk-title").style.color = R.text;
+    $("risk-note").textContent = R.note;
+    // Без графіків не лишаємо порожніх сітки й карток: ховаємо все, що від графіка залежить
+    $("schedule").classList.toggle("no-sched", !s.groups.length);
+    if (!s.groups.length) {
+      $("schedule-warn").hidden = false;
+      $("schedule-warn").textContent = "YASNO зараз не віддає графіків — покажемо, щойно відповість (перевіряємо кожні 10 хвилин). Чергу за адресою знайти вже можна.";
+      $("risk-note").textContent = R.note.replace("в ці години", "за графіком YASNO");   // годин на екрані зараз немає
+      return;
+    }
     sel.innerHTML = s.groups.map(function (g) { return '<option value="' + esc(g.name) + '">' + esc(g.name) + "</option>"; }).join("");
     sel.value = s.groups.some(function (g) { return g.name === saved; }) ? saved : s.groups[0].name;
     var L = LEVEL[f.level];
@@ -273,10 +286,6 @@
         if ($("addr").hidden) $("group-help").innerHTML = "Не знаєте свою чергу? Надішліть адресу <a href=\"#tg-top\">боту в Telegram</a> — він знайде її за даними YASNO.";
       }
     }
-    $("risk-box").style.background = L.box;
-    $("risk-title").textContent = "Ризик понад графік — " + L.lower;
-    $("risk-title").style.color = L.text;
-    $("risk-note").textContent = L.note;
     sel.onchange = draw;               // властивість, а не addEventListener: при автооновленні не дублюється
     window.KPO_REDRAW_SCHEDULE = draw; // щохвилини: «зараз», минулі вікна
     draw();

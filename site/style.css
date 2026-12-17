@@ -564,3 +564,7 @@ button.cal-c.v-miss.sel { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px va
 .addr-sug li .sg-street { color: var(--grey); }
 .addr-sug li:hover, .addr-sug li.on { background: var(--bg); }
 @media (max-width: 640px) { .addr-sug { max-height: 260px; } .addr-sug li { padding: 12px 10px; } }
+
+/* YASNO не віддало графіків — без порожніх сітки, шкали й картки «без світла» */
+#schedule.no-sched .picker, #schedule.no-sched .hours, #schedule.no-sched .axis, #schedule.no-sched .axis-m,
+#schedule.no-sched #windows, #schedule.no-sched .box.off { display: none; }
