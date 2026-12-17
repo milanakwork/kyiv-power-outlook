@@ -17,137 +17,100 @@
 <style>
   /* Заставка вбудована в сторінку: малюється з перших байтів HTML, ще до стилів,
      шрифтів і даних — тож на повільному інтернеті вона і є екраном завантаження.
-     Сюжет «світло вмикається»: темрява → струм обводить K → спалах → світло розливається. */
-  .intro { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; pointer-events: none; overflow: hidden; }
-  .intro-bg { position: absolute; inset: 0; background: #16181D; }
-  .intro-light { position: absolute; left: 0; top: 0; border-radius: 50%; background: #F3F2EE; transform: scale(0); will-change: transform; }
-  .intro-mark, .intro-word { position: relative; will-change: transform, opacity; }
-  .intro-mark svg { display: block; width: 132px; height: 132px; overflow: visible; }
-  .intro-dot { transform-box: fill-box; transform-origin: center; transform: scale(0); }
-  .intro-fill { opacity: 0; }
-  .intro-trace { fill: none; stroke: #D4F34A; stroke-width: 3; stroke-linejoin: round; opacity: 0; }
-  .intro-wave { position: absolute; inset: 0; border-radius: 30%; border: 2px solid #D4F34A; opacity: 0; }
-  .intro-word { margin: 0; font: 700 22px/1 Unbounded, system-ui, sans-serif; letter-spacing: -0.03em; color: #16181D; white-space: pre; }
-  .intro-word .ch { display: inline-block; opacity: 0; will-change: transform, opacity; }
-  /* підкреслення — на самій літері, щоб з'являлося разом з нею, а не раніше */
-  .intro-word .o .ch { box-shadow: inset 0 -0.32em 0 #D4F34A; }
+     Легка: лише transform/opacity на кількох маленьких елементах — це рахує відеокарта,
+     тож анімація не смикається, навіть поки браузер будує сторінку. */
+  .intro { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; pointer-events: none; }
+  .intro-bg { position: absolute; inset: 0; background: #F3F2EE; will-change: opacity; }
+  .intro-mark, .intro-word, .intro-bar { position: relative; will-change: transform, opacity; }
+  .intro-mark svg { display: block; width: 120px; height: 120px; }
+  .intro-dot { transform-box: fill-box; transform-origin: center; }
+  .intro-word { margin: 0; font: 700 22px/1 Unbounded, system-ui, sans-serif; letter-spacing: -0.03em; color: #16181D; }
+  .intro-word .o { box-shadow: inset 0 -0.32em 0 #D4F34A; }
+  /* «заряд»: тонка смужка під назвою наповнюється, поки вантажаться дані */
+  .intro-bar { width: 120px; height: 4px; border-radius: 2px; background: rgba(22, 24, 29, .08); overflow: hidden; }
+  .intro-bar > span { display: block; height: 100%; border-radius: inherit; background: #16181D; transform: scaleX(0); transform-origin: left; will-change: transform; }
   .intro-on body { overflow: hidden; }
-  .intro-on .page { opacity: 0; }
   .intro-on .brand svg { visibility: hidden; }
   .no-intro .intro { display: none; }
-  @media (prefers-reduced-motion: reduce) { .intro { display: none; } .intro-on .page { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 </style>
 <script>document.documentElement.classList.add(matchMedia("(prefers-reduced-motion: reduce)").matches ? "no-intro" : "intro-on");</script>
 </head>
 <body>
 <div id="intro" class="intro" aria-hidden="true">
-  <div class="intro-bg"><div class="intro-light"></div></div>
-  <div class="intro-mark" id="intro-mark"><span class="intro-wave"></span><span class="intro-wave"></span><svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true"><rect class="intro-plate" width="100" height="100" rx="26" fill="#16181D"/><polygon class="intro-fill" points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><polygon class="intro-trace" points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84"/><circle class="intro-dot" cx="83" cy="83" r="8" fill="#D4F34A" stroke="#16181D" stroke-width="3"/></svg></div>
+  <div class="intro-bg"></div>
+  <div class="intro-mark" id="intro-mark"><svg width="120" height="120" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#16181D"/><polygon points="20,16 38,16 38,52 52,34 47,34 58,16 84,16 66,38 74,38 52,54 82,84 62,84 42,64 38,68 38,84 20,84" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><circle class="intro-dot" cx="83" cy="83" r="8" fill="#D4F34A" stroke="#16181D" stroke-width="3"/></svg></div>
   <p class="intro-word">Kyiv Power <span class="o">O</span>utlook</p>
+  <span class="intro-bar"><span></span></span>
 </div>
 <script>
-/* Заставка «світло вмикається». Web Animations API, лише transform/opacity
-   (і обведення контуру) — рух іде на відеокарті й не смикається, поки сторінка вантажиться.
-   Шкала, мс (повна версія; при повторному відкритті у вкладці — утричі швидше):
-     0–760     струм: лаймова лінія обводить K на темному тлі
-     700–1000  спалах: K загоряється білим з мерехтінням, хвилі світла, вогник «вистрибує»
-     900–1700  світло розливається колом від логотипа на весь екран
-     1150–1750 літери назви піднімаються по черзі
-     далі вогник «дихає», доки не готові дані (мінімум до 1750)
-     +0–720    переліт у шапку, напис і фон гаснуть, сайт проявляється */
+/* Заставка. Web Animations API, лише transform/opacity — без перемальовувань.
+   Шкала, мс (повторний вхід у тій самій вкладці — удвічі швидше):
+     0–560    логотип м'яко «пружинить» на місце
+     260–620  вогник вискакує
+     200–620  назва піднімається
+     0–…      смужка заряду наповнюється, поки вантажаться дані; коли готові — до кінця
+     далі     смужка й назва гаснуть, логотип перелітає в шапку, заставка тане (720) */
 (function () {
   "use strict";
   var root = document.documentElement;
   if (!root.classList.contains("intro-on")) return;
   var intro = document.getElementById("intro"), mark = document.getElementById("intro-mark");
   var logo = mark.querySelector("svg"), dot = mark.querySelector(".intro-dot");
-  var trace = mark.querySelector(".intro-trace"), fill = mark.querySelector(".intro-fill");
-  var waves = mark.querySelectorAll(".intro-wave"), word = intro.querySelector(".intro-word");
-  var bg = intro.querySelector(".intro-bg"), light = intro.querySelector(".intro-light");
-  var OUT = "cubic-bezier(.22, 1, .36, 1)", MOVE = "cubic-bezier(.65, 0, .35, 1)", SOFT = "cubic-bezier(.45, 0, .2, 1)";
-  var t0 = performance.now(), leaving = false, ended = false, pulse = null;
+  var word = intro.querySelector(".intro-word"), bar = intro.querySelector(".intro-bar"), fillBar = bar.firstElementChild;
+  var bg = intro.querySelector(".intro-bg");
+  var SPRING = "cubic-bezier(.34, 1.4, .64, 1)", OUT = "cubic-bezier(.22, 1, .36, 1)", MOVE = "cubic-bezier(.65, 0, .35, 1)";
+  var t0 = performance.now(), leaving = false, ended = false, charge = null;
   var seen = false; try { seen = sessionStorage.getItem("kpo-intro") === "1"; sessionStorage.setItem("kpo-intro", "1"); } catch (e) {}
-  var K = seen ? 0.35 : 1;   // повторний вхід у тій самій вкладці — коротка версія
-  function at(delay, duration, easing, fill) { return { delay: delay * K, duration: duration * K, easing: easing || OUT, fill: fill || "both" }; }
+  var K = seen ? 0.5 : 1;
+  function at(delay, duration, easing) { return { delay: delay * K, duration: duration * K, easing: easing || OUT, fill: "both" }; }
 
   function end() {
     if (ended) return;
     ended = true;
     root.classList.remove("intro-on");
-    var page = document.querySelector(".page");
-    if (page) page.getAnimations().forEach(function (a) { a.cancel(); });
     intro.remove();
   }
   if (!logo.animate) { end(); return; }
 
-  // Коло світла: центр — логотип, радіус — до найдальшого кута екрана
-  var r = mark.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  var R = Math.ceil(Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy))) + 2;
-  light.style.width = light.style.height = 2 * R + "px";
-  light.style.left = cx - R + "px"; light.style.top = cy - R + "px";
-
-  // Назва — по літері, щоб піднімалися хвилею
-  [].slice.call(word.childNodes).forEach(function (n) {
-    var host = n.nodeType === 3 ? null : n, text = n.textContent, frag = document.createDocumentFragment();
-    text.split("").forEach(function (c) { var sp = document.createElement("span"); sp.className = "ch"; sp.textContent = c; frag.appendChild(sp); });
-    if (host) { host.textContent = ""; host.appendChild(frag); } else word.replaceChild(frag, n);
-  });
-  var chars = word.querySelectorAll(".ch");
-
-  // 1) струм обводить K (довжину контуру рахуємо самі: pathLength на <polygon> підтримують не всі браузери)
-  var L = trace.getTotalLength ? trace.getTotalLength() : 400;
-  trace.style.strokeDasharray = L; trace.style.strokeDashoffset = L; trace.style.opacity = 1;
-  trace.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], at(80, 680, SOFT));
-  // 2) спалах: K загоряється з коротким мерехтінням, контур гасне
-  fill.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: .35, offset: .45 }, { opacity: 1, offset: .7 }, { opacity: .8, offset: .85 }, { opacity: 1 }],
-    at(700, 320, "linear"));
-  trace.animate([{ opacity: 1 }, { opacity: 0 }], at(900, 300, "ease-out"));
-  logo.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)", offset: .4 }, { transform: "scale(1)" }], at(700, 520));
-  [].forEach.call(waves, function (w, i) {
-    w.animate([{ opacity: .9, transform: "scale(1)" }, { opacity: 0, transform: "scale(" + (2.1 + i * .5) + ")" }], at(740 + i * 160, 900, "cubic-bezier(.2, .6, .3, 1)", "forwards"));
-  });
-  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1.45)", offset: .55 }, { transform: "scale(.9)", offset: .8 }, { transform: "scale(1)" }], at(820, 460))
-    .finished.then(function () {
-      if (leaving) return;
-      // чекаємо дані: вогник «дихає»
-      pulse = dot.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }],
-        { duration: 1100, iterations: Infinity, easing: "ease-in-out" });
-    }, function () {});
-  // 3) світло розливається
-  light.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], at(900, 800, "cubic-bezier(.6, 0, .2, 1)"));
-  // 4) літери хвилею
-  [].forEach.call(chars, function (c, i) {
-    c.animate([{ opacity: 0, transform: "translateY(.7em) rotate(6deg)" }, { opacity: 1, transform: "none" }], at(1150 + i * 22, 520));
-  });
+  logo.animate([{ opacity: 0, transform: "scale(.7) rotate(-6deg)" }, { opacity: 1, transform: "none" }], at(0, 560, SPRING));
+  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], at(260, 360, SPRING));
+  word.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], at(200, 420));
+  bar.animate([{ opacity: 0 }, { opacity: 1 }], at(300, 300));
+  // заряд іде швидко, потім сповільнюється — і «чекає» на 85%, доки не прийдуть дані
+  charge = fillBar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(.6)", offset: .35 }, { transform: "scaleX(.85)" }],
+    { delay: 300 * K, duration: 2600, easing: "cubic-bezier(.3, .7, .4, 1)", fill: "forwards" });
 
   function leave() {
     if (leaving) return;
     leaving = true;
-    var wait = Math.max(0, 1750 * K - (performance.now() - t0));  // повна поява завжди встигає
+    var wait = Math.max(0, 900 * K - (performance.now() - t0));   // поява завжди встигає
     setTimeout(function () {
-      requestAnimationFrame(function () {
-        if (pulse) pulse.cancel();
-        var target = document.querySelector(".brand svg"), flight = "none";
-        if (target) {
-          var a = mark.getBoundingClientRect(), b = target.getBoundingClientRect();
-          flight = "translate(" + ((b.left + b.width / 2) - (a.left + a.width / 2)) + "px," +
-            ((b.top + b.height / 2) - (a.top + a.height / 2)) + "px) scale(" + (b.width / a.width) + ")";
-        }
-        [].forEach.call(chars, function (c, i) {
-          c.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-.4em)" }], { delay: i * 8, duration: 220, easing: "ease-in", fill: "forwards" });
-        });
-        var fly = mark.animate([{ transform: "none" }, { transform: flight }], { duration: 720, easing: MOVE, fill: "forwards" });
-        bg.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 180, duration: 540, easing: "ease-out", fill: "forwards" });
-        var page = document.querySelector(".page");
-        if (page) page.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { delay: 180, duration: 600, easing: OUT, fill: "forwards" });
-        fly.finished.then(end, end);
-      });
+      // дозаряджаємо смужку до кінця, тоді — переліт
+      var from = getComputedStyle(fillBar).transform;
+      charge.cancel();
+      fillBar.animate([{ transform: from === "none" ? "scaleX(0)" : from }, { transform: "scaleX(1)" }], { duration: 220, easing: "ease-out", fill: "forwards" })
+        .finished.then(fly, fly);
     }, wait);
   }
-  // Сайт готовий, коли app.js показав дані (або не зміг); запобіжник — 12 с
+  function fly() {
+    var target = document.querySelector(".brand svg"), flight = "none";
+    if (target) {
+      var a = mark.getBoundingClientRect(), b = target.getBoundingClientRect();
+      flight = "translate(" + ((b.left + b.width / 2) - (a.left + a.width / 2)) + "px," +
+        ((b.top + b.height / 2) - (a.top + a.height / 2)) + "px) scale(" + (b.width / a.width) + ")";
+    }
+    word.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in", fill: "forwards" });
+    bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in", fill: "forwards" });
+    var f = mark.animate([{ transform: "none" }, { transform: flight }], { duration: 680, easing: MOVE, fill: "forwards" });
+    // сайт уже намальований під заставкою — просто розчиняємо фон (дешево: один шар)
+    bg.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 120, duration: 520, easing: "ease-out", fill: "forwards" });
+    f.finished.then(end, end);
+  }
+  // Сайт готовий, коли app.js показав дані (або не зміг); запобіжник — 10 с
   window.addEventListener("kpo:ready", leave);
-  setTimeout(leave, 12000);
-  setTimeout(end, 14000);
+  setTimeout(leave, 10000);
+  setTimeout(end, 12000);
 })();
 </script>
 <link rel="stylesheet" href="style.css">
