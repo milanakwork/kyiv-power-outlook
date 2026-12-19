@@ -230,6 +230,7 @@
       : s.live ? "Тривоги в Києві немає · перевірено о " + hm(new Date(ALERT.liveAt).toISOString()) : "Дані можуть запізнюватися до 10 хвилин";
     // data.json міг застаріти: картку показуємо, коли посередник уже відповів (або не зміг)
     if (!ALERT.wait) { if (ev) announce(ev, a || ALERT.shown); ALERT.shown = a; }
+    drawBell();
     document.title = (a ? (a.red ? "Ракетна загроза" : "Тривога") + " у Києві · " : "") + TITLE;
   }
 
@@ -285,7 +286,7 @@
     setTimeout(function () { if (!t.classList.contains("in")) t.hidden = true; }, 520);
   }
 
-  // Дзвіночок: події за добу. Зберігаються лише в цьому браузері; точні часи дає посередник (events)
+  // Дзвіночок: лише сьогоднішні події (доба — за Києвом), опівночі список починається заново. Зберігаються лише в цьому браузері; точні часи дає посередник (events)
   var BELL = { items: recall("kpo-notifs", []), seen: recall("kpo-notifs-seen", 0) };
   if (!Array.isArray(BELL.items)) BELL.items = [];
   if (!BELL.seen) { BELL.seen = Date.now(); store("kpo-notifs-seen", BELL.seen); }   // перший візит: історія вже «прочитана»
@@ -300,22 +301,28 @@
       if (same) { if (ms(e.at) < ms(same.at)) same.at = e.at; if (isNew && !same.got) same.got = Date.now(); return; }
       BELL.items.push({ type: e.type, at: e.at, red: !!e.red, got: isNew ? Date.now() : 0 });
     });
-    BELL.items = BELL.items.filter(function (x) { return Date.now() - ms(x.at) < 24 * 3600000; })
-      .sort(function (x, y) { return ms(y.at) - ms(x.at); }).slice(0, 20);
-    store("kpo-notifs", BELL.items);
+    BELL.items = BELL.items.sort(function (x, y) { return ms(y.at) - ms(x.at); }).slice(0, 20);
     drawBell();
+  }
+  function dayKyiv(iso) { return fmt(iso, { year: "numeric", month: "2-digit", day: "2-digit" }); }
+  // Учорашнє прибираємо, крім тривоги, що почалася до півночі й досі триває
+  function dropOld() {
+    var today = dayKyiv(new Date().toISOString()), since = ALERT.shown ? ms(ALERT.shown.since) : Infinity;
+    BELL.items = BELL.items.filter(function (x) { return dayKyiv(x.at) === today || ms(x.at) >= since - 1000; });
+    store("kpo-notifs", BELL.items);
   }
   function unread(x) { return Math.max(ms(x.at), x.got || 0) > BELL.seen; }
   function drawBell() {
-    var n = BELL.items.filter(unread).length, open = !$("bell-panel").hidden, today = fmt(new Date().toISOString(), { day: "numeric", month: "numeric" });
+    dropOld();
+    var n = BELL.items.filter(unread).length, open = !$("bell-panel").hidden, today = dayKyiv(new Date().toISOString());
     $("bell-n").hidden = !n || open;
     $("bell-n").textContent = n > 9 ? "9+" : n;
     $("bell").setAttribute("aria-label", "Сповіщення" + (n ? ", нових: " + n : ""));
     $("bell-list").innerHTML = BELL.items.map(function (e) {
-      var when = (fmt(e.at, { day: "numeric", month: "numeric" }) === today ? "" : "вчора, ") + hm(e.at);
+      var when = (dayKyiv(e.at) === today ? "" : "вчора, ") + hm(e.at);
       return '<li class="' + (unread(e) ? "new" : "") + '">' + icon(kind(e)) + '<div class="nt-b"><p class="nt-h"><b>' + evTitle(e) + "</b><time>" + esc(when) + "</time></p><p>" +
         (e.type === "clear" ? "Київ. За даними КМДА." : e.type === "red" ? "Загроза зросла під час тривоги." : "Київ. За даними КМДА.") + "</p></div></li>";
-    }).join("") || '<li class="empty">Останнім часом тривог не було</li>';
+    }).join("") || '<li class="empty">Сьогодні сповіщень ще не було</li>';
   }
   function openBell(on) {
     $("bell-panel").hidden = !on;
