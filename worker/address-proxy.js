@@ -10,7 +10,7 @@
  *
  * Ще один запит — для банера «зараз тривога» без 10-хвилинної затримки збору:
  *
- *   GET /alert                              → {state: active|clear|unknown, since, red, last_post_at, checked_at}
+ *   GET /alert                              → {state: active|clear|unknown, since, red, events, last_post_at, checked_at}
  *
  * Читає публічний веб-перегляд офіційного каналу КМДА (t.me/s/KyivCityOfficial) — те саме
  * джерело й ті самі правила, що src/processing/live_alerts.py. Відповідь кешується на 10 с,
@@ -77,6 +77,23 @@ export function currentAlert(posts, now = new Date()) {
 const ALERT_TTL_S = 10;
 let memo = { at: 0, body: null };
 
+/** Події за останні 12 год для дзвіночка на сайті, найновіші першими: start | red (загроза зросла) | clear. */
+export function alertEvents(posts, now = new Date()) {
+  const out = [];
+  let cur = null;
+  for (const p of posts) {
+    const t = new Date(p.posted_at);
+    if (t > now || now - t > LOOKBACK_MS) continue;
+    if (END_RE.test(p.text)) { out.push({ type: "clear", at: p.posted_at, red: false }); cur = null; }
+    else if (START_RE.test(p.text)) {
+      const red = RED_RE.test(p.text);
+      if (!cur) { out.push({ type: "start", at: p.posted_at, red }); cur = { red }; }
+      else if (red && !cur.red) { out.push({ type: "red", at: p.posted_at, red }); cur.red = true; }
+    }
+  }
+  return out.reverse().slice(0, 12);
+}
+
 async function alertNow(origin) {
   if (memo.body && Date.now() - memo.at < ALERT_TTL_S * 1000) return reply(200, memo.body, origin);
   try {
@@ -88,7 +105,7 @@ async function alertNow(origin) {
     const posts = parsePosts(await r.text());
     if (!posts.length) return reply(502, { error: "parse" }, origin);   // змінилася розмітка — сайт візьме data.json
     const a = currentAlert(posts);
-    memo = { at: Date.now(), body: { state: a.state, since: a.since, red: a.red,
+    memo = { at: Date.now(), body: { state: a.state, since: a.since, red: a.red, events: alertEvents(posts),
       last_post_at: posts[posts.length - 1].posted_at, checked_at: new Date().toISOString() } };
     return reply(200, memo.body, origin);
   } catch (e) {

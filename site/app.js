@@ -226,55 +226,126 @@
         ". Ідіть в укриття. Дані КМДА, " + (s.live ? "перевіряємо кожні 15 секунд" : "можуть запізнюватися до 10 хвилин") +
         ". Сайт не замінює сирену й застосунок «Повітряна тривога».";
     }
-    var calm = $("alert-calm");
-    calm.hidden = !!a || !s.live;
-    if (!calm.hidden) $("alert-calm-text").textContent = "Тривоги в Києві немає · перевірено о " + hm(new Date(ALERT.liveAt).toISOString());
+    $("bell-state").textContent = a ? (a.red ? "Зараз ракетна загроза, з " : "Зараз тривога, з ") + hm(a.since)
+      : s.live ? "Тривоги в Києві немає · перевірено о " + hm(new Date(ALERT.liveAt).toISOString()) : "Дані можуть запізнюватися до 10 хвилин";
     // data.json міг застаріти: картку показуємо, коли посередник уже відповів (або не зміг)
     if (!ALERT.wait) { if (ev) announce(ev, a || ALERT.shown); ALERT.shown = a; }
     document.title = (a ? (a.red ? "Ракетна загроза" : "Тривога") + " у Києві · " : "") + TITLE;
   }
 
-  // Картка збоку: тривога лишається, доки її не закриють або не буде відбою; відбій зникає сам
   var TITLE = document.title, toastTimer = null;
+  var GLYPH = {
+    warn: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 16.9h.01"/>',
+    red: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 16.9h.01"/>',
+    clear: '<path d="M19.5 6.5 9.5 17l-5-5"/>'
+  };
+  function kind(e) { return e.type === "clear" ? "clear" : e.red ? "red" : "warn"; }
+  function icon(k) {
+    return '<span class="nt-i nt-' + k + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + GLYPH[k] + "</svg></span>";
+  }
+  function evTitle(e) { return e.type === "clear" ? "Відбій тривоги" : alertName(e); }
+  function evText(e) { return e.type === "clear" ? "Можна виходити з укриття." : "Київ. Ідіть в укриття."; }
+
+  // Картка збоку: тривога лишається, доки її не закриють або не буде відбою; відбій зникає сам
   function announce(ev, a) {
+    var clear = ev === "clear", now = new Date().toISOString();
+    var e = { type: ev, at: clear ? now : ev === "red" ? now : a.since, red: !clear && a.red };
     var key = "kpo-alert-closed", closed = null;
-    try { closed = sessionStorage.getItem(key); } catch (e) {}
+    try { closed = sessionStorage.getItem(key); } catch (x) {}
     if (ev === "start" && closed === a.since + a.red) return;    // цю саму вже закрили (оновили сторінку)
-    var t = $("toast"), clear = ev === "clear";
-    var title = clear ? "Відбій тривоги" : alertName(a), text = clear ? "Можна виходити з укриття." : "Київ, з " + hm(a.since) + ". Ідіть в укриття.";
+    remember([e], true);
+    var t = $("toast"), panelOpen = !$("bell-panel").hidden;
     clearTimeout(toastTimer);
-    t.className = "toast " + (clear ? "clear" : a.red ? "red" : "warn");
-    $("toast-title").textContent = title;
-    $("toast-text").textContent = text;
-    t.hidden = false;
-    void t.offsetWidth;                  // щоб виїзд спрацював і для другої картки поспіль
-    t.classList.add("in");
-    $("toast-close").onclick = function () {
-      if (!clear) try { sessionStorage.setItem(key, a.since + a.red); } catch (e) {}
+    $("toast-icon").innerHTML = icon(kind(e));
+    $("toast-title").textContent = evTitle(e);
+    $("toast-time").textContent = Date.now() - new Date(e.at) < 90000 ? "зараз" : "з " + hm(e.at);
+    $("toast-text").textContent = evText(e);
+    var b = $("bell"); b.classList.remove("ring"); void b.getBoundingClientRect(); b.classList.add("ring");
+    $("toast-close").onclick = function (x) {
+      x.stopPropagation();
+      if (!clear) try { sessionStorage.setItem(key, a.since + a.red); } catch (y) {}
       hideToast();
     };
-    if (clear) toastTimer = setTimeout(hideToast, 15000);
+    t.onclick = function () { hideToast(); openBell(true); };
+    if (!panelOpen) {                    // відкрито список — подія вже в ньому
+      t.hidden = false;
+      void t.offsetWidth;                // щоб виїзд спрацював і для другої картки поспіль
+      t.classList.add("in");
+      if (clear) toastTimer = setTimeout(hideToast, 15000);
+    }
     if (document.hidden && bgOn()) {
       try {
-        var n = new Notification(title + " · Київ", { body: text, tag: "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: !clear });
+        var n = new Notification(evTitle(e) + " · Київ", { body: evText(e), tag: "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: !clear });
         n.onclick = function () { window.focus(); n.close(); };
-      } catch (e) {}
+      } catch (x) {}
     }
   }
   function hideToast() {
     var t = $("toast"); t.classList.remove("in");
-    setTimeout(function () { if (!t.classList.contains("in")) t.hidden = true; }, 350);
+    setTimeout(function () { if (!t.classList.contains("in")) t.hidden = true; }, 520);
+  }
+
+  // Дзвіночок: події за добу. Зберігаються лише в цьому браузері; точні часи дає посередник (events)
+  var BELL = { items: recall("kpo-notifs", []), seen: recall("kpo-notifs-seen", 0) };
+  if (!Array.isArray(BELL.items)) BELL.items = [];
+  if (!BELL.seen) { BELL.seen = Date.now(); store("kpo-notifs-seen", BELL.seen); }   // перший візит: історія вже «прочитана»
+  function recall(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function ms(iso) { return new Date(iso).getTime(); }
+  function remember(list, isNew) {
+    list.forEach(function (e) {
+      if (["start", "red", "clear"].indexOf(e.type) < 0 || !ms(e.at)) return;
+      // та сама подія: сайт помітив її на кілька секунд пізніше за допис КМДА — лишаємо точний час
+      var same = BELL.items.filter(function (x) { return x.type === e.type && Math.abs(ms(x.at) - ms(e.at)) < 4 * 60000; })[0];
+      if (same) { if (ms(e.at) < ms(same.at)) same.at = e.at; if (isNew && !same.got) same.got = Date.now(); return; }
+      BELL.items.push({ type: e.type, at: e.at, red: !!e.red, got: isNew ? Date.now() : 0 });
+    });
+    BELL.items = BELL.items.filter(function (x) { return Date.now() - ms(x.at) < 24 * 3600000; })
+      .sort(function (x, y) { return ms(y.at) - ms(x.at); }).slice(0, 20);
+    store("kpo-notifs", BELL.items);
+    drawBell();
+  }
+  function unread(x) { return Math.max(ms(x.at), x.got || 0) > BELL.seen; }
+  function drawBell() {
+    var n = BELL.items.filter(unread).length, open = !$("bell-panel").hidden, today = fmt(new Date().toISOString(), { day: "numeric", month: "numeric" });
+    $("bell-n").hidden = !n || open;
+    $("bell-n").textContent = n > 9 ? "9+" : n;
+    $("bell").setAttribute("aria-label", "Сповіщення" + (n ? ", нових: " + n : ""));
+    $("bell-list").innerHTML = BELL.items.map(function (e) {
+      var when = (fmt(e.at, { day: "numeric", month: "numeric" }) === today ? "" : "вчора, ") + hm(e.at);
+      return '<li class="' + (unread(e) ? "new" : "") + '">' + icon(kind(e)) + '<div class="nt-b"><p class="nt-h"><b>' + evTitle(e) + "</b><time>" + esc(when) + "</time></p><p>" +
+        (e.type === "clear" ? "Київ. За даними КМДА." : e.type === "red" ? "Загроза зросла під час тривоги." : "Київ. За даними КМДА.") + "</p></div></li>";
+    }).join("") || '<li class="empty">Останнім часом тривог не було</li>';
+  }
+  function openBell(on) {
+    $("bell-panel").hidden = !on;
+    $("bell").setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) hideToast();
+    drawBell();                                             // нові ще позначені крапкою
+    if (on) { BELL.seen = Date.now(); store("kpo-notifs-seen", BELL.seen); }
+  }
+  function initBell() {
+    $("bell-wrap").hidden = false;
+    $("bell").onclick = function () { openBell($("bell-panel").hidden); };
+    document.addEventListener("click", function (e) { if (!$("bell-panel").hidden && !e.target.closest("#bell-wrap, #toast")) openBell(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("bell-panel").hidden) { openBell(false); $("bell").focus(); } });
+    $("bell-bg").onchange = function () {
+      if (bgOn()) { store("kpo-alert-bg", 0); return drawBg(); }
+      Promise.resolve(Notification.requestPermission()).then(function (p) { if (p === "granted") store("kpo-alert-bg", 1); drawBg(); });
+    };
+    drawBg(); drawBell();
   }
 
   // Сповіщення браузера, коли сайт відкрито у фоновій вкладці. Лише комп'ютер: на телефоні браузер
   // присипляє вкладку, і обіцяти сповіщення було б нечесно — там надійний застосунок.
   var BG_OK = "Notification" in window && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  function bgOn() { try { return BG_OK && Notification.permission === "granted" && localStorage.getItem("kpo-alert-bg") === "1"; } catch (e) { return false; } }
+  function bgOn() { return BG_OK && Notification.permission === "granted" && recall("kpo-alert-bg", 0) === 1; }
   function drawBg() {
-    var b = $("alert-bg"), on = bgOn();
-    b.hidden = !BG_OK || Notification.permission === "denied";
-    b.setAttribute("aria-pressed", on ? "true" : "false");
-    b.textContent = on ? "Сповіщення ввімкнено" : "Сповіщати, поки вкладка у фоні";
+    var no = BG_OK && Notification.permission === "denied";
+    $("bell-bg-row").hidden = !BG_OK;
+    $("bell-bg").checked = bgOn();
+    $("bell-bg").disabled = no;
+    $("bell-bg-note").textContent = no ? "Заборонено в налаштуваннях браузера" : "Поки сайт відкритий в іншій вкладці";
   }
   function initLiveAlert(api) {
     if (!api || ALERT.timer) return;
@@ -288,16 +359,9 @@
       fetch(url, { cache: "no-store", signal: stop ? stop.signal : undefined }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j || (j.state !== "active" && j.state !== "clear")) return;   // «не знаємо» чи помилка — стан не міняємо
         ALERT.live = j; ALERT.liveAt = Date.now();
+        if (Array.isArray(j.events)) remember(j.events, false);
       }).catch(function () {}).then(function () { clearTimeout(cut); busy = false; ALERT.wait = false; renderAlert(null); });
     }
-    $("alert-bg").onclick = function () {
-      if (bgOn()) { localStorage.removeItem("kpo-alert-bg"); return drawBg(); }
-      Promise.resolve(Notification.requestPermission()).then(function (p) {
-        if (p === "granted") localStorage.setItem("kpo-alert-bg", "1");
-        drawBg();
-      });
-    };
-    drawBg();
     poll(true);
     ALERT.timer = setInterval(poll, POLL_MS);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(true); });
@@ -910,6 +974,7 @@
   function renderAll(d) {
     DATA = d;
     renderHeader(d);
+    if ($("bell-wrap").hidden) initBell();
     if (d.address_api && !ALERT.timer) ALERT.wait = true;
     renderAlert(d);
     renderForecast(d.forecast);

@@ -1,7 +1,7 @@
 // Тести /alert посередника: node --test worker/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePosts, currentAlert } from "./address-proxy.js";
+import { parsePosts, currentAlert, alertEvents } from "./address-proxy.js";
 
 const post = (id, at, text) =>
   `<div class="tgme_widget_message" data-post="KyivCityOfficial/${id}"><div class="tgme_widget_message_text js-message_text" dir="auto">${text}</div>` +
@@ -47,4 +47,12 @@ test("лише новини, але сторінка сягає понад 12 г
 test("оголошення старше 12 год не вважаємо поточною тривогою", () => {
   const p = parsePosts(post(1, "2026-12-16T07:00:00+00:00", START_RED) + post(2, "2026-12-16T20:00:00+00:00", NEWS));
   assert.equal(currentAlert(p, NOW).state, "clear");
+});
+
+test("події для дзвіночка: найновіші першими, повтор тієї ж загрози не дублюється", () => {
+  const p = parsePosts(post(1, "2026-12-16T18:00:00+00:00", START_DRONE) + post(2, "2026-12-16T18:10:00+00:00", START_DRONE) +
+    post(3, "2026-12-16T18:20:00+00:00", START_RED) + post(4, "2026-12-16T19:00:00+00:00", END) + post(5, "2026-12-16T19:30:00+00:00", NEWS) +
+    post(6, "2026-12-16T20:49:32+00:00", START_RED));
+  assert.deepEqual(alertEvents(p, NOW).map((e) => [e.type, e.at.slice(11, 16), e.red]),
+    [["start", "20:49", true], ["clear", "19:00", false], ["red", "18:20", true], ["start", "18:00", false]]);
 });
