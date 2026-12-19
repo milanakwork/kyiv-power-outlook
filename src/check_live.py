@@ -123,6 +123,22 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
     return errs
 
 
+def alert_warning(base: str) -> str | None:
+    """Чи відповідає посередник на /alert. Не помилка (є запасний шлях через data.json),
+    але без нього тривога на сайті запізнюється до 10 хв — мовчати про це не можна."""
+    api = json.loads(_get(base, "data.json")).get("address_api")
+    if not api:
+        return None
+    req = urllib.request.Request(api.rstrip("/") + "/alert", headers={
+        "Origin": "https://milanakwork.github.io", "User-Agent": "kyiv-power-outlook-check"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            state = json.load(r).get("state")
+        return None if state in ("active", "clear", "unknown") else f"/alert: неочікувана відповідь {state!r}"
+    except (OSError, ValueError) as exc:
+        return f"/alert не працює ({exc}) — тривога на сайті запізнюється до 10 хв; оновіть воркер (docs/address_search.md)"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=LIVE)
@@ -133,6 +149,8 @@ def main() -> int:
         print("ПОМИЛКИ:\n- " + "\n- ".join(errs))
         return 1
     print(f"OK: {a.base} — усі перевірки пройдено")
+    if a.base.startswith("http") and (w := alert_warning(a.base)):
+        print(f"::warning title=Тривога на сайті::{w}")   # жовта позначка в Actions, запуск лишається зеленим
     return 0
 
 

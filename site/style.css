@@ -130,6 +130,20 @@ summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: 44px
 /* зараз тривога */
 .alert-now { background: #FFF1DC; border: 1px solid #FFB547; color: var(--ink); border-radius: 18px; padding: 14px 18px; font-size: 15px; line-height: 1.45; }
 .alert-now.red { background: #FFE4DA; border-color: #FF5A36; }
+.alert-calm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -8px 4px; font-size: 13px; color: var(--grey); }
+.alert-calm[hidden] { display: none; }
+.alert-calm button { border: 0; background: none; padding: 6px 0; font: 600 13px Inter, system-ui, sans-serif; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* картка збоку: на комп'ютері виїжджає справа, на телефоні — згори */
+.toast { position: fixed; top: 24px; right: 24px; z-index: 1500; width: min(360px, calc(100vw - 32px)); display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 20px;
+  background: #FFB547; color: var(--ink); font-size: 15px; line-height: 1.4; box-shadow: 0 12px 32px rgba(22, 24, 29, .22); transform: translateX(calc(100% + 32px)); transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
+.toast[hidden] { display: none; }
+.toast.in { transform: none; }
+.toast.red { background: #FF5A36; } .toast.clear { background: var(--accent); }
+.toast svg { flex-shrink: 0; margin-top: 1px; } .toast .t-ok, .toast.clear .t-warn { display: none; } .toast.clear .t-ok { display: inline; }
+.toast div { flex: 1; min-width: 0; } .toast-t { font: 600 16px/1.3 Unbounded, system-ui, sans-serif; letter-spacing: -0.02em; margin-bottom: 2px; }
+.toast button { flex-shrink: 0; width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+@media (max-width: 640px) { .toast { top: 12px; right: 16px; left: 16px; width: auto; transform: translateY(calc(-100% - 24px)); } }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 
 /* що буде завтра */
 main > .tomorrow { display: flex; flex-direction: column; gap: 18px; }

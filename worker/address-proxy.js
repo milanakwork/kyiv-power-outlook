@@ -13,8 +13,8 @@
  *   GET /alert                              → {state: active|clear|unknown, since, red, last_post_at, checked_at}
  *
  * Читає публічний веб-перегляд офіційного каналу КМДА (t.me/s/KyivCityOfficial) — те саме
- * джерело й ті самі правила, що src/processing/live_alerts.py. Сторінка кешується на 20 с,
- * тож скільки б людей не відкрили сайт, до Telegram іде щонайбільше 3 запити на хвилину.
+ * джерело й ті самі правила, що src/processing/live_alerts.py. Відповідь кешується на 10 с,
+ * тож скільки б людей не відкрили сайт, з одного вузла Cloudflare до Telegram іде щонайбільше ~6 запитів на хвилину.
  *
  * Приватність: адреси ніде не зберігаються й не логуються; відповіді YASNO кешуються
  * на годину лише як відповіді (без того, хто питав). Відповідає тільки нашому сайту.
@@ -73,18 +73,24 @@ export function currentAlert(posts, now = new Date()) {
   return { state: seen || covers ? "clear" : "unknown", since: null, red: false };
 }
 
+// Одна відповідь на всіх, хто питає протягом 10 с (у межах одного екземпляра воркера)
+const ALERT_TTL_S = 10;
+let memo = { at: 0, body: null };
+
 async function alertNow(origin) {
+  if (memo.body && Date.now() - memo.at < ALERT_TTL_S * 1000) return reply(200, memo.body, origin);
   try {
     const r = await fetch(KMDA, {
       headers: { "User-Agent": "kyiv-power-outlook (open-source portfolio project)" },
-      cf: { cacheTtl: 20, cacheEverything: true },
+      cf: { cacheTtl: ALERT_TTL_S, cacheEverything: true },
     });
     if (!r.ok) return reply(502, { error: "upstream", status: r.status }, origin);
     const posts = parsePosts(await r.text());
     if (!posts.length) return reply(502, { error: "parse" }, origin);   // змінилася розмітка — сайт візьме data.json
     const a = currentAlert(posts);
-    return reply(200, { state: a.state, since: a.since, red: a.red,
-      last_post_at: posts[posts.length - 1].posted_at, checked_at: new Date().toISOString() }, origin);
+    memo = { at: Date.now(), body: { state: a.state, since: a.since, red: a.red,
+      last_post_at: posts[posts.length - 1].posted_at, checked_at: new Date().toISOString() } };
+    return reply(200, memo.body, origin);
   } catch (e) {
     return reply(502, { error: "upstream" }, origin);
   }

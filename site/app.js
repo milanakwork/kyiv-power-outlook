@@ -186,36 +186,121 @@
       '<p class="muted small">За новинами Української правди й Суспільного Київ. Перевіряємо кожні 10 хвилин — востаннє ' + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" })) + ".</p>";
   }
 
-  // Банер «зараз тривога» — за каналом КМДА. Якщо є посередник (address_api), питаємо його
-  // кожні 30 с (/alert читає канал напряму); інакше — те, що зібрав останній запуск (до 10 хв).
-  var ALERT = { file: null, live: null, liveAt: 0 };
-  var LIVE_FRESH_MS = 3 * 60000;   // свіжа відповідь посередника важливіша за data.json
-  function renderAlert(f) {
-    if (f) ALERT.file = f.alert_now || null;
-    var live = ALERT.live && Date.now() - ALERT.liveAt < LIVE_FRESH_MS ? ALERT.live : null;
-    var a = live ? (live.state === "active" ? { since: live.since, red: live.red } : null) : ALERT.file;
-    var box = $("alert-now");
-    if (!a) { box.hidden = true; return; }
-    box.hidden = false;
-    box.className = "alert-now" + (a.red ? " red" : "");
-    box.innerHTML = "<b>Зараз у Києві " + (a.red ? "ракетна загроза" : "повітряна тривога") + "</b> · з " + esc(fmt(a.since, { hour: "2-digit", minute: "2-digit" })) +
-      ". Ідіть в укриття. Дані КМДА, " + (live ? "перевіряємо щопів хвилини" : "оновлюємо кожні 10 хвилин") +
-      " — для миттєвих сповіщень користуйтеся застосунком «Повітряна тривога».";
+  // Тривога зараз. КМДА пише допис тієї ж секунди, що й сирена, тож усе залежить від того, як часто
+  // питаємо. Посередник (address_api + /alert) читає канал напряму; без нього — data.json (до 10 хв).
+  var ALERT = { file: null, fileAt: 0, live: null, liveAt: 0, shown: undefined, lastPoll: 0, wait: false };
+  var LIVE_FRESH_MS = 3 * 60000;                         // свіжа відповідь посередника важливіша за data.json
+  var POLL_MS = 15000, POLL_BG_MS = 30000;               // відкрита вкладка / вкладка у фоні зі сповіщеннями
+
+  /** Який стан показувати: { a: тривога або null, live: чи напряму }. Зник зв'язок — це не відбій:
+   *  файл міг вийти після останньої відповіді посередника, але дані для нього зібрано раніше. Тому йому
+   *  віримо, лише коли він новіший із запасом на збір і публікацію або знає про пізнішу тривогу. */
+  var FILE_LAG_MS = 15 * 60000;
+  function alertState(now) {
+    var L = ALERT.live, F = ALERT.file;
+    if (!L) return { a: F, live: false };
+    var fresh = now - ALERT.liveAt < LIVE_FRESH_MS;
+    var fileKnowsMore = ALERT.fileAt > ALERT.liveAt + FILE_LAG_MS || (F && new Date(F.since).getTime() > ALERT.liveAt);
+    if (!fresh && fileKnowsMore) return { a: F, live: false };
+    return { a: L.state === "active" ? { since: L.since, red: !!L.red } : null, live: fresh };
+  }
+  /** Що змінилося: "start" | "red" (загроза зросла) | "clear" | null. prev undefined — сторінку щойно відкрито. */
+  function alertEvent(prev, a) {
+    if (a && (!prev || prev.since !== a.since)) return "start";
+    if (a && a.red && !prev.red) return "red";
+    if (!a && prev) return "clear";
+    return null;
+  }
+  window.KPO_ALERT = { state: alertState, event: alertEvent, store: ALERT };   // для перевірок у браузері
+
+  function hm(iso) { return fmt(iso, { hour: "2-digit", minute: "2-digit" }); }
+  function alertName(a) { return a.red ? "Ракетна загроза" : "Повітряна тривога"; }
+
+  function renderAlert(d) {
+    if (d) { ALERT.file = d.forecast.alert_now || null; ALERT.fileAt = new Date(d.generated_at).getTime(); }
+    var s = alertState(Date.now()), a = s.a, ev = alertEvent(ALERT.shown, a), box = $("alert-now");
+    box.hidden = !a;
+    if (a) {
+      box.className = "alert-now" + (a.red ? " red" : "");
+      box.innerHTML = "<b>Зараз у Києві " + (a.red ? "ракетна загроза" : "повітряна тривога") + "</b> · з " + esc(hm(a.since)) +
+        ". Ідіть в укриття. Дані КМДА, " + (s.live ? "перевіряємо кожні 15 секунд" : "можуть запізнюватися до 10 хвилин") +
+        ". Сайт не замінює сирену й застосунок «Повітряна тривога».";
+    }
+    var calm = $("alert-calm");
+    calm.hidden = !!a || !s.live;
+    if (!calm.hidden) $("alert-calm-text").textContent = "Тривоги в Києві немає · перевірено о " + hm(new Date(ALERT.liveAt).toISOString());
+    // data.json міг застаріти: картку показуємо, коли посередник уже відповів (або не зміг)
+    if (!ALERT.wait) { if (ev) announce(ev, a || ALERT.shown); ALERT.shown = a; }
+    document.title = (a ? (a.red ? "Ракетна загроза" : "Тривога") + " у Києві · " : "") + TITLE;
+  }
+
+  // Картка збоку: тривога лишається, доки її не закриють або не буде відбою; відбій зникає сам
+  var TITLE = document.title, toastTimer = null;
+  function announce(ev, a) {
+    var key = "kpo-alert-closed", closed = null;
+    try { closed = sessionStorage.getItem(key); } catch (e) {}
+    if (ev === "start" && closed === a.since + a.red) return;    // цю саму вже закрили (оновили сторінку)
+    var t = $("toast"), clear = ev === "clear";
+    var title = clear ? "Відбій тривоги" : alertName(a), text = clear ? "Можна виходити з укриття." : "Київ, з " + hm(a.since) + ". Ідіть в укриття.";
+    clearTimeout(toastTimer);
+    t.className = "toast " + (clear ? "clear" : a.red ? "red" : "warn");
+    $("toast-title").textContent = title;
+    $("toast-text").textContent = text;
+    t.hidden = false;
+    void t.offsetWidth;                  // щоб виїзд спрацював і для другої картки поспіль
+    t.classList.add("in");
+    $("toast-close").onclick = function () {
+      if (!clear) try { sessionStorage.setItem(key, a.since + a.red); } catch (e) {}
+      hideToast();
+    };
+    if (clear) toastTimer = setTimeout(hideToast, 15000);
+    if (document.hidden && bgOn()) {
+      try {
+        var n = new Notification(title + " · Київ", { body: text, tag: "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: !clear });
+        n.onclick = function () { window.focus(); n.close(); };
+      } catch (e) {}
+    }
+  }
+  function hideToast() {
+    var t = $("toast"); t.classList.remove("in");
+    setTimeout(function () { if (!t.classList.contains("in")) t.hidden = true; }, 350);
+  }
+
+  // Сповіщення браузера, коли сайт відкрито у фоновій вкладці. Лише комп'ютер: на телефоні браузер
+  // присипляє вкладку, і обіцяти сповіщення було б нечесно — там надійний застосунок.
+  var BG_OK = "Notification" in window && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  function bgOn() { try { return BG_OK && Notification.permission === "granted" && localStorage.getItem("kpo-alert-bg") === "1"; } catch (e) { return false; } }
+  function drawBg() {
+    var b = $("alert-bg"), on = bgOn();
+    b.hidden = !BG_OK || Notification.permission === "denied";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.textContent = on ? "Сповіщення ввімкнено" : "Сповіщати, поки вкладка у фоні";
   }
   function initLiveAlert(api) {
     if (!api || ALERT.timer) return;
-    var url = api.replace(/\/+$/, "") + "/alert";
-    function poll() {
-      if (document.hidden) return;
-      fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        if (!j || (j.state !== "active" && j.state !== "clear")) return;   // «не знаємо» чи помилка — лишаємо data.json
+    var url = api.replace(/\/+$/, "") + "/alert", busy = false;
+    function poll(force) {
+      var now = Date.now();
+      if (busy || (document.hidden && !bgOn())) return;
+      if (!force && now - ALERT.lastPoll < (document.hidden ? POLL_BG_MS : POLL_MS) - 1000) return;
+      busy = true; ALERT.lastPoll = now;
+      var stop = window.AbortController ? new AbortController() : null, cut = setTimeout(function () { if (stop) stop.abort(); }, 10000);
+      fetch(url, { cache: "no-store", signal: stop ? stop.signal : undefined }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || (j.state !== "active" && j.state !== "clear")) return;   // «не знаємо» чи помилка — стан не міняємо
         ALERT.live = j; ALERT.liveAt = Date.now();
-        renderAlert(null);
-      }).catch(function () {});
+      }).catch(function () {}).then(function () { clearTimeout(cut); busy = false; ALERT.wait = false; renderAlert(null); });
     }
-    poll();
-    ALERT.timer = setInterval(poll, 30000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
+    $("alert-bg").onclick = function () {
+      if (bgOn()) { localStorage.removeItem("kpo-alert-bg"); return drawBg(); }
+      Promise.resolve(Notification.requestPermission()).then(function (p) {
+        if (p === "granted") localStorage.setItem("kpo-alert-bg", "1");
+        drawBg();
+      });
+    };
+    drawBg();
+    poll(true);
+    ALERT.timer = setInterval(poll, POLL_MS);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(true); });
   }
 
   function renderSchedule(s, f, bot) {
@@ -825,7 +910,8 @@
   function renderAll(d) {
     DATA = d;
     renderHeader(d);
-    renderAlert(d.forecast);
+    if (d.address_api && !ALERT.timer) ALERT.wait = true;
+    renderAlert(d);
     renderForecast(d.forecast);
     renderWeek(d.week);
     window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };

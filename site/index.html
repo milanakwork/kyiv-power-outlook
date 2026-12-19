@@ -114,6 +114,11 @@
 })();
 </script>
 <link rel="stylesheet" href="style.css">
+<div id="toast" class="toast" role="alert" hidden>
+  <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="t-warn" d="M12 3 2.5 20h19L12 3ZM12 10v4M12 17h.01"/><path class="t-ok" d="M20 6 9 17l-5-5"/></svg>
+  <div><p id="toast-title" class="toast-t"></p><p id="toast-text"></p></div>
+  <button type="button" id="toast-close" aria-label="Закрити повідомлення">×</button>
+</div>
 <div class="page">
 
 <header class="top">
@@ -139,7 +144,8 @@
 </header>
 
 <main>
-<div id="alert-now" class="alert-now" role="status" aria-live="polite" hidden></div>
+<div id="alert-now" class="alert-now" hidden></div>
+<p id="alert-calm" class="alert-calm" hidden><span id="alert-calm-text"></span> <button type="button" id="alert-bg" hidden></button></p>
 <section id="tomorrow" class="card tomorrow" aria-labelledby="tomorrow-title">
   <div class="head">
     <div>
