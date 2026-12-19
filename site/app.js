@@ -276,8 +276,7 @@
     }
     if (document.hidden && bgOn()) {
       try {
-        var n = new Notification(evTitle(e) + " · Київ", { body: evText(e), tag: "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: !clear });
-        n.onclick = function () { window.focus(); n.close(); };
+        notify(evTitle(e) + " · Київ", evText(e), !clear);
       } catch (x) {}
     }
   }
@@ -338,7 +337,15 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("bell-panel").hidden) { openBell(false); $("bell").focus(); } });
     $("bell-bg").onchange = function () {
       if (bgOn()) { store("kpo-alert-bg", 0); return drawBg(); }
-      Promise.resolve(Notification.requestPermission()).then(function (p) { if (p === "granted") store("kpo-alert-bg", 1); drawBg(); });
+      Promise.resolve(Notification.requestPermission()).then(function (p) {
+        if (p !== "granted") return drawBg("Браузер не дав дозволу. Увімкніть сповіщення для цього сайту біля адресного рядка.");
+        store("kpo-alert-bg", 1);
+        drawBg("Надсилаємо пробне сповіщення…");
+        // одразу видно, чи пропускає сповіщення комп'ютер, а не лише браузер
+        var n = notify("Сповіщення ввімкнено", "Так виглядатиме тривога, поки сайт відкритий в іншій вкладці.", false);
+        n.onshow = function () { drawBg("Надіслали пробне. Не бачите? Дозвольте браузеру сповіщення в налаштуваннях комп'ютера."); };
+        n.onerror = function () { store("kpo-alert-bg", 0); drawBg("Комп'ютер не показав сповіщення. Дозвольте їх браузеру в налаштуваннях системи."); };
+      });
     };
     drawBg(); drawBell();
   }
@@ -347,12 +354,17 @@
   // присипляє вкладку, і обіцяти сповіщення було б нечесно — там надійний застосунок.
   var BG_OK = "Notification" in window && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   function bgOn() { return BG_OK && Notification.permission === "granted" && recall("kpo-alert-bg", 0) === 1; }
-  function drawBg() {
-    var no = BG_OK && Notification.permission === "denied";
-    $("bell-bg-row").hidden = !BG_OK;
+  function notify(title, body, stay) {
+    var n = new Notification(title, { body: body, tag: "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: stay });
+    n.onclick = function () { window.focus(); n.close(); };
+    return n;
+  }
+  // Де сповіщення неможливі або заборонені, перемикача немає; note — пояснення після натиску
+  function drawBg(note) {
+    $("bell-bg-row").hidden = !BG_OK || (Notification.permission === "denied" && !note);
     $("bell-bg").checked = bgOn();
-    $("bell-bg").disabled = no;
-    $("bell-bg-note").textContent = no ? "Заборонено в налаштуваннях браузера" : "Поки сайт відкритий в іншій вкладці";
+    $("bell-bg").disabled = BG_OK && Notification.permission === "denied";
+    $("bell-bg-note").textContent = note || "Поки сайт відкритий в іншій вкладці";
   }
   function initLiveAlert(api) {
     if (!api || ALERT.timer) return;
