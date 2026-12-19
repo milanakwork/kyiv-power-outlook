@@ -20,7 +20,7 @@ from src import config, db
 from src.collectors.common import iso, utc_now
 from src.collectors import osm_places
 from src.collectors import places as places_mod
-from src.forecast import backtest, horizon, model
+from src.forecast import backtest, horizon, model, trend
 from src.processing import news as news_mod
 from src.prerender import prerender
 
@@ -118,6 +118,8 @@ def build(out: Path, save: bool) -> dict:
             "track": model.track_record(conn, today),
             "backtest": bt,
             "week": week,
+            # «стане краще чи гірше» — для сповіщень у дзвіночку
+            "trend": trend.build(conn, now, fc),
             "news": news_mod.latest(conn, now),
             # ім'я Telegram-бота пише src/bot/run.py після першого запуску з токеном
             "bot": _bot_username(),

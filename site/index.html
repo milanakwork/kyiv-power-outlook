@@ -148,8 +148,10 @@
     </button>
     <div class="bell-panel" id="bell-panel" role="dialog" aria-label="Сповіщення" hidden>
       <div class="bp-top"><h2>Сповіщення за сьогодні</h2><p id="bell-state"></p></div>
-      <ul id="bell-list"></ul>
-      <label class="bp-bg" id="bell-bg-row" hidden><span><b>Сповіщати у фоні</b><span id="bell-bg-note">Поки сайт відкритий в іншій вкладці</span></span><input type="checkbox" role="switch" id="bell-bg"></label>
+      <div id="bell-next-box" hidden><h3>Що далі</h3><ul id="bell-next" class="bp-list"></ul></div>
+      <h3>Тривоги</h3>
+      <ul id="bell-list" class="bp-list"></ul>
+      <label class="bp-bg" id="bell-bg-row" hidden><span><b>Сповіщати у фоні</b><span id="bell-bg-note">Тривоги й новий графік, поки сайт відкритий в іншій вкладці</span></span><input type="checkbox" role="switch" id="bell-bg"></label>
       <p class="bp-foot">Сайт не замінює сирену й застосунок «Повітряна тривога».</p>
     </div>
   </div>

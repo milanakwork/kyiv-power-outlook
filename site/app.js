@@ -238,7 +238,10 @@
   var GLYPH = {
     warn: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 16.9h.01"/>',
     red: '<path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 16.9h.01"/>',
-    clear: '<path d="M19.5 6.5 9.5 17l-5-5"/>'
+    clear: '<path d="M19.5 6.5 9.5 17l-5-5"/>',
+    better: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+    worse: '<path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/>',
+    same: '<path d="M5 9.5h14M5 14.5h14"/>'
   };
   function kind(e) { return e.type === "clear" ? "clear" : e.red ? "red" : "warn"; }
   function icon(k) {
@@ -255,30 +258,30 @@
     try { closed = sessionStorage.getItem(key); } catch (x) {}
     if (ev === "start" && closed === a.since + a.red) return;    // цю саму вже закрили (оновили сторінку)
     remember([e], true);
-    var t = $("toast"), panelOpen = !$("bell-panel").hidden;
-    clearTimeout(toastTimer);
-    $("toast-icon").innerHTML = icon(kind(e));
-    $("toast-title").textContent = evTitle(e);
-    $("toast-time").textContent = Date.now() - new Date(e.at) < 90000 ? "зараз" : "з " + hm(e.at);
-    $("toast-text").textContent = evText(e);
-    var b = $("bell"); b.classList.remove("ring"); void b.getBoundingClientRect(); b.classList.add("ring");
-    $("toast-close").onclick = function (x) {
-      x.stopPropagation();
+    showToast(kind(e), evTitle(e), Date.now() - new Date(e.at) < 90000 ? "зараз" : "з " + hm(e.at), evText(e), clear, function () {
       if (!clear) try { sessionStorage.setItem(key, a.since + a.red); } catch (y) {}
-      hideToast();
-    };
-    t.onclick = function () { hideToast(); openBell(true); };
-    if (!panelOpen) {                    // відкрито список — подія вже в ньому
-      t.hidden = false;
-      void t.offsetWidth;                // щоб виїзд спрацював і для другої картки поспіль
-      t.classList.add("in");
-      if (clear) toastTimer = setTimeout(hideToast, 15000);
-    }
+    });
     if (document.hidden && bgOn()) {
       try {
         notify(evTitle(e) + " · Київ", evText(e), !clear);
       } catch (x) {}
     }
+  }
+  function showToast(k, title, time, text, auto, onClose) {
+    var t = $("toast");
+    clearTimeout(toastTimer);
+    $("toast-icon").innerHTML = icon(k);
+    $("toast-title").textContent = title;
+    $("toast-time").textContent = time;
+    $("toast-text").textContent = text;
+    var b = $("bell"); b.classList.remove("ringing"); void b.getBoundingClientRect(); b.classList.add("ringing");
+    $("toast-close").onclick = function (x) { x.stopPropagation(); if (onClose) onClose(); hideToast(); };
+    t.onclick = function () { hideToast(); openBell(true); };
+    if (!$("bell-panel").hidden) return;   // відкрито список — подія вже в ньому
+    t.hidden = false;
+    void t.offsetWidth;                    // щоб виїзд спрацював і для другої картки поспіль
+    t.classList.add("in");
+    if (auto) toastTimer = setTimeout(hideToast, 15000);
   }
   function hideToast() {
     var t = $("toast"); t.classList.remove("in");
@@ -286,7 +289,7 @@
   }
 
   // Дзвіночок: лише сьогоднішні події (доба — за Києвом), опівночі список починається заново. Зберігаються лише в цьому браузері; точні часи дає посередник (events)
-  var BELL = { items: recall("kpo-notifs", []), seen: recall("kpo-notifs-seen", 0) };
+  var BELL = { items: recall("kpo-notifs", []), seen: recall("kpo-notifs-seen", 0), got: {} };
   if (!Array.isArray(BELL.items)) BELL.items = [];
   if (!BELL.seen) { BELL.seen = Date.now(); store("kpo-notifs-seen", BELL.seen); }   // перший візит: історія вже «прочитана»
   function recall(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
@@ -310,18 +313,81 @@
     BELL.items = BELL.items.filter(function (x) { return dayKyiv(x.at) === today || ms(x.at) >= since - 1000; });
     store("kpo-notifs", BELL.items);
   }
+
+  // «Що далі»: стане краще чи гірше. Числа рахує src/forecast/trend.py, а текст складаємо тут,
+  // бо лише браузер знає обрану групу (вона нікуди не надсилається).
+  var NEXT = { items: [], known: null };
+  function hours(m) { return q(Math.round(m / 30) / 2) + " год"; }
+  function trendOf(diff, eps) { return diff <= -eps ? "better" : diff >= eps ? "worse" : "same"; }
+  function outlookNotes(d, group, now) {
+    var T = d.trend || {}, out = [], today = dayKyiv(now.toISOString()), x = T.schedule;
+    function isToday(date) { return dayKyiv(date + "T12:00:00Z") === today; }
+    if (x) {
+      var mine = group && x.groups[group], names = Object.keys(x.groups), td = isToday(x.date), k;
+      var avg = function (i) { return names.reduce(function (a, n) { return a + x.groups[n][i]; }, 0) / names.length; };
+      var was = mine ? mine[0] : avg(0), will = mine ? mine[1] : avg(1);
+      k = trendOf(will - was, 30);
+      out.push({ id: "schedule" + x.date + x.at, kind: k, at: x.at, href: "#schedule",
+        title: (td ? "Сьогодні" : "Завтра") + (k === "better" ? " світла більше" : k === "worse" ? " світла менше" : td ? " — як учора" : " — як сьогодні"),
+        text: (mine ? "Група " + group : "У середньому по групах Києва") + ": без світла " + hours(will) +
+          (k === "same" ? ", майже без змін." : (td ? ", учора було " : ", сьогодні — ") + hours(was) + ".") });
+    }
+    if (T.plan) {
+      var p = T.plan, kp = trendOf((p.now[1] - p.before[1]) || (p.now[0] - p.before[0]), 0.1);
+      out.push({ id: "plan" + p.date + p.at, kind: kp, at: p.at, href: "#tomorrow",
+        title: kp === "better" ? "Завтра обмежень менше" : kp === "worse" ? "Завтра обмежень більше" : "Завтра обмеження такі самі",
+        text: "План Укренерго: " + (p.now[1] ? "до " + q(p.now[1]) + (p.now[1] === 1 ? " черги" : " черг") : "без відключень") + ", сьогодні — " + (p.before[1] ? "до " + q(p.before[1]) : "без відключень") + ". Години по групах ще не вийшли." });
+    }
+    if (T.risk) {
+      var r = T.risk, up = r.p > r.p_before;
+      out.push({ id: "risk" + r.date + r.level, kind: up ? "worse" : "better", at: r.at, href: "#forecast",
+        title: up ? "Ризик екстрених зріс" : "Ризик екстрених знизився",
+        text: "Завтра " + Math.round(r.p * 100) + "%, на сьогодні було " + Math.round(r.p_before * 100) + "%. Прогноз моделі." });
+    }
+    // Тиждень — раз на день, о 08:00 за Києвом, і лише якщо на перевірці модель краща за середню частоту
+    var w = d.week && d.week.week, hh = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(now);
+    if (w && w.skill > 0 && w.base && hh >= 8) {
+      var kw = w.p <= w.base * .8 ? "better" : w.p >= w.base * 1.25 ? "worse" : "same";
+      var at8 = new Date(now); at8.setUTCMinutes(0, 0, 0); at8 = new Date(at8.getTime() - (hh - 8) * 3600000);
+      out.push({ id: "week" + today, kind: kw, at: at8.toISOString(), href: "#week",
+        title: kw === "better" ? "Спокійніший тиждень" : kw === "worse" ? "Ризикованіший тиждень" : "Звичайний тиждень",
+        text: "Ризик екстрених за 7 днів — " + Math.round(w.p * 100) + "%, зазвичай " + Math.round(w.base * 100) + "%. Орієнтир, а не графік." });
+    }
+    return out.filter(function (n) { return dayKyiv(n.at) === today; }).sort(function (a, b) { return ms(b.at) - ms(a.at); });
+  }
+  window.KPO_NEXT = outlookNotes;          // для перевірок у браузері
+  function renderNext(d) {
+    NEXT.items = outlookNotes(d, localStorage.getItem("kpo-group"), new Date());
+    var fresh = NEXT.known && NEXT.items.filter(function (n) { return NEXT.known.indexOf(n.id) < 0; });
+    NEXT.known = (NEXT.known || []).concat(NEXT.items.map(function (n) { return n.id; }));
+    // Картка — лише для нового, що вийшло, поки сайт відкрито, і ніколи поверх тривоги
+    if (fresh && fresh.length) {
+      var n = fresh[0];
+      fresh.forEach(function (f) { f.got = Date.now(); BELL.got[f.id] = f.got; });
+      if (!ALERT.shown) {
+        showToast(n.kind, n.title, "зараз", n.text, true);
+        if (document.hidden && bgOn()) try { notify(n.title, n.text, false, "kpo-next"); } catch (e) {}
+      }
+    }
+    NEXT.items.forEach(function (n) { n.got = BELL.got[n.id] || 0; });
+    drawBell();
+  }
   function unread(x) { return Math.max(ms(x.at), x.got || 0) > BELL.seen; }
   function drawBell() {
     dropOld();
-    var n = BELL.items.filter(unread).length, open = !$("bell-panel").hidden, today = dayKyiv(new Date().toISOString());
+    var n = BELL.items.concat(NEXT.items).filter(unread).length, open = !$("bell-panel").hidden, today = dayKyiv(new Date().toISOString());
     $("bell-n").hidden = !n || open;
     $("bell-n").textContent = n > 9 ? "9+" : n;
     $("bell").setAttribute("aria-label", "Сповіщення" + (n ? ", нових: " + n : ""));
+    $("bell-next-box").hidden = !NEXT.items.length;
+    $("bell-next").innerHTML = NEXT.items.map(function (x) {
+      return '<li class="' + (unread(x) ? "new" : "") + '"><a href="' + x.href + '">' + icon(x.kind) + '<div class="nt-b"><p class="nt-h"><b>' + esc(x.title) + "</b><time>" + esc(hm(x.at)) + "</time></p><p>" + esc(x.text) + "</p></div></a></li>";
+    }).join("");
     $("bell-list").innerHTML = BELL.items.map(function (e) {
       var when = (dayKyiv(e.at) === today ? "" : "вчора, ") + hm(e.at);
       return '<li class="' + (unread(e) ? "new" : "") + '">' + icon(kind(e)) + '<div class="nt-b"><p class="nt-h"><b>' + evTitle(e) + "</b><time>" + esc(when) + "</time></p><p>" +
         (e.type === "clear" ? "Київ. За даними КМДА." : e.type === "red" ? "Загроза зросла під час тривоги." : "Київ. За даними КМДА.") + "</p></div></li>";
-    }).join("") || '<li class="empty">Сьогодні сповіщень ще не було</li>';
+    }).join("") || '<li class="empty">Сьогодні тривог ще не було</li>';
   }
   function openBell(on) {
     $("bell-panel").hidden = !on;
@@ -333,6 +399,7 @@
   function initBell() {
     $("bell-wrap").hidden = false;
     $("bell").onclick = function () { openBell($("bell-panel").hidden); };
+    $("bell-next").onclick = function (e) { if (e.target.closest("a")) openBell(false); };
     document.addEventListener("click", function (e) { if (!$("bell-panel").hidden && !e.target.closest("#bell-wrap, #toast")) openBell(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("bell-panel").hidden) { openBell(false); $("bell").focus(); } });
     $("bell-bg").onchange = function () {
@@ -354,8 +421,8 @@
   // присипляє вкладку, і обіцяти сповіщення було б нечесно — там надійний застосунок.
   var BG_OK = "Notification" in window && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   function bgOn() { return BG_OK && Notification.permission === "granted" && recall("kpo-alert-bg", 0) === 1; }
-  function notify(title, body, stay) {
-    var n = new Notification(title, { body: body, tag: "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: stay });
+  function notify(title, body, stay, tag) {   // різні tag: новий графік не затирає тривогу
+    var n = new Notification(title, { body: body, tag: tag || "kpo-alert", renotify: true, icon: "icon-192.png", requireInteraction: stay });
     n.onclick = function () { window.focus(); n.close(); };
     return n;
   }
@@ -364,7 +431,7 @@
     $("bell-bg-row").hidden = !BG_OK || (Notification.permission === "denied" && !note);
     $("bell-bg").checked = bgOn();
     $("bell-bg").disabled = BG_OK && Notification.permission === "denied";
-    $("bell-bg-note").textContent = note || "Поки сайт відкритий в іншій вкладці";
+    $("bell-bg-note").textContent = note || "Тривоги й новий графік, поки сайт відкритий в іншій вкладці";
   }
   function initLiveAlert(api) {
     if (!api || ALERT.timer) return;
@@ -996,9 +1063,10 @@
     if ($("bell-wrap").hidden) initBell();
     if (d.address_api && !ALERT.timer) ALERT.wait = true;
     renderAlert(d);
+    renderNext(d);
     renderForecast(d.forecast);
     renderWeek(d.week);
-    window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); };
+    window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); renderNext(d); };
     renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast, d.bot);
     initAddress(d.address_api);
