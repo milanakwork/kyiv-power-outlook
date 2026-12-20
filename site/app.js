@@ -922,11 +922,14 @@
 
   // активний пункт меню під час прокрутки
   function spy() {
-    var ids = ["now", "tomorrow", "forecast", "schedule", "charge", "accuracy", "how", "about"];
+    var ids = ["now", "tomorrow", "forecast", "week", "schedule", "charge", "accuracy", "how", "about"];
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (!e.isIntersecting) return;
         document.querySelectorAll(".pills a, .tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id); });
+        // на планшеті меню ширше за екран: підсунути поточний розділ у видиму частину
+        var nav = document.querySelector(".pills"), on = nav.querySelector(".on");
+        if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
       });
     }, { rootMargin: "-40% 0px -55% 0px" });
     ids.forEach(function (id) { io.observe($(id)); });
