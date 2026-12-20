@@ -56,3 +56,19 @@ def test_no_dash_placeholders_without_js():
     assert re.findall(r'id="([\w-]+)"[^>]*>—<', out) == []
     t = text(out)
     assert "о 12:26" in t and "від 0,5 до 3 черг" in t and "Низький ризик · ≈3%" in t
+
+
+def test_week_basis_is_not_an_empty_heading():
+    from src.prerender import week_basis
+    w = {"state": {"emergency_today": False, "emergency_days_week": 2, "days_since": 5},
+         "days": [{"h": 1, "skill": 0.4}, {"h": 2, "skill": 0.2}, {"h": 3, "skill": 0.1}, {"h": 7, "skill": 0.02}]}
+    state, skill = week_basis(w)
+    assert "2 дні з екстреними; останні були 5 днів тому" in state
+    assert "на 40 і 20%" in skill and "лише на 2–10%" in skill
+    assert week_basis({}) == ("", "")
+
+
+def test_bot_goes_after_the_answers():
+    from pathlib import Path
+    page = (Path(__file__).parent.parent / "site/index.html").read_text(encoding="utf-8")
+    assert page.index('id="tm-risk-t"') < page.index('id="tg-top"') < page.index('id="forecast"')

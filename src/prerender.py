@@ -94,6 +94,28 @@ def week_rows(days: list[dict]) -> str:
     return "".join(rows)
 
 
+def week_basis(w: dict) -> tuple[str, str]:
+    """«На чому тримається прогноз»: ті самі два абзаци, що й renderWeek у app.js."""
+    st = w.get("state") or {}
+    days = lambda n: f"{n} {plural(n, 'день', 'дні', 'днів')}"
+    state = ""
+    if st.get("emergency_days_week") is not None:
+        since = f"; останні були {days(st['days_since'])} тому" if st.get("days_since") is not None else ""
+        state = ("На чому тримається прогноз: "
+                 + ("сьогодні в Києві екстрені відключення" if st.get("emergency_today") else "сьогодні екстрених не було")
+                 + f"; за останній тиждень — {days(st['emergency_days_week'])} з екстреними{since}"
+                 ", скільки тривог було за тиждень і чи буде мороз. Що далі в майбутнє, то ближче прогноз до звичайної "
+                 "частоти: сьогоднішній стан дедалі менше каже про той день.")
+    sk = [(d["h"], _pc(d["skill"])) for d in w.get("days", []) if d.get("skill") is not None and d.get("h")]
+    near, far = [v for h, v in sk if h <= 2], [v for h, v in sk if h >= 3]
+    skill = ""
+    if near:
+        skill = ("Наскільки цьому вірити: на історії 2026 року прогноз на 1–2 дні був точнішим за просту «звичайну частоту» на "
+                 + " і ".join(map(str, near)) + "%" + (f", на 3–7 днів — лише на {min(far)}–{max(far)}%" if far else "")
+                 + ". Тобто на найближчі дні прогноз корисний, на кінець тижня — орієнтир. Атаки модель не передбачає.")
+    return state, skill
+
+
 def _q(x: float) -> str:
     return f"{x:g}".replace(".", ",")
 
@@ -133,6 +155,8 @@ def prerender(page: str, data: dict) -> str:
     if w.get("days"):
         page = _unhide(page, "week")
         page = _fill(page, "wk-days", week_rows(w["days"]))
+        for el, text in zip(("wk-state", "wk-skill"), week_basis(w)):
+            page = _fill(page, el, text)
         if w.get("week"):
             lv, p = w["week"]["level"], _pc(w["week"]["p"])
             page = _fill(page, "wk-sum-t", {"low": "Тиждень, найімовірніше, мине без екстрених відключень",
