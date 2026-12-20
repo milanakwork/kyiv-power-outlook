@@ -94,6 +94,26 @@ def week_rows(days: list[dict]) -> str:
     return "".join(rows)
 
 
+def _q(x: float) -> str:
+    return f"{x:g}".replace(".", ",")
+
+
+def tomorrow_cards(page: str, f: dict) -> str:
+    """Три відповіді «Що буде завтра»: без скриптів там були прочерки."""
+    p = (f.get("official") or {}).get("plan")
+    if not p:
+        text = "План на завтра ще не оголосили"
+    elif p.get("outages") is False:
+        text = "Відключень не планують"
+    elif p.get("queues_max") is not None:
+        text = f"Графіки погодинних відключень, від {_q(p['queues_min'])} до {_q(p['queues_max'])} черг"
+    else:
+        text = "Є повідомлення про завтра, але без кількості черг"
+    page = _fill(page, "tm-official-t", text)
+    page = _fill(page, "tm-group-t", "Оберіть свою групу в «Мій графік»")
+    return _fill(page, "tm-risk-t", f"{LEVEL[f['level']]} ризик · ≈{_pc(f['probability'])}%")
+
+
 def prerender(page: str, data: dict) -> str:
     f = data.get("forecast") or {}
     w = data.get("weather") or {}
@@ -108,6 +128,7 @@ def prerender(page: str, data: dict) -> str:
         page = _fill(page, "percent", f"≈{_pc(f['probability'])}%")
         page = _fill(page, "hint", html.escape(f.get("hint") or ""))
         page = _fill(page, "advice", html.escape(f.get("advice") or ""))
+        page = tomorrow_cards(page, f)
     w = data.get("week") or {}
     if w.get("days"):
         page = _unhide(page, "week")
@@ -124,6 +145,11 @@ def prerender(page: str, data: dict) -> str:
         from zoneinfo import ZoneInfo
         u = datetime.fromisoformat(data["updated_at"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Kyiv"))
         page = _fill(page, "updated", f"Оновлено {u.day} {MONTH[u.month - 1]} о {u:%H:%M}")
+    if data.get("next_update_at"):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        n = datetime.fromisoformat(data["next_update_at"].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Kyiv"))
+        page = _fill(page, "next", f"о {n:%H:%M}")
     bot = data.get("bot")
     if bot:
         url = f"https://t.me/{bot}"

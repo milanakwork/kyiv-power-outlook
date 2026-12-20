@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Kyiv Power Outlook",
+  "short_name": "Світло Київ",
+  "description": "Коли вимкнуть і коли дадуть світло у вашій групі. Неофіційний прогноз для Києва.",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F2EE",
+  "theme_color": "#16181D",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

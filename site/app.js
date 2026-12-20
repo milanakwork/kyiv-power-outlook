@@ -115,6 +115,107 @@
     }
   }
 
+  // Група, яку людина обрала сама. Раніше сайт сам записував сюди першу зі списку (1.1), тож без
+  // позначки kpo-group-set саме 1.1 не вважаємо вибором: чужий графік гірший за запитання.
+  function myGroup() {
+    var g = localStorage.getItem("kpo-group");
+    return g && (g !== "1.1" || localStorage.getItem("kpo-group-set")) ? g : null;
+  }
+  function chooseGroup(name) {
+    localStorage.setItem("kpo-group", name); localStorage.setItem("kpo-group-set", "1");
+    $("group").value = name;
+    if (window.KPO_REDRAW_SCHEDULE) window.KPO_REDRAW_SCHEDULE();
+  }
+
+  // ---------- «Зараз»: чи є світло за графіком і скільки до зміни ----------
+  function isoKyiv(date) { return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(date); }
+  function minKyiv(date) { var p = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date).split(":"); return +p[0] * 60 + +p[1]; }
+  /** Хвилини — від сьогоднішньої півночі, завтра йде з 1440. null — графіка на сьогодні немає.
+   *  until: коли зміниться (null — до кінця відомого графіка); then: коли зміниться знову. */
+  function nowState(days, date) {
+    var today = isoKyiv(date), t = days && days[today];
+    if (!t) return null;
+    var next = days[new Date(Date.parse(today + "T12:00:00Z") + 864e5).toISOString().slice(0, 10)];
+    var m = minKyiv(date), end = next ? 2880 : 1440, spans = [];
+    t.concat((next || []).map(function (o) { return [o[0] + 1440, o[1] + 1440]; })).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (o) {
+      var l = spans[spans.length - 1];
+      if (l && o[0] <= l[1]) l[1] = Math.max(l[1], o[1]); else spans.push([o[0], o[1]]);
+    });
+    var i = spans.findIndex(function (o) { return o[1] > m; }), s = spans[i], off = !!s && s[0] <= m;
+    var edge = function (x) { return x === undefined || x >= end ? null : x; };
+    return { off: off, now: m, end: end, today: t, known: !!next,
+      until: s ? edge(off ? s[1] : s[0]) : null,
+      then: s ? edge(off ? (spans[i + 1] || [])[0] : s[1]) : null };
+  }
+  window.KPO_NOW = nowState;               // для перевірок у браузері
+  function clock(m) { return (m >= 1440 ? "завтра о " : "о ") + hhmm(m % 1440); }
+  function till(m) { return (m >= 1440 ? "завтра до " : "до ") + hhmm(m % 1440); }
+  /** Порада: одна дія з часом. */
+  function nowAdvice(s) {
+    if (s.off) {
+      if (s.until === null) return "Графіка на завтра ще немає, тож коли дадуть світло — поки невідомо. Бережіть заряд.";
+      var win = (s.then === null ? s.end : s.then) - s.until;
+      return "Світло буде " + (s.then === null ? "щонайменше " : "") + dur(win) + (s.then === null ? "" : ", " + till(s.then)) + ". " +
+        (win >= 180 ? "Встигнете випрати, приготувати їжу й зарядити павербанк." : win >= 90 ? "Спершу поставте заряджати павербанк, тоді готуйте." : "Одразу поставте заряджати телефон і павербанк.");
+    }
+    if (s.until === null) return s.known ? "До кінця завтрашнього дня відключень за графіком немає." : "Графік на завтра зазвичай з'являється ввечері. Тримайте павербанк зарядженим.";
+    var left = s.until - s.now, len = s.then === null ? null : s.then - s.until;
+    return "Зарядіть павербанк " + till(s.until) + ": далі " + (len === null ? "світла не буде щонайменше " + dur(s.end - s.until) : dur(len) + " без світла") + "." +
+      (left <= 60 ? " Часу мало — почніть з телефона." : len === null || len >= 180 ? " Їжу приготуйте теж заздалегідь." : "");
+  }
+  function renderNow() {
+    var d = DATA, box = $("now");
+    if (!d || !d.schedule.groups.length) { box.hidden = true; return; }
+    var name = myGroup(), g = d.schedule.groups.filter(function (x) { return x.name === name; })[0], html, cls = "card now";
+    if (!g) {
+      html = '<div class="now-ask"><div><h2>Коли у вас вимкнуть і коли дадуть світло?</h2><p>Оберіть свою групу — покажемо відлік. Її запам\'ятає лише цей браузер.</p></div>' +
+        '<div class="now-pick"><select id="now-group" aria-label="Ваша група"><option value="">Моя група…</option>' +
+        d.schedule.groups.map(function (x) { return "<option>" + esc(x.name) + "</option>"; }).join("") + '</select><a href="#schedule">Не знаю — знайти за адресою</a></div></div>';
+    } else {
+      var s = nowState(g.days, new Date()), sig = d.forecast.signals || {}, age = (Date.now() - new Date(d.updated_at)) / 60000;
+      var warn = sig.emergency_today || sig.kyiv_emergency_announced ? "У Києві повідомляли про екстрені відключення: графік зараз може не діяти."
+        : age > 40 ? "Немає свіжих даних: показуємо графік, збережений " + fmt(d.updated_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + "." : "";
+      var head = '<p class="now-k">Зараз · група ' + esc(name) + ' <a href="#schedule">змінити</a></p>';
+      if (!s) {
+        html = head + '<h2 class="now-t">Графіка на сьогодні немає</h2><p class="now-a">YASNO не показує чинного графіка для вашої групи. Перевіряємо кожні 10 хвилин.</p>';
+      } else {
+        cls += s.off ? " is-off" : " is-on";
+        var wait = s.until === null ? null : s.until - s.now;
+        html = '<div class="now-main"><div>' + head + '<h2 class="now-t">' + (s.off ? "За графіком світла немає" : "За графіком світло є") + "</h2>" +
+          '<p class="now-n">' + (wait === null ? (s.off ? "Щонайменше до півночі" : s.known ? "Відключень попереду немає" : "Сьогодні більше не вимикатимуть")
+            : (s.off ? "Дадуть " : "Вимкнуть ") + clock(s.until)) + "</p></div>" +
+          (wait === null ? "" : '<p class="now-c"><span>через</span><b>' + (wait >= 60 ? Math.floor(wait / 60) + "<small> год </small>" : "") + (wait % 60 || wait < 60 ? (wait % 60) + "<small> хв</small>" : "") + "</b></p>") + "</div>" +
+          '<div class="now-bar" aria-hidden="true">' + s.today.map(function (o) { return '<span style="left:' + o[0] / 14.4 + "%;width:" + (o[1] - o[0]) / 14.4 + '%"></span>'; }).join("") +
+          '<b style="left:' + s.now / 14.4 + '%"></b></div><div class="now-ax" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>' +
+          '<p class="now-a"><b>Порада.</b> ' + esc(nowAdvice(s)) + "</p>";
+      }
+      html += (warn ? '<p class="now-w">' + esc(warn) + "</p>" : "") + '<p class="now-f">Це графік YASNO, а не датчик: насправді можуть вимкнути чи дати в інший час.</p>';
+    }
+    box.className = cls; box.hidden = false;
+    if (box.dataset.html === html) return;      // не перемальовуємо дарма: відкритий список груп не закриється
+    box.dataset.html = html; $("now-body").innerHTML = html;
+    var sel = $("now-group"); if (sel) sel.onchange = function () { if (sel.value) chooseGroup(sel.value); };
+  }
+
+  // ---------- На головний екран ----------
+  function initInstall() {
+    var row = $("install"), btn = $("install-go"), note = $("install-note"), ask = null;
+    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    var safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR/.test(ua);
+    if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) return;   // уже відкрито як застосунок
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); ask = e; row.hidden = false; });
+    window.addEventListener("appinstalled", function () { row.hidden = true; });
+    if (ios || safari) row.hidden = false;      // Safari не має кнопки встановлення — лише своє меню
+    btn.onclick = function () {
+      if (ask) { ask.prompt(); ask.userChoice.then(function () { ask = null; row.hidden = true; }); return; }
+      note.hidden = !note.hidden;
+      btn.setAttribute("aria-expanded", String(!note.hidden));
+      note.textContent = ios ? "Натисніть «Поділитися», тоді «На Початковий екран»." : "У меню Safari: «Файл» → «Додати в Dock».";
+    };
+  }
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  initInstall();
+
   function renderTomorrow(d, groupName) {
     var f = d.forecast, off = f.official || {}, L = LEVEL[f.level];
     var target = fmt(f.target_date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" });
@@ -131,7 +232,8 @@
 
     var g = (d.schedule.groups || []).filter(function (x) { return x.name === groupName; })[0];
     if (g) {
-      $("tm-group-k").textContent = "Ваша група " + g.name + " · YASNO";
+      var mine = myGroup() === g.name;
+      $("tm-group-k").textContent = mine ? "Ваша група " + g.name + " · YASNO" : "Приклад: група " + g.name + " · YASNO";
       var spans = g.off.map(function (o) { return hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00"); });
       var total = g.off.reduce(function (a, o) { return a + o[1] - o[0]; }, 0);
       // Графік саме на дату прогнозу (після опівночі YASNO ще віддає сьогоднішній день як tomorrow)
@@ -140,7 +242,7 @@
         $("tm-group-d").textContent = spans.length ? "Разом " + Math.floor(total / 60) + " год" + (total % 60 ? " " + total % 60 + " хв" : "") + " за графіком." : "";
       } else {
         $("tm-group-t").textContent = "Графік на завтра ще не опублікували";
-        $("tm-group-d").textContent = "Сьогодні у вашої групи: " + (spans.length ? spans.join(", ") : "без відключень") + ". Групу можна змінити нижче, у «Мій графік».";
+        $("tm-group-d").textContent = (mine ? "Сьогодні у вашої групи: " : "Сьогодні в цієї групи: ") + (spans.length ? spans.join(", ") : "без відключень") + ". Групу можна змінити нижче, у «Мій графік».";
       }
     }
 
@@ -217,7 +319,11 @@
   function alertName(a) { return a.red ? "Ракетна загроза" : "Повітряна тривога"; }
 
   function renderAlert(d) {
-    if (d) { ALERT.file = d.forecast.alert_now || null; ALERT.fileAt = new Date(d.generated_at).getTime(); }
+    if (d) {
+      ALERT.fileAt = new Date(d.generated_at).getTime();
+      // Без інтернету сторінка відкривається зі збереженої копії: давня тривога в ній уже нічого не означає
+      ALERT.file = Date.now() - ALERT.fileAt < 3600000 ? d.forecast.alert_now || null : null;
+    }
     var s = alertState(Date.now()), a = s.a, ev = alertEvent(ALERT.shown, a), box = $("alert-now");
     box.hidden = !a;
     if (a) {
@@ -357,7 +463,7 @@
   }
   window.KPO_NEXT = outlookNotes;          // для перевірок у браузері
   function renderNext(d) {
-    NEXT.items = outlookNotes(d, localStorage.getItem("kpo-group"), new Date());
+    NEXT.items = outlookNotes(d, myGroup(), new Date());
     var fresh = NEXT.known && NEXT.items.filter(function (n) { return NEXT.known.indexOf(n.id) < 0; });
     NEXT.known = (NEXT.known || []).concat(NEXT.items.map(function (n) { return n.id; }));
     // Картка — лише для нового, що вийшло, поки сайт відкрито, і ніколи поверх тривоги
@@ -476,7 +582,6 @@
     function draw() {
       var g = s.groups.filter(function (x) { return x.name === sel.value; })[0];
       if (!g) { g = s.groups[0]; sel.value = g.name; }   // збережена черга зникла з даних YASNO
-      localStorage.setItem("kpo-group", g.name);
       if (window.KPO_ON_GROUP) window.KPO_ON_GROUP(g.name);
       // «Завтра» — за датою в Києві: після опівночі YASNO ще кілька годин віддає вже сьогоднішній день як tomorrow
       var todayKyiv = fmt(new Date().toISOString(), { year: "numeric", month: "2-digit", day: "2-digit" }).split(".").reverse().join("-");
@@ -503,14 +608,15 @@
       if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
         $("tg-top").hidden = false;
         $("tg-top-name").textContent = "@" + bot;
-        $("tg-top-go").textContent = "Черга " + g.name + " →";
+        var own = myGroup() === g.name;       // на чужу чергу не підписуємо
+        $("tg-top-go").textContent = own ? "Черга " + g.name + " →" : "Підписатися →";
         // Посилання t.me відкриває ЗАСТОСУНОК Telegram (через tg://). Якщо його немає — як у Safari
         // на Mac без Telegram Desktop — браузер пише «недійсна адреса». Тому на комп'ютері головна
         // кнопка веде у веб-версію Telegram (працює в будь-якому браузері), а на телефоні — у застосунок.
         // Друге посилання під кнопкою — протилежний варіант.
         var start = "g" + g.name.replace(".", "_");
-        var app = "https://t.me/" + encodeURIComponent(bot) + "?start=" + start;
-        var web = "https://web.telegram.org/a/#?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + bot + "&start=" + start);
+        var app = "https://t.me/" + encodeURIComponent(bot) + (own ? "?start=" + start : "");
+        var web = "https://web.telegram.org/a/#?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + bot + (own ? "&start=" + start : ""));
         var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
         $("tg-top").href = phone ? app : web;
         $("tg-web-a").href = phone ? web : app;
@@ -521,7 +627,7 @@
         if ($("addr").hidden) $("group-help").innerHTML = "Не знаєте свою чергу? Надішліть адресу <a href=\"#tg-top\">боту в Telegram</a> — він знайде її за даними YASNO.";
       }
     }
-    sel.onchange = draw;               // властивість, а не addEventListener: при автооновленні не дублюється
+    sel.onchange = function () { chooseGroup(sel.value); };               // властивість, а не addEventListener: при автооновленні не дублюється
     window.KPO_REDRAW_SCHEDULE = draw; // щохвилини: «зараз», минулі вікна
     draw();
   }
@@ -682,6 +788,7 @@
   // Поки живих перевірених днів менше за місяць, календар — це історія, а живі дні лягають поверх.
   var LIVE_MIN = 30;
   function renderTrack(t) {
+    $("t-boxes").hidden = false;
     $("track-empty").hidden = true;
     var map = { low: LEVEL.low.bar, medium: LEVEL.medium.bar, high: LEVEL.high.bar };
     mountCalendar($("days"), t.days.concat(t.upcoming || []).map(function (d) {
@@ -815,7 +922,7 @@
 
   // активний пункт меню під час прокрутки
   function spy() {
-    var ids = ["tomorrow", "forecast", "schedule", "charge", "accuracy", "how", "about"];
+    var ids = ["now", "tomorrow", "forecast", "schedule", "charge", "accuracy", "how", "about"];
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (!e.isIntersecting) return;
@@ -1066,8 +1173,9 @@
     renderNext(d);
     renderForecast(d.forecast);
     renderWeek(d.week);
-    window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); renderNext(d); };
-    renderTomorrow(d, localStorage.getItem("kpo-group") || ((d.schedule.groups[0] || {}).name));
+    window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); renderNext(d); renderNow(); };
+    renderNow();
+    renderTomorrow(d, myGroup() || ((d.schedule.groups[0] || {}).name));
     renderSchedule(d.schedule, d.forecast, d.bot);
     initAddress(d.address_api);
     initLiveAlert(d.address_api);
@@ -1128,6 +1236,7 @@
   load().then(function (d) {
     lastGen = d.generated_at;
     setInterval(refresh, 120000);
+    setInterval(renderNow, 10000);         // відлік: щоб хвилина мінялася вчасно
     // телефони «присипляють» таймери у фонових вкладках — оновлюємо, щойно вкладка знову видима
     document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
     setInterval(function () { stamps(); if (window.KPO_REDRAW_SCHEDULE) window.KPO_REDRAW_SCHEDULE(); }, 60000);

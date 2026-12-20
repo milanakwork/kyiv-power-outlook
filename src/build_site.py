@@ -59,6 +59,10 @@ def schedules(conn) -> dict:
             "status": use.get("status"),
             "tomorrow_status": tomorrow.get("status"),
             "off": [[s["start"], s["end"]] for s in use.get("slots", []) if s.get("type") == "Definite"],
+            # Обидва дні за датою — для блока «Зараз» (відлік переходить через північ).
+            # День без чинного графіка сюди не потрапляє: «немає графіка» ≠ «немає відключень».
+            "days": {d["date"][:10]: [[s["start"], s["end"]] for s in d.get("slots") or [] if s.get("type") == "Definite"]
+                     for d in (today, tomorrow) if d.get("date") and d.get("status") == trend.APPLIES},
         })
     return {"groups": groups, "fetched_at": row["ts_fetched"]}
 

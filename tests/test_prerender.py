@@ -46,3 +46,13 @@ def test_no_empty_or_misleading_markup():
 
 def test_without_data_page_is_unchanged_but_safe():
     assert prerender(PAGE, {}) .count("<section") == PAGE.count("<section")
+
+
+def test_no_dash_placeholders_without_js():
+    """Прочерки-заглушки бачили пошуковики, прев'ю посилань і люди з повільним інтернетом."""
+    f = {**DATA["forecast"], "official": {"plan": {"outages": True, "queues_min": 0.5, "queues_max": 3.0}}}
+    out = prerender(PAGE, {**DATA, "forecast": f, "weather": {"t_min": 1.4, "t_max": 3.5},
+                           "next_update_at": "2026-12-20T10:26:00Z"})
+    assert re.findall(r'id="([\w-]+)"[^>]*>—<', out) == []
+    t = text(out)
+    assert "о 12:26" in t and "від 0,5 до 3 черг" in t and "Низький ризик · ≈3%" in t

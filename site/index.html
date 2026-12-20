@@ -10,6 +10,8 @@
 <link rel="icon" href="favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#16181D">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Світло Київ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -127,7 +129,8 @@
     <span class="wordmark" aria-hidden="true">Kyiv Power <span class="o">O</span><span class="rest">utlook</span></span>
   </a>
   <nav class="pills" aria-label="Розділи">
-    <a href="#tomorrow" class="on">Завтра</a>
+    <a href="#now" class="on">Зараз</a>
+    <a href="#tomorrow">Завтра</a>
     <a href="#forecast">Ризик</a>
     <a href="#week">Тиждень</a>
     <a href="#schedule">Мій графік</a>
@@ -159,6 +162,10 @@
 
 <main>
 <div id="alert-now" class="alert-now" hidden></div>
+<section id="now" class="card now" aria-label="Зараз у вашій групі" hidden>
+  <div id="now-body"></div>
+  <div class="now-app" id="install" hidden><button type="button" id="install-go" aria-expanded="false" aria-controls="install-note">Додати на головний екран</button><span>Відкривається як застосунок і показує останній графік без інтернету.</span><p id="install-note" role="status" hidden></p></div>
+</section>
 <section id="tomorrow" class="card tomorrow" aria-labelledby="tomorrow-title">
   <div class="head">
     <div>
@@ -350,10 +357,10 @@
   <p class="strong small-lead" id="days-sum"></p>
   <div class="days" id="days"></div>
   <p class="days-legend" id="days-legend">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
-  <div class="row tight">
-    <div class="box"><p class="muted small">Попередили вчасно</p><p class="num" id="t-caught">—</p><p class="muted small" id="t-caught-sub"></p></div>
-    <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false">—</p><p class="muted small" id="t-false-sub">Попереджали (середній чи високий ризик), а світло вимикали лише за графіком.</p></div>
-    <div class="box"><p class="muted small">Чи краще за просте правило</p><p class="num" id="t-base">—</p><p class="muted small" id="t-base-sub">Правило: «завтра буде як сьогодні».</p></div>
+  <div class="row tight" id="t-boxes" hidden>
+    <div class="box"><p class="muted small">Попередили вчасно</p><p class="num" id="t-caught"></p><p class="muted small" id="t-caught-sub"></p></div>
+    <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false"></p><p class="muted small" id="t-false-sub">Попереджали (середній чи високий ризик), а світло вимикали лише за графіком.</p></div>
+    <div class="box"><p class="muted small">Чи краще за просте правило</p><p class="num" id="t-base"></p><p class="muted small" id="t-base-sub">Правило: «завтра буде як сьогодні».</p></div>
   </div>
   <div id="compare" hidden></div>
   <div class="learn">
@@ -537,7 +544,7 @@
 </div>
 
 <nav class="tabbar" aria-label="Розділи">
-  <a href="#tomorrow">Завтра</a>
+  <a href="#now">Зараз</a>
   <a href="#schedule">Графік</a>
   <a href="#charge">Зарядка</a>
   <a href="#accuracy">Точність</a>

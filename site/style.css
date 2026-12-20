@@ -187,6 +187,34 @@ summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: 44px
 }
 @media (prefers-reduced-motion: reduce) { .toast, .bp-bg input, .bp-bg input::after { transition: none; } .bell-panel, .bell.ringing svg { animation: none; } }
 
+/* «Зараз»: стан видно за кольором картки — лаймова зі світлом, темна без нього */
+.now { display: flex; flex-direction: column; gap: 18px; --line: rgba(22, 24, 29, .16); }
+.now[hidden], .now-app[hidden], .now-app [hidden], #t-boxes[hidden] { display: none; }
+.now.is-on { background: var(--accent); } .now.is-off { background: var(--ink); color: #fff; --line: rgba(255, 255, 255, .22); }
+.now a { color: inherit; text-underline-offset: 3px; }
+#now-body { display: flex; flex-direction: column; gap: 16px; }
+.now-main { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap; }
+.now-k { font-size: 14px; font-weight: 600; } .now-k a { font-weight: 500; margin-left: 6px; }
+.now .now-t { margin-top: 8px; font-size: 32px; line-height: 1.15; font-weight: 700; }
+.now-n { margin-top: 8px; font-size: 19px; font-weight: 600; }
+.now-c { display: flex; align-items: baseline; gap: 10px; font-size: 15px; white-space: nowrap; }
+.now-c b { font: 700 52px/1 Unbounded, system-ui, sans-serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums; } .now-c small { font-size: 18px; letter-spacing: 0; }
+.now-bar { position: relative; height: 18px; border-radius: 9px; background: var(--line); }
+.now-bar span { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--ink); } .now.is-off .now-bar span { background: #FFB547; }
+.now-bar b { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+.now-ax { display: flex; justify-content: space-between; margin-top: -8px; font-size: 12px; }
+.now-a { font-size: 16px; } .now-w { padding: 10px 14px; border-radius: 14px; background: #FFF1DC; color: #6B3A00; font-size: 14px; }
+.now-f { font-size: 13px; }
+.now-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; } .now-ask > div:first-child { flex: 1 1 320px; } .now-ask p { margin-top: 6px; color: var(--grey); }
+.now-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.now-pick select { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font: 600 16px Inter, system-ui, sans-serif; }
+.now-pick a { font-size: 14px; font-weight: 600; padding: 10px 0; }
+.now-app { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.now-app button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.now.is-off .now-app button { background: var(--accent); color: var(--ink); } .now-app p { flex-basis: 100%; font-size: 14px; font-weight: 600; }
+.now-app span { flex: 1 1 200px; } .now :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (max-width: 640px) { .now .now-t { font-size: 25px; } .now-n { font-size: 17px; } .now-c b { font-size: 42px; } .now-ask .now-pick select { width: 100%; } .now-ask > div { width: 100%; } }
+
 /* що буде завтра */
 main > .tomorrow { display: flex; flex-direction: column; gap: 18px; }
 .tm-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }

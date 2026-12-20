@@ -103,13 +103,16 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
 
     s = d.get("schedule") or {}
     need(bool(s.get("groups")), "немає графіків груп")
+    need(any(g.get("days") for g in s.get("groups") or []), "немає графіків за датами — блок «Зараз» порожній")
+    need(b"icon-512.png" in _get(base, "manifest.webmanifest"), "manifest.webmanifest битий — не встановити на екран")
+    need(b"fetch" in _get(base, "sw.js"), "sw.js битий — немає роботи без інтернету")
     bt = d.get("backtest") or {}
     need(bt.get("n", 0) >= 100, f"бектест замалий: {bt.get('n')}")
 
     pl = _get(base, "places.json")
     need(len(pl) > 100_000, "places.json підозріло малий")
     need(b"<svg" in _get(base, "favicon.svg"), "favicon.svg битий")
-    for icon in ("favicon-32.png", "apple-touch-icon.png"):
+    for icon in ("favicon-32.png", "apple-touch-icon.png", "icon-512.png", "icon-maskable-512.png"):
         need(_get(base, icon)[:8] == b"\x89PNG\r\n\x1a\n", f"{icon} битий")
     need('favicon.svg?v=' in html, "index.html: іконка без ?v= (браузери тримають стару в кеші)")
     # Telegram-бот: ім'я в даних і обидва блоки на сторінці
