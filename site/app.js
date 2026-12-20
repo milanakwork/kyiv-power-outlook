@@ -181,7 +181,7 @@
       } else {
         cls += s.off ? " is-off" : " is-on";
         var wait = s.until === null ? null : s.until - s.now;
-        html = '<div class="now-main"><div>' + head + '<h2 class="now-t">' + (s.off ? "За графіком світла немає" : "За графіком світло є") + "</h2>" +
+        html = '<div class="now-main"><div>' + head + '<h2 class="now-t">' + (s.off ? "За графіком світла&nbsp;немає" : "За графіком світло&nbsp;є") + "</h2>" +
           '<p class="now-n">' + (wait === null ? (s.off ? "Щонайменше до півночі" : s.known ? "Відключень попереду немає" : "Сьогодні більше не вимикатимуть")
             : (s.off ? "Дадуть " : "Вимкнуть ") + clock(s.until)) + "</p></div>" +
           (wait === null ? "" : '<p class="now-c"><span>через</span><b>' + (wait >= 60 ? Math.floor(wait / 60) + "<small> год </small>" : "") + (wait % 60 || wait < 60 ? (wait % 60) + "<small> хв</small>" : "") + "</b></p>") + "</div>" +
@@ -246,7 +246,7 @@
       }
     }
 
-    $("tm-risk-t").textContent = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%" + (f.interval ? " (" + Math.round(f.interval[0] * 100) + "–" + Math.round(f.interval[1] * 100) + "%)" : "");
+    $("tm-risk-t").innerHTML = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%" + (f.interval ? ' <span style="white-space:nowrap">(' + Math.round(f.interval[0] * 100) + "–" + Math.round(f.interval[1] * 100) + "%)</span>" : "");
     $("tm-risk-t").style.color = L.text;
     $("tm-risk-d").textContent = "Чи вимикатимуть світло понад графік (екстрені відключення). " + f.advice;
 
@@ -920,19 +920,29 @@
     $("wx-note").textContent = note;
   }
 
-  // активний пункт меню під час прокрутки
+  // Активний пункт меню під час прокрутки: останній розділ, чий верх уже піднявся до лінії.
+  // Лінія — 40% екрана, але не нижче початку першого розділу: інакше на високих моніторах
+  // угорі сторінки підсвічувалося «Завтра» замість «Зараз».
   function spy() {
-    var ids = ["now", "tomorrow", "forecast", "week", "schedule", "charge", "accuracy", "how", "about"];
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        document.querySelectorAll(".pills a, .tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id); });
-        // на планшеті меню ширше за екран: підсунути поточний розділ у видиму частину
-        var nav = document.querySelector(".pills"), on = nav.querySelector(".on");
-        if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
-      });
-    }, { rootMargin: "-40% 0px -55% 0px" });
-    ids.forEach(function (id) { io.observe($(id)); });
+    var ids = ["now", "tomorrow", "forecast", "week", "schedule", "charge", "accuracy", "how", "about"], cur = null, wait = false;
+    function mark() {
+      wait = false;
+      var secs = ids.map($).filter(function (el) { return el && el.offsetParent; });
+      if (!secs.length) return;
+      var top = function (el) { return el.getBoundingClientRect().top; };
+      var line = Math.min(innerHeight * 0.4, top(secs[0]) + scrollY + 20), id = secs[0].id;
+      secs.forEach(function (el) { if (top(el) <= line) id = el.id; });
+      if (id === cur) return;
+      cur = id;
+      document.querySelectorAll(".pills a, .tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + id); });
+      // на планшеті меню ширше за екран: підсунути поточний розділ у видиму частину
+      var nav = document.querySelector(".pills"), on = nav.querySelector(".on");
+      if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+    }
+    function ask() { if (!wait) { wait = true; requestAnimationFrame(mark); } }
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    mark();
   }
 
   function load() {
