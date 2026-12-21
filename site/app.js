@@ -42,7 +42,8 @@
     $("target-date").textContent = "Завтра, " + fmt(target.toISOString(), { weekday: "long", day: "numeric", month: "long" }) + " · весь Київ";
     $("percent").textContent = "≈" + pct + "%";
     var iv = f.interval;
-    $("ring").setAttribute("title", iv ? "90% інтервал: " + Math.round(iv[0] * 100) + "–" + Math.round(iv[1] * 100) + "%" : "");
+    $("ring-tip").dataset.tip = "Наша оцінка шансу, що завтра світло вимикатимуть понад графік хоча б десь у Києві: близько " + pct + "%" +
+      (iv ? ", можливі межі — від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "") + ". Це прогноз для міста, а не для вашої адреси.";
     $("method").textContent = f.method === "model"
       ? (iv ? "від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "за моделлю")
       : "за формулою";
@@ -55,7 +56,7 @@
     $("hint").textContent = f.hint;
     $("advice").textContent = f.advice;
     $("reasons").innerHTML = f.reasons.map(function (r) {
-      return '<div class="reason ' + esc(r.kind) + '"><span class="ic">' + (ICONS[r.kind] || "") + '</span><div><p class="t">' + esc(r.title) + '</p><p class="d">' + esc(r.detail) + (r.link ? ' <a href="' + esc(r.link) + '" rel="noopener" target="_blank">Джерело</a>' : "") + "</p></div></div>";
+      return '<button type="button" class="reason ' + esc(r.kind) + '" data-tip="' + esc(r.detail) + '"' + (r.link ? ' data-tip-href="' + esc(r.link) + '"' : "") + '><span class="ic">' + (ICONS[r.kind] || "") + "</span><span>" + esc(r.title) + "</span></button>";
     }).join("");
   }
 
@@ -78,17 +79,19 @@
     $("wk-days").innerHTML = w.days.map(function (d) {
       var L = LEVEL[d.level], lo = d.interval ? d.interval[0] : d.p, hi = d.interval ? d.interval[1] : d.p;
       var wd = fmt(d.date + "T12:00:00Z", { weekday: "long" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" });
-      var t = d.t_min !== null && d.t_min !== undefined ? "вночі " + Math.round(d.t_min) + "°" : "";
-      return '<li class="wk-row' + (d.main ? " main" : "") + '">' +
-        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + (t ? " · " + esc(t) : "") + "</p></div>" +
-        '<div class="wk-lvl"><span class="wk-chip" style="background:' + L.bar + '">' + L.label + "</span>" +
-        '<span class="muted small">' + TIP[d.level] + "</span></div>" +
+      var t = d.t_min !== null && d.t_min !== undefined ? "Вночі " + temp(d.t_min) + ". " : "";
+      var tip = (d.interval ? "Можливі межі: від " + pc(lo) + " до " + pc(hi) + "%. " : "") + t + TIP[d.level] + ".";
+      return '<li class="wk-row' + (d.main ? " main" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
+        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + "</p></div>" +
+        '<div class="wk-lvl"><span class="wk-chip" style="background:' + L.bar + '">' + L.label + "</span></div>" +
         '<div class="wk-scale" role="img" aria-label="' + esc(L.label + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", можливо від " + pc(lo) + " до " + pc(hi) + "%" : "")) + '">' +
         '<span class="z lo"></span><span class="z mid"></span><span class="z hi"></span>' +
         '<span class="wk-range" style="left:' + pc(lo) + "%;width:" + Math.max(1, pc(hi) - pc(lo)) + '%"></span>' +
         '<span class="wk-mark" style="left:' + pc(d.p) + '%"></span></div>' +
-        '<div class="wk-pct"><span class="num">' + pc(d.p) + '%</span>' + (d.interval ? '<span class="muted small">' + pc(lo) + "–" + pc(hi) + "%</span>" : "") + "</div></li>";
+        '<div class="wk-pct"><span class="num">' + pc(d.p) + "%</span></div></li>";
     }).join("");
+    var top = w.days.reduce(function (a, b) { return b.p > a.p ? b : a; });
+    $("wk-peek").textContent = "Найвищий ризик — " + (top.main ? "завтра" : fmt(top.date + "T12:00:00Z", { weekday: "short", day: "numeric", month: "long" })) + ", ≈" + pc(top.p) + "%";
     if (w.week) {
       var lv = w.week.level, wp = pc(w.week.p);
       $("wk-sum").className = "wk-sum " + lv;
@@ -248,6 +251,7 @@
 
     $("tm-risk-t").innerHTML = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%" + (f.interval ? ' <span style="white-space:nowrap">(' + Math.round(f.interval[0] * 100) + "–" + Math.round(f.interval[1] * 100) + "%)</span>" : "");
     $("tm-risk-t").style.color = L.text;
+    $("tm-peek").textContent = "Укренерго: " + (p ? planText(p).charAt(0).toLowerCase() + planText(p).slice(1) : "план ще не оголосили");
     $("tm-risk-d").textContent = "Чи вимикатимуть світло понад графік (екстрені відключення). " + f.advice;
 
     var news = [];
@@ -596,7 +600,7 @@
       var cells = [], spans = [], total = 0;
       for (var i = 0; i < 48; i++) {
         var m = i * 30, off = g.off.some(function (o) { return m >= o[0] && m < o[1]; });
-        cells.push('<span class="' + (off ? "off" : "") + '" title="' + hhmm(m) + "–" + hhmm(m + 30) + (off ? " без світла" : "") + '"></span>');
+        cells.push('<span class="' + (off ? "off" : "") + '" data-tip="' + hhmm(m) + "–" + hhmm(m + 30) + (off ? ": за графіком світла немає" : ": за графіком світло є") + '"></span>');
       }
       g.off.forEach(function (o) { spans.push(hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00")); total += o[1] - o[0]; });
       $("hours").innerHTML = cells.join("");
@@ -604,6 +608,8 @@
       $("off-text").textContent = spans.length ? "Без світла за графіком: " + spans.join(", ") : "За графіком відключень немає";
       $("off-total").textContent = spans.length ? "Разом " + h + " год" + (mm ? " " + mm + " хв" : "") + ". Сірі клітинки — світло має бути." : "Усі клітинки сірі: світло має бути весь день.";
       $("hours").setAttribute("aria-label", $("off-text").textContent);
+      $("sch-peek").textContent = myGroup() === g.name ? "Група " + g.name + (isTomorrow ? ", завтра " : ", сьогодні ") + (spans.length ? "без світла " + spans.join(", ") : "без відключень")
+        : "Оберіть свою групу або знайдіть її за адресою";
       renderWindows(g, isTomorrow, f);
       if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
         $("tg-top").hidden = false;
@@ -728,9 +734,15 @@
     var byDate = {}; items.forEach(function (x) { byDate[x.date] = x; });
     var cells = [].slice.call(root.querySelectorAll("button.cal-c")), card = root.querySelector(".cal-card");
     var order = cells.map(function (c) { return c.dataset.date; }).sort();
-    function show(date, focus) {
+    function blank() {   // нічого не обрано: картка лише підказує, що робити
+      cells.forEach(function (c) { c.classList.remove("sel"); c.tabIndex = c.dataset.date === CAL.date ? 0 : -1; });
+      card.style.removeProperty("--vb");
+      card.innerHTML = '<p class="cc-d">' + (matchMedia("(hover: hover)").matches ? "Наведіть на день" : "Торкніться дня") + ", щоб побачити прогноз і те, що сталося насправді.</p>";
+    }
+    function show(date, focus, pin) {
       var x = byDate[date]; if (!x) return;
       CAL.date = date;
+      if (pin) CAL.pin = date;
       cells.forEach(function (c) { var on = c.dataset.date === date; c.classList.toggle("sel", on); c.tabIndex = on ? 0 : -1; if (on && focus) c.focus(); });
       var V = VERDICT[x.v], pc = x.p === null || x.p === undefined ? null : Math.round(x.p * 100);
       card.style.setProperty("--vb", V.bg);
@@ -752,13 +764,14 @@
       root.querySelector(".cal").classList.toggle("filtering", f !== "all");
       var hit = [];
       cells.forEach(function (c) { var ok = calMatch(byDate[c.dataset.date], f); c.classList.toggle("dim", !ok); if (ok) hit.push(c.dataset.date); });
-      if (f !== "all" && hit.length && hit.indexOf(CAL.date) < 0) show(hit[hit.length - 1]);
+      if (f !== "all" && hit.length && hit.indexOf(CAL.date) < 0) show(hit[hit.length - 1], false, true);
     }
     root.querySelector(".cal-f").addEventListener("click", function (e) {
       var b = e.target.closest(".chip"); if (b && !b.disabled) filter(b.dataset.f);
     });
     var grid = root.querySelector(".cal");
-    grid.addEventListener("click", function (e) { var c = e.target.closest("button.cal-c"); if (c) show(c.dataset.date); });
+    grid.addEventListener("click", function (e) { var c = e.target.closest("button.cal-c"); if (c) show(c.dataset.date, false, true); });
+    grid.addEventListener("mouseleave", function () { if (CAL.pin && byDate[CAL.pin]) show(CAL.pin); else blank(); });
     grid.addEventListener("mouseover", function (e) {
       var c = e.target.closest("button.cal-c"); if (c && matchMedia("(hover: hover)").matches) show(c.dataset.date);
     });
@@ -767,15 +780,15 @@
       if (e.key === "Home" || e.key === "End") step = 0;
       if (step === undefined) return;
       e.preventDefault();
-      if (step === 0) return show(e.key === "Home" ? order[0] : order[order.length - 1], true);
+      if (step === 0) return show(e.key === "Home" ? order[0] : order[order.length - 1], true, true);
       var t = new Date(new Date(CAL.date + "T12:00:00Z").getTime() + step * 864e5).toISOString().slice(0, 10);
       if (!byDate[t]) {   // пропуски в даних: найближчий наявний день у тому ж напрямку
         var i = order.indexOf(CAL.date) + (step > 0 ? 1 : -1); t = order[Math.max(0, Math.min(order.length - 1, i))];
       }
-      show(t, true);
+      show(t, true, true);
     });
     if (!byDate[CAL.date]) CAL.date = order[order.length - 1];
-    show(CAL.date);
+    if (CAL.pin && byDate[CAL.pin]) show(CAL.pin); else blank();
     filter(CAL.filter);
   }
   var CAL_LEGEND = '<span class="cal-lg"><span class="cal-c" style="background:' + "#E4F59A" + '"></span>низький</span>' +
@@ -924,7 +937,7 @@
   // Лінія — 40% екрана, але не нижче початку першого розділу: інакше на високих моніторах
   // угорі сторінки підсвічувалося «Завтра» замість «Зараз».
   function spy() {
-    var ids = ["now", "tomorrow", "forecast", "week", "schedule", "charge", "accuracy", "how", "about"], cur = null, wait = false;
+    var ids = ["now", "forecast", "tomorrow", "week", "schedule", "charge", "accuracy", "how", "about"], cur = null, wait = false;
     function mark() {
       wait = false;
       var secs = ids.map($).filter(function (el) { return el && el.offsetParent; });
@@ -932,6 +945,9 @@
       var top = function (el) { return el.getBoundingClientRect().top; };
       var line = Math.min(innerHeight * 0.4, top(secs[0]) + scrollY + 20), id = secs[0].id;
       secs.forEach(function (el) { if (top(el) <= line) id = el.id; });
+      // згорнуті розділи внизу не дотягуються до лінії: у самому кінці сторінки віримо натиснутому посиланню
+      var want = location.hash.slice(1), end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+      if (end && secs.some(function (el) { return el.id === want && top(el) < innerHeight; })) id = want;
       if (id === cur) return;
       cur = id;
       document.querySelectorAll(".pills a, .tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + id); });
@@ -942,6 +958,7 @@
     function ask() { if (!wait) { wait = true; requestAnimationFrame(mark); } }
     addEventListener("scroll", ask, { passive: true });
     addEventListener("resize", ask);
+    addEventListener("hashchange", ask);
     mark();
   }
 
@@ -1238,6 +1255,72 @@
     }).catch(function () {});
   }
 
+  // ---------- Розділи, що розгортаються ----------
+  // Посилання на розділ (меню, сповіщення, адреса з #) одразу його відкриває.
+  function openFold(id) {
+    var el = id && $(id); if (!el) return;
+    var d = el.classList.contains("fold") && el.querySelector("details"); if (d) d.open = true;
+    var up = el.closest("details"); if (up) up.open = true;       // ціль усередині згорнутого розділу
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest('a[href^="#"]'); if (a) openFold(a.getAttribute("href").slice(1));
+  }, true);
+  document.querySelectorAll(".fold > details").forEach(function (d) {
+    d.addEventListener("toggle", function () { window.dispatchEvent(new Event("resize")); });   // мапа й меню рахують розміри заново
+  });
+
+  // ---------- Підказки ----------
+  // Одна на всю сторінку: показує data-tip елемента, на який навели, якого торкнулися або до якого
+  // дійшли клавішею Tab. Лежить поруч із ним у розмітці, тож посилання всередині теж доступне з клавіатури.
+  (function () {
+    var tip = document.createElement("div"), cur = null, pinned = false, timer = null;
+    tip.className = "tip"; tip.id = "tip"; tip.setAttribute("role", "tooltip");
+    function place() {
+      if (!cur) return;
+      if (!cur.isConnected || !tip.isConnected) return hide();     // блок перемалювали після оновлення даних
+      var r = cur.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, W = document.documentElement.clientWidth;
+      tip.style.visibility = r.bottom < 0 || r.top > innerHeight ? "hidden" : "";   // за краєм екрана: чекаємо, доки сторінка догортає
+      var below = r.top - h - 10 < 8, x = Math.max(8, Math.min(W - w - 8, r.left + r.width / 2 - w / 2));
+      tip.style.left = x + "px"; tip.style.top = (below ? r.bottom + 10 : r.top - h - 10) + "px";
+      tip.classList.toggle("below", below);
+      tip.style.setProperty("--ax", Math.max(14, Math.min(w - 14, r.left + r.width / 2 - x)) + "px");
+    }
+    function show(el, pin) {
+      clearTimeout(timer);
+      if (cur === el) { pinned = pinned || pin; return; }
+      hide();
+      cur = el; pinned = pin;
+      tip.innerHTML = "<p>" + esc(el.dataset.tip) + "</p>" + (el.dataset.tipHref ? '<a href="' + esc(el.dataset.tipHref) + '" rel="noopener" target="_blank">Джерело</a>' : "");
+      if (el.tagName === "BUTTON") el.after(tip); else el.appendChild(tip);
+      el.setAttribute("aria-describedby", "tip");
+      place();
+    }
+    function hide() {
+      clearTimeout(timer);
+      if (cur) cur.removeAttribute("aria-describedby");
+      tip.remove(); cur = null; pinned = false;
+    }
+    function owner(t) { return t.closest ? (tip.contains(t) ? cur : t.closest("[data-tip]")) : null; }
+    document.addEventListener("pointerover", function (e) {
+      if (e.pointerType !== "mouse" || pinned) return;
+      var el = owner(e.target);
+      if (el) show(el, false); else if (cur) { clearTimeout(timer); timer = setTimeout(hide, 140); }   // встигнути перейти на саму підказку
+    });
+    document.addEventListener("click", function (e) {
+      if (tip.contains(e.target)) return;
+      var el = owner(e.target);
+      if (!el || (el === cur && pinned)) hide(); else show(el, true);
+    });
+    document.addEventListener("focusin", function (e) {
+      var el = owner(e.target);
+      if (el && e.target.matches(":focus-visible")) show(el, false); else if (!el && cur && !pinned) hide();
+    });
+    document.addEventListener("focusout", function (e) { if (cur && (!e.relatedTarget || owner(e.relatedTarget) !== cur) && !pinned) hide(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+    addEventListener("scroll", place, { passive: true, capture: true });
+    addEventListener("resize", place);
+  })();
+
   // Ілюстрація «Нічний Київ» анімується лише, коли її видно
   (function () {
     var kn = document.querySelector(".kn");
@@ -1254,6 +1337,7 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
     setInterval(function () { stamps(); if (window.KPO_REDRAW_SCHEDULE) window.KPO_REDRAW_SCHEDULE(); }, 60000);
     renderAll(d);
+    if (location.hash) { openFold(location.hash.slice(1)); var to = $(location.hash.slice(1)); if (to) to.scrollIntoView(); }
     spy();
     window.dispatchEvent(new Event("kpo:ready"));  // заставка може йти
   }).catch(function (err) {

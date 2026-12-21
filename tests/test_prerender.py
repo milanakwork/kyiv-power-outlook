@@ -29,7 +29,7 @@ def test_main_numbers_in_html_without_js():
     t = text(out)
     assert "Що буде завтра, четвер, 17 грудня" in t
     assert "Низький" in t and "≈3%" in t and "Плануйте день за графіком." in t
-    assert '<section id="week" class="card week">' in out            # тиждень не схований
+    assert '<section id="week" class="card week fold">' in out            # тиждень не схований
     assert "пʼятниця" in t and "30%" in t and "Середній" in t
     assert "Бектест walk-forward, 90 днів" in t                       # «Для тих, хто любить цифри» не порожній
     assert 'id="tg-top" href="https://t.me/kyiv_power_bot"' in out
@@ -69,6 +69,14 @@ def test_week_basis_is_not_an_empty_heading():
 
 
 def test_bot_goes_after_the_answers():
-    from pathlib import Path
-    page = (Path(__file__).parent.parent / "site/index.html").read_text(encoding="utf-8")
-    assert page.index('id="tm-risk-t"') < page.index('id="tg-top"') < page.index('id="forecast"')
+    assert PAGE.index('id="tm-risk-t"') < PAGE.index('id="tg-top"') < PAGE.index('id="week"')
+
+
+def test_only_forecast_scale_and_advice_are_open():
+    """Головне на виду: усі розділи після прогнозу згорнуті, але їхній текст є в HTML і відкривається без скриптів."""
+    top, folds = PAGE.split('<div class="folds">')
+    for el in ("percent", "level", "advice", "reasons", "now"):
+        assert f'id="{el}"' in top
+    ids = re.findall(r'<section id="(\w+)" class="card [^"]*fold"[^>]*>\s*<details>\s*<summary><h2', folds)
+    assert ids == ["tomorrow", "week", "schedule", "charge", "accuracy", "how", "state", "about"]
+    assert folds.count("<section") == len(ids) and "<details open" not in PAGE

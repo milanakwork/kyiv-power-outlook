@@ -97,18 +97,31 @@
     var lat = 0, lon = 0, off = 0;
     g.forEach(function (p) { lat += p.lat; lon += p.lon; if (!p.osm) off++; });
     var n = g.length, size = n < 10 ? 30 : n < 100 ? 36 : 42;
-    L.marker([lat / n, lon / n], {
+    var mk = L.marker([lat / n, lon / n], {
       icon: L.divIcon({ className: "map-cl" + (off ? " off" : ""), iconSize: [size, size], html: "<span>" + n + "</span>" }),
-      title: n + " " + plural(n, "місце", "місця", "місць") + (off ? ", з них " + off + " " + plural(off, "пункт", "пункти", "пунктів") + " незламності" : "") + " — наблизити",
       zIndexOffset: off ? 1000 : 0, keyboard: true
     }).on("click", function () {
       map.fitBounds(L.latLngBounds(g.map(function (p) { return [p.lat, p.lon]; })), { padding: [40, 40], maxZoom: CLUSTER_UNTIL });
     }).addTo(layer);
+    if (mk.getElement()) mk.getElement().setAttribute("aria-label", n + " " + plural(n, "місце", "місця", "місць") + (off ? ", з них " + off + " " + plural(off, "пункт", "пункти", "пунктів") + " незламності" : "") + " — наблизити");
+    if (HOVER) mk.bindTooltip(clusterBrief(g), { className: "map-tip", direction: "top", offset: [0, -size / 2] });
+  }
+  // Підказка при наведенні: коротко про це місце; повна картка — після кліку
+  var HOVER = window.matchMedia && matchMedia("(hover: hover)").matches;
+  function brief(p) {
+    return '<b>' + esc(p.name) + "</b><br>" + esc(p.osm ? p.type : p.type || KINDS[p.kind].label) + (p.district ? " · " + esc(p.district) + " р-н" : "") +
+      "<br>" + (p.allday ? "Цілодобово" : esc(p.hours || "Години роботи невідомі")) + (p.osm ? "<br>Генератор не перевірено" : "");
+  }
+  function clusterBrief(g) {   // райони відомі лише для офіційних пунктів
+    var by = {}, off = 0; g.forEach(function (p) { if (!p.osm) { off++; if (p.district) by[p.district] = (by[p.district] || 0) + 1; } });
+    var top = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 2).map(function (k) { return esc(k) + " р-н — " + by[k]; });
+    return "<b>" + g.length + " " + plural(g.length, "місце", "місця", "місць") + "</b><br>Пунктів незламності: " + off + (top.length ? "<br>" + top.join(", ") : "") + "<br>Натисніть, щоб наблизити";
   }
   function dot(p) {
     var o = p.osm ? { radius: 3.6, stroke: false, fillColor: "#E8E6DF", fillOpacity: 0.7 }
                    : { radius: 5, color: "#1B1C20", weight: 1.2, fillColor: "#D4F34A", fillOpacity: 0.95 };
-    L.circleMarker([p.lat, p.lon], o).bindPopup(popup(p)).addTo(layer);
+    var c = L.circleMarker([p.lat, p.lon], o).bindPopup(popup(p)).addTo(layer);
+    if (HOVER) c.bindTooltip(brief(p), { className: "map-tip", direction: "top", offset: [0, -6] });
   }
   function render() {
     var v = visible();
@@ -207,7 +220,7 @@
     });
   }
 
-  var target = $("charge");
+  var target = $("map");   // у згорнутому розділі карти немає на екрані — вантажимо, щойно його відкрили
   if (!target) return;
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (es) {
