@@ -98,3 +98,18 @@ def test_headline_uses_one_day_horizon_model(tmp_path):
     fc = model.make_forecast(conn, datetime(2026, 12, 15, 18, tzinfo=timezone.utc), trained=trained)
     assert fc["model_version"] == model.H1_VERSION and fc["method"] == "model"
     assert fc["probability"] < 0.25 and fc["reasons"][0]["title"] == "Сьогодні екстрених не було"
+
+
+def test_logreg_reaches_the_minimum_even_when_newton_overshoots():
+    """Рідкісні події з довгими спокійними відрізками: повний крок Ньютона тут
+    перестрибував мінімум, і ваги лишались випадковими (діапазон прогнозу був зависокий)."""
+    from src.forecast import logreg
+    X = [[0, 0, 4.1, 1.5, 0]] * 200 + [[1, 7, 0, 2.5, 15]] * 19 + [[1, 2, 0, 0, 0]] * 5 + [[0, 1, 1, 0, 0]] * 9
+    y = [0] * 199 + [1] + [1] * 19 + [1, 1, 1, 0, 0] + [0] * 8 + [1]
+    for l2 in (0.3, 1.0, 3.0, 10.0):
+        m = logreg.Model(l2=l2).fit(X, y)
+        Z = [[1.0] + [(r[j] - m.mu[j]) / m.sd[j] for j in range(5)] for r in X]
+        beta = [m.b] + m.w
+        err = [logreg._sig(sum(b * v for b, v in zip(beta, z))) - t for z, t in zip(Z, y)]
+        grad = [sum(e * z[c] for e, z in zip(err, Z)) + (l2 * beta[c] if c else 0) for c in range(6)]
+        assert max(abs(g) for g in grad) < 1e-5, (l2, m.w)
