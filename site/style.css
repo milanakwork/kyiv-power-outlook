@@ -713,3 +713,77 @@ button.ring-label:hover .tip-q { background: var(--ink); color: #fff; }
 
 /* Найвужчі телефони: «Середній» поруч із кільцем не вміщався */
 @media (max-width: 360px) { .level h1 { font-size: 25px; } }
+
+/* --- Час доби на картині «Про сайт»: data-time ставить app.js за висотою сонця в Києві; без нього — ніч --- */
+.kn-sun, .kn-clouds { display: none; }
+/* day */
+.about[data-time="day"] .kn [fill="#1B1F27"] { fill: #C3D3DC; }
+.about[data-time="day"] .kn [fill="#171A21"] { fill: #E9E6DC; }
+.about[data-time="day"] .kn [fill="#262A34"] { fill: #B9C2C6; }
+.about[data-time="day"] .kn [fill="#252A33"] { fill: #9DB2BF; }
+.about[data-time="day"] .kn [fill="#D4F34A"] { fill: #7F9BAC; }
+.about[data-time="day"] .kn [fill="#1F262E"] { fill: #A3BA9C; }
+.about[data-time="day"] .kn [fill="#232B32"] { fill: #8FAA88; }
+.about[data-time="day"] .kn [fill="#2C313B"] { fill: #7E8C98; }
+.about[data-time="day"] .kn [fill="#101318"] { fill: #6B8C6A; }
+.about[data-time="day"] .kn [fill="#0E1014"] { fill: #9BA3AA; }
+.about[data-time="day"] .kn [fill="#1B1E25"] { fill: #A9B0B5; }
+.about[data-time="day"] .kn [fill="#3A3F4A"] { fill: #8D96A0; }
+.about[data-time="day"] .kn [fill="#22262E"] { fill: #727B86; }
+.about[data-time="day"] .kn [fill="#14171C"] { fill: #59616C; }
+.about[data-time="day"] .kn [fill="#5B606B"] { fill: #B4BBC2; }
+.about[data-time="day"] .kn [fill="#4A4F5A"] { fill: #7C858F; }
+.about[data-time="day"] .kn [fill="#FFD98A"] { fill: #C5CBD0; }
+.about[data-time="day"] #kn-sky stop:nth-child(1) { stop-color: #7FBBE3; }
+.about[data-time="day"] #kn-sky stop:nth-child(2) { stop-color: #C4E0F0; }
+.about[data-time="day"] #kn-sky stop:nth-child(3) { stop-color: #F1F3EA; }
+.about[data-time="day"] #kn-water stop:nth-child(1) { stop-color: #9CC8DC; }
+.about[data-time="day"] #kn-water stop:nth-child(2) { stop-color: #7FB2CB; }
+.about[data-time="day"] #kn-pylon stop:nth-child(1) { stop-color: #FFFFFF; }
+.about[data-time="day"] #kn-pylon stop:nth-child(2) { stop-color: #F4F4EE; }
+.about[data-time="day"] #kn-pylon stop:nth-child(3) { stop-color: #D5DADF; }
+.about[data-time="day"] #kn-cable stop:nth-child(1) { stop-color: #6F7B88; }
+.about[data-time="day"] #kn-cable stop:nth-child(2) { stop-color: #7F8A96; }
+.about[data-time="day"] :is(.kn-moon, .kn-stars, .kn-beam, ellipse) { display: none; }
+.about:not([data-time="night"]) .kn { background: none; }
+.about[data-time="day"] :is(.kn-sun, .kn-clouds) { display: block; }
+.about[data-time="day"] .kn-sun { transform: translate(790px, 84px); }
+.about[data-time="day"] .kn-q { animation: none; }
+.card.about[data-time="day"] { background: var(--card); color: var(--ink); }
+.about[data-time="day"] :is(.about-k, .about-f li) { color: var(--grey); }
+.about[data-time="day"] .about-f { border-color: var(--border); }
+.about[data-time="day"] .about-f b { color: var(--ink); }
+/* twilight */
+.about[data-time="twilight"] .kn [fill="#1B1F27"] { fill: #6A5C78; }
+.about[data-time="twilight"] .kn [fill="#171A21"] { fill: #4A4560; }
+.about[data-time="twilight"] .kn [fill="#262A34"] { fill: #3B3850; }
+.about[data-time="twilight"] .kn [fill="#252A33"] { fill: #5F5872; }
+.about[data-time="twilight"] .kn [fill="#1F262E"] { fill: #4F4C60; }
+.about[data-time="twilight"] .kn [fill="#232B32"] { fill: #454356; }
+.about[data-time="twilight"] .kn [fill="#2C313B"] { fill: #3D3B50; }
+.about[data-time="twilight"] .kn [fill="#101318"] { fill: #2C2D3E; }
+.about[data-time="twilight"] .kn [fill="#0E1014"] { fill: #2C2D3E; }
+.about[data-time="twilight"] .kn [fill="#1B1E25"] { fill: #35354A; }
+.about[data-time="twilight"] .kn [fill="#3A3F4A"] { fill: #565469; }
+.about[data-time="twilight"] .kn [fill="#22262E"] { fill: #3C3B50; }
+.about[data-time="twilight"] .kn [fill="#14171C"] { fill: #2B2B3C; }
+.about[data-time="twilight"] .kn [fill="#5B606B"] { fill: #85809A; }
+.about[data-time="twilight"] .kn [fill="#4A4F5A"] { fill: #4C4A5F; }
+.about[data-time="twilight"] .kn [fill="#D4F34A"] { fill: #FFD27A; }
+.about[data-time="twilight"] #kn-sky stop:nth-child(1) { stop-color: #3A4470; }
+.about[data-time="twilight"] #kn-sky stop:nth-child(2) { stop-color: #C98186; }
+.about[data-time="twilight"] #kn-sky stop:nth-child(3) { stop-color: #F6C08C; }
+.about[data-time="twilight"] #kn-water stop:nth-child(1) { stop-color: #8A6C86; }
+.about[data-time="twilight"] #kn-water stop:nth-child(2) { stop-color: #2B2E47; }
+.about[data-time="twilight"] #kn-pylon stop:nth-child(1) { stop-color: #FFF1DC; }
+.about[data-time="twilight"] #kn-pylon stop:nth-child(2) { stop-color: #EBD3C8; }
+.about[data-time="twilight"] #kn-pylon stop:nth-child(3) { stop-color: #A79BB0; }
+.about[data-time="twilight"] #kn-cable stop:nth-child(1) { stop-color: #E3D3D3; }
+.about[data-time="twilight"] #kn-cable stop:nth-child(2) { stop-color: #B9A9B8; }
+.about[data-time="twilight"] .kn-moon { display: none; }
+.about[data-time="twilight"] .kn-stars { opacity: .45; }
+.about[data-time="twilight"] .kn-sun { display: block; transform: translate(655px, 168px); }
+.about[data-time="twilight"] .kn-beam { opacity: .5; animation: none; }
+.card.about[data-time="twilight"] { background: #2B2E47; }
+.about[data-time="twilight"] :is(.about-k, .about-f li) { color: #D6D2DE; }
+.about[data-time="twilight"] .about-f { border-color: #4A4C68; }

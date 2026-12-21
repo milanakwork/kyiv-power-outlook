@@ -1274,7 +1274,35 @@
     addEventListener("resize", place);
   })();
 
-  // Ілюстрація «Нічний Київ» анімується лише, коли її видно
+  // Картина «Про сайт» змінюється разом із небом: висота сонця над Києвом (градуси), без сервера й геолокації
+  function sunAltitude(ms) {
+    var R = Math.PI / 180, n = ms / 864e5 - 10957.5;                       // дні від полудня 1 січня 2000 (UTC)
+    var g = (357.528 + 0.9856003 * n) * R, L = 280.46 + 0.9856474 * n;
+    var lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, eps = 23.439 * R;
+    var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+    var ha = (280.46062 + 360.98564737 * n + 30.52) * R - ra, lat = 50.45 * R;
+    return Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha)) / R;
+  }
+  (function () {
+    var card = $("about"), title = $("kn-t");
+    if (!card || !title) return;
+    var SCENE = {
+      day: "Північний міст у Києві вдень: білий пілон і ванти на тлі блакитного неба, машини на мосту, на пагорбах — дерева й телевежа",
+      twilight: "Північний міст у Києві в сутінках: рожеве небо, низьке сонце, підсвічений пілон, ліхтарі й перше світло у вікнах",
+      night: title.textContent
+    };
+    function paint() {
+      var h = sunAltitude(Date.now()), t = h > 4 ? "day" : h > -6 ? "twilight" : "night";
+      if (card.dataset.time === t) return;
+      card.dataset.time = t;
+      title.textContent = SCENE[t];
+    }
+    paint();
+    setInterval(paint, 60000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) paint(); });
+  })();
+
+  // Ця картина анімується лише, коли її видно
   (function () {
     var kn = document.querySelector(".kn");
     if (!kn || !("IntersectionObserver" in window)) return;
