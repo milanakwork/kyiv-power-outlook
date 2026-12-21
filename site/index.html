@@ -152,9 +152,9 @@
 <nav class="pills" aria-label="Розділи">
   <a href="#now" class="on">Зараз</a>
   <a href="#forecast">Ризик</a>
-  <a href="#tomorrow">Завтра</a>
-  <a href="#week">Тиждень</a>
   <a href="#schedule">Мій графік</a>
+  <a href="#week">Тиждень</a>
+  <a href="#tomorrow">Завтра</a>
   <a href="#charge">Де зарядитися</a>
   <a href="#accuracy">Точність</a>
   <a href="#how">Як це працює</a>
@@ -199,92 +199,27 @@
   </div>
 
 </section>
-<div class="folds">
-<section id="tomorrow" class="card tomorrow fold">
-<details>
-<summary><h2 id="tomorrow-title">Що буде завтра</h2><span class="fold-s" id="tm-peek">Укренерго, ваша група, погода й новини</span></summary>
-<div class="fold-b">
+<section id="schedule" class="card">
   <div class="head">
     <div>
-      
-      <p class="muted" id="tomorrow-date">Зводимо разом офіційні повідомлення, графік вашої групи й наш прогноз.</p>
-      <p class="upd" data-upd="data"></p>
-    </div>
-  </div>
-  <ol class="tm-list">
-    <li class="tm" id="tm-official">
-      <span class="tm-n">1</span>
-      <div><p class="tm-k">Офіційно · Укренерго</p><p class="tm-t" id="tm-official-t">—</p><p class="muted small" id="tm-official-d"></p></div>
-    </li>
-    <li class="tm" id="tm-group">
-      <span class="tm-n">2</span>
-      <div><p class="tm-k" id="tm-group-k">Ваша група · YASNO</p><p class="tm-t" id="tm-group-t">—</p><p class="muted small" id="tm-group-d"></p></div>
-    </li>
-    <li class="tm" id="tm-risk">
-      <span class="tm-n">3</span>
-      <div><p class="tm-k">Наш прогноз · понад графік</p><p class="tm-t" id="tm-risk-t">—</p><p class="muted small" id="tm-risk-d"></p></div>
-    </li>
-  </ol>
-  <a class="tg-top" id="tg-top" href="https://t.me/kyiv_power_bot" rel="noopener" target="_blank" hidden>
-    <img class="tg-top-av" src="bot-avatar.png" width="48" height="48" alt="">
-    <span class="tg-top-t"><b>Telegram-бот <span id="tg-top-name">@kyiv_power_bot</span></b><span>Графік вашої черги, ризик екстрених і нагадування за 30 хв. Знайде чергу за адресою.</span></span>
-    <span class="tg-top-go" id="tg-top-go">Підписатися →</span>
-  </a>
-  <p class="tg-web" id="tg-web-top" hidden><span id="tg-web-lead">Немає застосунку Telegram? </span><a id="tg-web-a" href="https://web.telegram.org/a/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3Dkyiv_power_bot" rel="noopener" target="_blank">Відкрийте бота у веб-версії</a><span id="tg-web-tail"> — у браузері, без встановлення.</span></p>
-  <div class="tm-news" id="tm-news"></div>
-  <div class="tm-news" id="tm-media"></div>
-  <div class="row tight">
-  <div class="box tile wx">
-    <span class="muted small">Погода завтра · Open&#8209;Meteo</span>
-    <span class="num wx-row" id="weather"><span id="wx-night">—</span><span class="wx-w">вночі</span><span id="wx-day">—</span><span class="wx-w">вдень</span></span>
-    <span class="muted small" id="wx-note"></span>
-  </div>
-  <div class="box tile"><span class="muted small">Наступне оновлення</span><span class="num" id="next">—</span><span class="muted small">Дані перевіряємо кожні 10 хвилин, сторінка оновлюється сама</span></div>
-  </div>
-</div>
-</details>
-</section>
-<section id="week" class="card week fold" hidden>
-<details>
-<summary><h2>Тиждень наперед</h2><span class="fold-s" id="wk-peek">Ризик на кожен із 7 днів</span></summary>
-<div class="fold-b">
-  <p class="upd" data-upd="forecast"></p>
-  <div class="wk-sum" id="wk-sum">
-    <span class="wk-sum-dot" id="wk-sum-dot"></span>
-    <div>
-      <p class="wk-sum-t" id="wk-sum-t">—</p>
-      <p class="muted" id="wk-sum-d"></p>
-    </div>
-  </div>
-  <div class="wk-head" aria-hidden="true">
-    <span>День</span><span>Ризик відключень понад графік</span><span class="wk-scale-lbl"><span>низький</span><span>середній</span><span>високий</span></span><span>Ймовірність</span>
-  </div>
-  <ol class="wk-list" id="wk-days"></ol>
-  <p class="muted small wk-how">Наведіть на день або торкніться його: покажемо межі прогнозу, погоду й пораду. Погодинний графік YASNO публікує лише на сьогодні й завтра.</p>
-  <details class="wk-more">
-    <summary>На чому тримається прогноз і наскільки йому вірити</summary>
-    <p class="muted small" id="wk-state"></p>
-    <p class="muted small" id="wk-skill"></p>
-  </details>
-</div>
-</details>
-</section>
-<section id="schedule" class="card fold">
-<details>
-<summary><h2 id="schedule-title">Ваш графік на завтра</h2><span class="fold-s" id="sch-peek">Години без світла для вашої групи</span></summary>
-<div class="fold-b">
-  <div class="head">
-    <div>
+      <h2><span id="schedule-title">Ваш графік на завтра</span> <button type="button" class="info" data-tip="Це графік YASNO для вашої групи. Чорні клітинки — без світла, сірі — світло має бути. Одна клітинка — пів години. Група запамʼятовується лише в цьому браузері." aria-label="Пояснення: графік">i</button></h2>
       <p class="muted" id="schedule-sub">За даними YASNO</p>
-      <p class="upd" data-upd="schedule"></p>
     </div>
     <div class="picker">
       <label for="group">Ваша група</label>
       <select id="group"></select>
     </div>
   </div>
+  <p id="schedule-warn" class="warn" hidden></p>
+  <p class="off-line" id="off-text"></p>
+  <div class="hours" id="hours" role="img" aria-label=""></div>
+  <div class="axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  <p class="axis-m" aria-hidden="true">Верхній ряд — 00:00–12:00, нижній — 12:00–24:00.</p>
+  <div class="lw" id="windows" aria-live="polite"></div>
+  <details class="find" id="find">
+    <summary>Не знаєте свою групу? Знайти за адресою</summary>
   <form class="addr" id="addr" hidden autocomplete="off">
-    <label for="addr-q" class="strong">Знайти чергу за адресою</label>
+    <label for="addr-q" class="strong">Ваша адреса</label>
     <div class="addr-row">
       <div class="addr-field">
         <input id="addr-q" type="text" placeholder="Почніть вводити вулицю: Хрещатик" maxlength="80" enterkeyhint="search" spellcheck="false"
@@ -297,127 +232,111 @@
     <div class="addr-choices" id="addr-choices"></div>
     <p class="muted small">Шукаємо в адресному довіднику YASNO. Адресу ніде не зберігаємо — лише номер черги в цьому браузері.</p>
   </form>
-  <p id="schedule-warn" class="warn" hidden></p>
-  <div class="hours" id="hours" role="img" aria-label=""></div>
-  <div class="axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
-  <p class="axis-m" aria-hidden="true">Верхній ряд — 00:00–12:00, нижній — 12:00–24:00. Клітинка — пів години.</p>
-  <div class="lw" id="windows" aria-live="polite"></div>
-  <div class="row tight">
-    <div class="box off">
-      <span class="sw" aria-hidden="true"></span>
-      <div><p class="strong" id="off-text"></p><p class="muted" id="off-total"></p></div>
-    </div>
-    <div class="box risk" id="risk-box">
-      <p class="strong" id="risk-title"></p>
-      <p class="muted" id="risk-note"></p>
-    </div>
-  </div>
   <p class="muted" id="group-help">Не знаєте свою групу? Її можна знайти за адресою на <a href="https://yasno.ua" rel="noopener">сайті YASNO</a>. Ми запам'ятаємо вибір у цьому браузері.</p>
-</div>
-</details>
+  </details>
 </section>
-<section id="charge" class="card charge fold">
-<details>
-<summary><h2>Де підзарядитися</h2><span class="fold-s" id="ch-peek">Карта пунктів незламності й кафе</span></summary>
-<div class="fold-b">
+
+<div class="tg-row">
+  <a class="tg-top" id="tg-top" href="https://t.me/kyiv_power_bot" rel="noopener" target="_blank" hidden>
+    <img class="tg-top-av" src="bot-avatar.png" width="48" height="48" alt="">
+    <span class="tg-top-t"><b>Telegram-бот <span id="tg-top-name">@kyiv_power_bot</span></b><span>Графік вашої черги, ризик екстрених і нагадування за 30 хв. Знайде чергу за адресою.</span></span>
+    <span class="tg-top-go" id="tg-top-go">Підписатися →</span>
+  </a>
+  <p class="tg-web" id="tg-web-top" hidden><span id="tg-web-lead">Немає застосунку Telegram? </span><a id="tg-web-a" href="https://web.telegram.org/a/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3Dkyiv_power_bot" rel="noopener" target="_blank">Відкрийте бота у веб-версії</a><span id="tg-web-tail"> — у браузері, без встановлення.</span></p>
+</div>
+
+<div class="duo">
+  <section id="week" class="card week" hidden>
+    <h2>Тиждень наперед <button type="button" class="info" id="wk-info" data-tip="Ризик відключень понад графік на кожен із 7 днів. Наведіть на день або торкніться його — покажемо межі прогнозу, погоду й пораду." aria-label="Пояснення: тиждень">i</button></h2>
+    <p class="muted" id="wk-sum-t"></p>
+    <ol class="wk-list" id="wk-days"></ol>
+  </section>
+  <section id="tomorrow" class="card tomorrow">
+    <h2>Що відомо про завтра <button type="button" class="info" data-tip="Збираємо з офіційних повідомлень Укренерго й КМДА, прогнозу погоди Open-Meteo та новин Української правди й Суспільного Київ. Перевіряємо кожні 10 хвилин." aria-label="Пояснення: звідки дані">i</button></h2>
+    <div class="kn-row" id="tm-official"><p class="kn-k">План Укренерго</p><p class="kn-v" id="tm-official-t">—</p><p class="muted small" id="tm-official-d"></p></div>
+    <div class="kn-row"><p class="kn-k">Погода</p><p class="kn-v wx-row" id="weather"><span id="wx-night">—</span><span class="wx-w">вночі</span><span id="wx-day">—</span><span class="wx-w">вдень</span></p><p class="muted small" id="wx-note"></p></div>
+    <div class="kn-row"><p class="kn-k">Удари по енергетиці за 48 годин</p><div id="tm-media"></div><div class="tm-news" id="tm-news"></div></div>
+    <p class="muted small kn-next">Наступне оновлення <span id="next">—</span></p>
+  </section>
+</div>
+
+<section id="charge" class="card charge">
   <div class="head">
     <div>
-      <p class="muted">Публічні місця, де можна зарядити телефон чи павербанк, а часто — ще й попрацювати з інтернетом і погрітися.</p>
-      <div class="legend">
-        <span><span class="dot lg-yes" aria-hidden="true"></span>Пункт незламності — місто підтверджує генератор і зарядку</span>
-        <span><span class="dot lg-maybe" aria-hidden="true"></span>Кафе, ресторан чи ТРЦ — генератор не перевірено</span>
-      </div>
+      <h2>Де підзарядитися <button type="button" class="info" data-tip="Лаймові точки — пункти незламності: місто підтверджує генератор і зарядку. Сірі — кафе, ресторани й ТРЦ: чи є там генератор, не перевірено. Чи є світло саме зараз, карта не показує." aria-label="Пояснення: карта">i</button></h2>
+      <p class="muted" id="map-count">Завантажуємо карту…</p>
     </div>
+    <button type="button" class="btn" id="map-me" disabled>Поруч зі мною</button>
   </div>
   <div class="map-tools">
     <div class="chips" id="map-kinds" role="group" aria-label="Тип місця"></div>
     <div class="map-actions">
       <label class="toggle"><input type="checkbox" id="map-official"> Лише пункти незламності</label>
       <label class="toggle"><input type="checkbox" id="map-allday"> Лише цілодобово</label>
-      <button type="button" class="btn" id="map-me">Поруч зі мною</button>
     </div>
   </div>
   <div class="map-wrap">
     <div id="map" role="region" aria-label="Карта пунктів незламності"></div>
-    <div class="map-side">
-      <p class="strong" id="map-count">Завантажуємо карту…</p>
-      <p class="muted small" id="map-fresh"></p>
-      <p class="muted small" id="map-hint">Ваше місцеперебування використовується лише у вашому браузері й нікуди не надсилається.</p>
-      <div id="map-near" hidden></div>
-    </div>
+    <div class="map-side" id="map-side"><p class="muted small" id="map-hint"></p><div id="map-near" hidden></div></div>
   </div>
+  <details class="find">
+    <summary>Звідки ці місця</summary>
+    <p class="muted small" id="map-fresh"></p>
   <p class="muted small">Чи є світло саме зараз, перелік не гарантує: це місця, які за планом міста працюють від генератора. Перед дорогою варто перевірити графік роботи. Житлових будинків на карті немає. <span id="map-updated"></span> Джерела: <a href="https://data.gov.ua/dataset/?q=%D0%BF%D1%83%D0%BD%D0%BA%D1%82%D0%B8+%D0%BD%D0%B5%D0%B7%D0%BB%D0%B0%D0%BC%D0%BD%D0%BE%D1%81%D1%82%D1%96" rel="noopener">КМДА, відкриті дані (CC BY)</a> · заклади — <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap (ODbL)</a>. Бачите помилку в закладі? Її можна виправити прямо в OpenStreetMap — і вона з'явиться тут наступного дня.</p>
-</div>
-</details>
+  </details>
 </section>
-<section id="accuracy" class="card fold">
-<details>
-<summary><h2>Точність</h2><span class="fold-s" id="acc-peek">Як часто прогноз справджується</span></summary>
-<div class="fold-b">
-  <div class="head">
-    <div>
-      <p class="muted">Ми записуємо кожен прогноз наперед, а наступного дня перевіряємо, що сталося. Показуємо всі дні підряд — і вдалі, і невдалі.</p>
-      <p class="upd" data-upd="track"></p>
-    </div>
-  </div>
-  <p id="track-empty" class="empty" hidden></p>
-  <h3 id="days-title" class="sub">Останні 30 днів наживо</h3>
-  <p class="strong small-lead" id="days-sum"></p>
+
+<section id="accuracy" class="card">
+  <h2>Чи справджується прогноз <button type="button" class="info" data-tip="Кожен прогноз записуємо наперед, а наступного дня перевіряємо, що сталося. Колір клітинки — прогноз, чорна крапка — того дня світло справді вимикали понад графік. Показуємо всі дні, і вдалі, і невдалі." aria-label="Пояснення: точність">i</button></h2>
+  <p class="muted" id="days-sum"></p>
   <div class="days" id="days"></div>
   <p class="days-legend" id="days-legend">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
+  <details class="find">
+    <summary>Цифри й порівняння з простими правилами</summary>
+    <div class="more-b">
+  <h3 id="days-title" class="sub">Останні 30 днів наживо</h3>
+  <p id="track-empty" class="empty" hidden></p>
   <div class="row tight" id="t-boxes" hidden>
     <div class="box"><p class="muted small">Попередили вчасно</p><p class="num" id="t-caught"></p><p class="muted small" id="t-caught-sub"></p></div>
     <div class="box"><p class="muted small">Попередили даремно</p><p class="num" id="t-false"></p><p class="muted small" id="t-false-sub">Попереджали (середній чи високий ризик), а світло вимикали лише за графіком.</p></div>
     <div class="box"><p class="muted small">Чи краще за просте правило</p><p class="num" id="t-base"></p><p class="muted small" id="t-base-sub">Правило: «завтра буде як сьогодні».</p></div>
   </div>
   <div id="compare" hidden></div>
-  <details>
-    <summary>Для тих, хто любить цифри</summary>
-    <p id="nerd"></p>
+  <p class="muted small" id="wk-state"></p>
+  <p class="muted small" id="wk-skill"></p>
+  <p id="nerd" class="muted small"></p>
+    </div>
   </details>
-</div>
-</details>
 </section>
-<section id="how" class="card fold">
-<details>
-<summary><h2>Як це працює</h2><span class="fold-s">Від відкритих даних до прогнозу за чотири кроки</span></summary>
-<div class="fold-b">
-  <div class="steps">
-    <div class="box step"><span class="n">01</span><p class="strong">Збираємо</p><p class="muted">Кожні 10 хвилин: графіки YASNO, офіційні повідомлення Укренерго й КМДА, прогноз погоди. Раз на кілька годин — відкритий датасет тривог. Лише відкриті джерела, без ключів.</p></div>
-    <div class="box step"><span class="n">02</span><p class="strong">Рахуємо</p><p class="muted">Логістична регресія, навчена на історії 2026 року, — окрема на кожен із 7 днів наперед. Зважує: чи були екстрені сьогодні й за тиждень, скільки днів минуло від останніх, тривоги за тиждень і мороз. Які сигнали брати, вирішив A/B-тест, ваги модель підбирає сама.</p></div>
-    <div class="box step"><span class="n">03</span><p class="strong">Пояснюємо</p><p class="muted">Три причини й порада складаються з тих самих чисел, що й прогноз. Нічого не вигадується.</p></div>
-    <div class="box step"><span class="n">04</span><p class="strong">Перевіряємо</p><p class="muted">Кожен прогноз зберігається до того, як стане відомо, що сталося, і потім порівнюється з фактом.</p></div>
-  </div>
-</div>
-</details>
-</section>
-<section id="state" class="card fold">
-<details>
-<summary><h2>Стан проєкту</h2><span class="fold-s" id="st-peek">Що вже вміє модель і чого ще ні</span></summary>
-<div class="fold-b">
-  <div class="learn">
-    <div><p class="strong" id="learn-title">Модель ще вчиться</p><p class="small" id="learn-sub">Приблизно стільки днів потрібно, щоб чесно порівняти її з простим правилом.</p></div>
-    <span class="progress"><span id="learn-bar"></span></span>
-  </div>
-    <div class="box stage">
-      <p class="muted">Історію екстрених відключень відновили зі зведень Міненерго й повідомлень Укренерго за 2026 рік. Прогноз рахує навчена модель: на історії вона трохи точніша за правило «завтра як сьогодні», але перших днів епізодів поки не передбачає. Тобто гіпотезу «сигнали попереджають заздалегідь» не підтверджено — і ми так і пишемо.</p>
-    </div>
 
-</div>
-</details>
-</section>
-<section id="about" class="card about fold">
-<details>
-<summary><h2>Про сайт</h2><span class="fold-s">Навіщо він і як ним користуватися</span></summary>
-<div class="fold-b">
-  <div class="head">
+<section id="how" class="card how">
+  <h2>Як це працює <button type="button" class="info" data-tip="Логістична регресія. Зважує, чи були екстрені сьогодні й за тиждень, скільки днів минуло від останніх, тривоги за тиждень і мороз. Які сигнали брати, вирішив A/B-тест, ваги модель підбирає сама. Лише відкриті джерела, без ключів. Датасет тривог оновлюємо раз на кілька годин." aria-label="Пояснення: як рахує модель">i</button></h2>
+  <ol class="how-steps">
+    <li><svg class="how-art" viewBox="0 0 240 150" aria-hidden="true"><path d="M46 30C80 30 120 75 150 75" fill="none" stroke="#4A4D57" stroke-width="2"/><circle cx="46" cy="30" r="13" fill="#D4F34A"/><path d="M38 60C72 60 120 75 150 75" fill="none" stroke="#4A4D57" stroke-width="2"/><circle cx="38" cy="60" r="13" fill="#FFB547"/><path d="M38 90C72 90 120 75 150 75" fill="none" stroke="#4A4D57" stroke-width="2"/><circle cx="38" cy="90" r="13" fill="#FFFFFF"/><path d="M46 120C80 120 120 75 150 75" fill="none" stroke="#4A4D57" stroke-width="2"/><circle cx="46" cy="120" r="13" fill="#FF5A36"/><rect x="150" y="45" width="60" height="60" rx="18" fill="#D4F34A"/><path d="M168 66h24M168 75h24M168 84h15" stroke="#16181D" stroke-width="4" stroke-linecap="round"/></svg><div><h3>Збираємо</h3><p>Графіки YASNO, повідомлення Укренерго й КМДА, погоду й тривоги. Кожні 10 хвилин.</p></div></li>
+    <li><svg class="how-art" viewBox="0 0 240 150" aria-hidden="true"><circle cx="120" cy="75" r="44" fill="none" stroke="#33363F" stroke-width="13"/><path d="M120 31a44 44 0 0 1 41.8 30.4" fill="none" stroke="#D4F34A" stroke-width="13" stroke-linecap="round"/><path d="M106 90 134 60" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="107" cy="64" r="6" fill="none" stroke="#fff" stroke-width="4.5"/><circle cx="133" cy="86" r="6" fill="none" stroke="#fff" stroke-width="4.5"/></svg><div><h3>Рахуємо</h3><p>Модель навчена на історії 2026 року. Для кожного з 7 днів — окремий розрахунок.</p></div></li>
+    <li><svg class="how-art" viewBox="0 0 240 150" aria-hidden="true"><rect x="40" y="22" width="160" height="28" rx="14" fill="#D4F34A"/><circle cx="54" cy="36" r="6" fill="#16181D"/><rect x="68" y="33" width="116" height="6" rx="3" fill="#16181D" opacity=".55"/><rect x="40" y="61" width="126" height="28" rx="14" fill="#FFB547"/><circle cx="54" cy="75" r="6" fill="#16181D"/><rect x="68" y="72" width="82" height="6" rx="3" fill="#16181D" opacity=".55"/><rect x="40" y="100" width="96" height="28" rx="14" fill="#FFFFFF"/><circle cx="54" cy="114" r="6" fill="#16181D"/><rect x="68" y="111" width="52" height="6" rx="3" fill="#16181D" opacity=".55"/></svg><div><h3>Пояснюємо</h3><p>Причини й порада складаються з тих самих чисел, що й прогноз.</p></div></li>
+    <li><svg class="how-art" viewBox="0 0 240 150" aria-hidden="true"><rect x="36" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="36" y="52" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="36" y="78" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="36" y="104" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="61" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="61" y="52" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="61" y="78" width="19" height="19" rx="6" fill="#FFB547"/><circle cx="70.5" cy="87.5" r="3.6" fill="#16181D"/><rect x="61" y="104" width="19" height="19" rx="6" fill="#FFB547"/><circle cx="70.5" cy="113.5" r="3.6" fill="#16181D"/><rect x="86" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="86" y="52" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="86" y="78" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="86" y="104" width="19" height="19" rx="6" fill="#FF5A36"/><circle cx="95.5" cy="113.5" r="3.6" fill="#16181D"/><rect x="111" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="111" y="52" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="111" y="78" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="111" y="104" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="136" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><circle cx="145.5" cy="35.5" r="3.6" fill="#16181D"/><rect x="136" y="52" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="136" y="78" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="136" y="104" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="161" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="161" y="52" width="19" height="19" rx="6" fill="#FFB547"/><rect x="161" y="78" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="161" y="104" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="186" y="26" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="186" y="52" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="186" y="78" width="19" height="19" rx="6" fill="#D4F34A"/><rect x="186" y="104" width="19" height="19" rx="6" fill="#D4F34A"/></svg><div><h3>Перевіряємо</h3><p>Прогноз записуємо наперед, а потім порівнюємо з тим, що сталося.</p></div></li>
+  </ol>
+  <div class="state" id="state">
     <div>
-      <p class="lead">Kyiv Power Outlook — неофіційний дослідницький проєкт. Щодня ми оцінюємо, чи втримається завтра графік відключень у Києві, пояснюємо чому і відкрито показуємо, як часто вгадуємо.</p>
+      <h3>Що модель уже вміє</h3>
+      <ul class="yes">
+        <li id="learn-title">Вчиться на історії 2026 року</li>
+        <li>Рахує ризик трохи точніше за правило «завтра як сьогодні»</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Чого не вміє</h3>
+      <ul class="no">
+        <li>Поки що — вгадати перший день нових екстрених відключень</li>
+        <li>Передбачати атаки: оцінює лише наслідки для світла</li>
+      </ul>
     </div>
   </div>
+</section>
 
-  <figure class="care">
-    <svg class="kn" viewBox="0 36 960 344" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="kn-t">
+<section id="about" class="card about">
+  <svg class="kn" viewBox="0 36 960 344" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="kn-t">
 <title id="kn-t">Північний міст у Києві вночі: підсвічений пілон, ванти, ліхтарі й машини на мосту; на пагорбах — дерева й телевежа; у панельках на березі по черзі вмикається й вимикається світло</title>
 <defs>
   <linearGradient id="kn-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0D11"/><stop offset=".7" stop-color="#171B23"/><stop offset="1" stop-color="#262A2A"/></linearGradient>
@@ -466,100 +385,19 @@
   <path d="M120 340h70M520 348h90M300 366h60M700 374h110M60 388h80"/>
 </g>
 </svg>
-    <figcaption><b>З турботою до киян.</b> Північний міст уночі: місто живе, а світло в будинках вмикається то тут, то там — як черги відключень. Ми допомагаємо знати заздалегідь, коли воно буде саме у вас.</figcaption>
-  </figure>
-
-  <h3 class="sub">Як користуватися сайтом</h3>
-  <p class="muted about-hint">Сторінка побудована так, як людина зазвичай шукає відповідь: спершу коротко «що завтра», потім «наскільки серйозно», далі — деталі для себе. Кожен крок клікабельний<span class="m-only"> — гортайте вбік</span>.</p>
-  <div class="flow">
-    <a class="flow-step" href="#tomorrow">
-      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<rect x="18" y="18" width="164" height="84" rx="16" fill="#F3F2EE"/>
-<rect x="30" y="30" width="44" height="60" rx="10" fill="#fff"/><circle cx="42" cy="42" r="5" fill="#16181D"/><rect x="38" y="56" width="28" height="5" rx="2.5" fill="#16181D"/><rect x="38" y="66" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="38" y="74" width="24" height="4" rx="2" fill="#E7E5DE"/>
-<rect x="78" y="30" width="44" height="60" rx="10" fill="#fff"/><circle cx="90" cy="42" r="5" fill="#16181D"/><rect x="86" y="56" width="28" height="5" rx="2.5" fill="#16181D"/><rect x="86" y="66" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="86" y="74" width="24" height="4" rx="2" fill="#E7E5DE"/>
-<rect x="126" y="30" width="44" height="60" rx="10" fill="#fff" stroke="#16181D" stroke-width="2"/><circle cx="138" cy="42" r="5" fill="#16181D"/><rect x="134" y="56" width="28" height="5" rx="2.5" fill="#16181D"/><rect x="134" y="66" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="134" y="74" width="24" height="4" rx="2" fill="#E7E5DE"/></svg></div>
-      <span class="flow-n">01</span>
-      <p class="strong">Що буде завтра</p>
-      <p class="muted">Одним поглядом — три відповіді: що офіційно оголосив Укренерго, що в графіку вашої групи і наш прогноз понад графік.</p>
-    </a>
-    <a class="flow-step" href="#forecast">
-      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<circle cx="100" cy="60" r="38" fill="none" stroke="#E7E5DE" stroke-width="12"/>
-<circle cx="100" cy="60" r="38" fill="none" stroke="#D4F34A" stroke-width="12" stroke-linecap="round" stroke-dasharray="54 239" transform="rotate(-90 100 60)"/>
-<circle cx="100" cy="60" r="38" fill="none" stroke="#16181D" stroke-opacity=".25" stroke-width="12" stroke-dasharray="0 54 30 239" transform="rotate(-90 100 60)"/>
-<rect x="84" y="52" width="32" height="9" rx="4.5" fill="#16181D"/><rect x="88" y="66" width="24" height="5" rx="2.5" fill="#E7E5DE"/>
-<circle cx="156" cy="34" r="6" fill="#D4F34A"/><circle cx="168" cy="50" r="6" fill="#FFB547"/><circle cx="156" cy="66" r="6" fill="#FF5A36"/></svg></div>
-      <span class="flow-n">02</span>
-      <p class="strong">Наскільки ризиковано</p>
-      <p class="muted">Ймовірність і межі похибки, а нижче — три причини з реальних чисел. Колір кільця — рівень: лаймовий, бурштиновий, червоний.</p>
-    </a>
-    <a class="flow-step" href="#schedule">
-      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<rect x="24" y="30" width="56" height="12" rx="6" fill="#16181D"/><rect x="86" y="30" width="32" height="12" rx="6" fill="#E7E5DE"/><rect x="124" y="30" width="32" height="12" rx="6" fill="#E7E5DE"/>
-<rect x="24.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="30.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="37.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="43.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="50.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="56.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="63.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="69.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="76.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="82.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="89.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="95.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="102.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="108.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="115.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="121.5" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="128.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="134.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="141.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="147.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="154.0" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="160.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/><rect x="167.0" y="54" width="5" height="22" rx="2.5" fill="#16181D"/><rect x="173.5" y="54" width="5" height="22" rx="2.5" fill="#E7E5DE"/>
-<rect x="24" y="86" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="92" y="86" width="20" height="4" rx="2" fill="#E7E5DE"/><rect x="156" y="86" width="20" height="4" rx="2" fill="#E7E5DE"/>
-<path d="M60 76 v10" stroke="#FF5A36" stroke-width="2" stroke-linecap="round"/><circle cx="60" cy="50" r="3" fill="#FF5A36"/></svg></div>
-      <span class="flow-n">03</span>
-      <p class="strong">Коли саме без світла</p>
-      <p class="muted">Графік вашої черги на сьогодні й завтра по годинах. Група запам'ятовується лише у вашому браузері.</p>
-    </a>
-    <a class="flow-step" href="#charge">
-      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true">
-<rect x="18" y="14" width="164" height="92" rx="16" fill="#2A2C31"/>
-<path d="M18 70 C60 58 80 88 120 72 S170 52 182 60" stroke="#3B3E45" stroke-width="10" fill="none"/>
-<path d="M70 14 L84 106 M130 14 L118 106 M18 40 H182" stroke="#34363C" stroke-width="3" fill="none"/>
-<circle cx="40" cy="30" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="52" cy="52" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="96" cy="34" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="108" cy="58" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="150" cy="30" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="160" cy="84" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="44" cy="88" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="140" cy="64" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="98" cy="90" r="2.6" fill="#E8E6DF" fill-opacity=".6"/><circle cx="166" cy="46" r="2.6" fill="#E8E6DF" fill-opacity=".6"/>
-<circle cx="62" cy="40" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/><circle cx="124" cy="46" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/><circle cx="88" cy="74" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/><circle cx="150" cy="76" r="5" fill="#D4F34A" stroke="#1B1C20" stroke-width="1.5"/>
-<circle cx="104" cy="60" r="7" fill="#16181D" stroke="#fff" stroke-width="3"/></svg></div>
-      <span class="flow-n">04</span>
-      <p class="strong">Де зарядитися</p>
-      <p class="muted">Пункти незламності КМДА — лаймові, кафе й ТЦ — світлі. «Поруч зі мною» покаже п'ять найближчих.</p>
-    </a>
-    <a class="flow-step" href="#accuracy">
-      <div class="flow-art"><svg class="ill" viewBox="0 0 200 120" role="img" aria-hidden="true"><rect x="30" y="34" width="9" height="46" rx="4.5" fill="#FF5A36"/><circle cx="34.5" cy="94" r="3" fill="#16181D"/><rect x="45" y="28" width="9" height="52" rx="4.5" fill="#FF5A36"/><circle cx="49.5" cy="94" r="3" fill="#16181D"/><rect x="60" y="66" width="9" height="14" rx="4.5" fill="#D4F34A"/><rect x="75" y="70" width="9" height="10" rx="4.5" fill="#D4F34A"/><rect x="90" y="44" width="9" height="36" rx="4.5" fill="#FFB547"/><circle cx="94.5" cy="94" r="3" fill="#16181D"/><rect x="105" y="32" width="9" height="48" rx="4.5" fill="#FF5A36"/><circle cx="109.5" cy="94" r="3" fill="#16181D"/><rect x="120" y="36" width="9" height="44" rx="4.5" fill="#FF5A36"/><circle cx="124.5" cy="94" r="3" fill="#16181D"/><rect x="135" y="68" width="9" height="12" rx="4.5" fill="#D4F34A"/><rect x="150" y="62" width="9" height="18" rx="4.5" fill="#D4F34A"/><rect x="165" y="70" width="9" height="10" rx="4.5" fill="#D4F34A"/><rect x="30" y="16" width="70" height="7" rx="3.5" fill="#16181D"/><rect x="30" y="28" width="44" height="5" rx="2.5" fill="#E7E5DE"/></svg></div>
-      <span class="flow-n">05</span>
-      <p class="strong">Чи можна вірити</p>
-      <p class="muted">Кожен прогноз перевіряємо після того, як день минув. Показуємо і влучання, і промахи.</p>
-    </a>
+  <div class="about-b">
+    <div>
+      <p class="about-k">Про сайт</p>
+      <h2>З турботою до киян</h2>
+    </div>
+    <p class="about-l">YASNO показує графік, але ніхто не каже, наскільки йому можна вірити завтра. Ми щодня оцінюємо це, пояснюємо чому й відкрито показуємо, як часто вгадуємо.</p>
+    <ul class="about-f">
+      <li><b>Неофіційний</b>Дослідницький проєкт. Не замінює ДТЕК, YASNO чи Укренерго.</li>
+      <li><b>Лише відкриті дані</b>Кожне джерело може перевірити будь-хто.</li>
+      <li><b>Без стеження</b>Ні реєстрації, ні куків. Ваша група зберігається лише у вашому браузері.</li>
+    </ul>
   </div>
-
-  <h3 class="sub">Що робити з прогнозом</h3>
-  <div class="acts"><div class="act"><span class="act-bar" style="background:#D4F34A"></span><p class="strong">Низький <span class="muted small">· до 25%</span></p><p class="muted">Плануйте день за своїм графіком. Павербанк — як завжди.</p></div><div class="act"><span class="act-bar" style="background:#FFB547"></span><p class="strong">Середній <span class="muted small">· 25–60%</span></p><p class="muted">Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн.</p></div><div class="act"><span class="act-bar" style="background:#FF5A36"></span><p class="strong">Високий <span class="muted small">· понад 60%</span></p><p class="muted">Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг. Подивіться найближчі пункти незламності.</p></div></div>
-
-  <h3 class="sub">Про проєкт</h3>
-  <div class="row tight">
-    <div class="box">
-      <p class="strong">Навіщо</p>
-      <p class="muted">YASNO показує графік, а міські сервіси — стан енергосистеми зараз. Але ніхто не каже, наскільки завтрашньому графіку можна вірити і чому. Ми пробуємо відповісти на це питання ймовірністю з поясненням.</p>
-    </div>
-    <div class="box">
-      <p class="strong">Що сайт робить</p>
-      <ul>
-        <li>оцінює ризик відключень понад графік на завтра для всього Києва;</li>
-        <li>пояснює оцінку трьома причинами з реальних чисел;</li>
-        <li>показує графік вашої групи з YASNO;</li>
-        <li>перевіряє кожен прогноз після того, як день минув.</li>
-      </ul>
-    </div>
-    <div class="box">
-      <p class="strong">Чого сайт не робить</p>
-      <ul>
-        <li>не прогнозує атак — лише можливі наслідки для світла;</li>
-        <li>не є офіційним джерелом і не замінює ДТЕК, YASNO чи Укренерго;</li>
-        <li>не збирає даних про вас: без реєстрації й куків, обрана група зберігається лише у вашому браузері.</li>
-      </ul>
-    </div>
-  </div>
-  <div class="row tight">
-    <div class="box">
-      <p class="strong">Лише відкриті джерела</p>
-      <p class="muted">Графіки YASNO, повідомлення Укренерго й КМДА, прогноз погоди Open-Meteo, відкритий датасет тривог. Без реєстрації й без збору даних про вас.</p>
-    </div>
-  </div>
-</div>
-</details>
 </section>
-</div>
 </main>
 
 <footer>

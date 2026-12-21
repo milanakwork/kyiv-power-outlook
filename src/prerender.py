@@ -121,19 +121,17 @@ def _q(x: float) -> str:
 
 
 def tomorrow_cards(page: str, f: dict) -> str:
-    """Три відповіді «Що буде завтра»: без скриптів там були прочерки."""
+    """План Укренерго: без скриптів там був прочерк."""
     p = (f.get("official") or {}).get("plan")
     if not p:
-        text = "План на завтра ще не оголосили"
+        text = "Ще не оголосили"
     elif p.get("outages") is False:
         text = "Відключень не планують"
     elif p.get("queues_max") is not None:
         text = f"Графіки погодинних відключень, від {_q(p['queues_min'])} до {_q(p['queues_max'])} черг"
     else:
         text = "Є повідомлення про завтра, але без кількості черг"
-    page = _fill(page, "tm-official-t", text)
-    page = _fill(page, "tm-group-t", "Оберіть свою групу в «Мій графік»")
-    return _fill(page, "tm-risk-t", f"{LEVEL[f['level']]} ризик · ≈{_pc(f['probability'])}%")
+    return _fill(page, "tm-official-t", text)
 
 
 def prerender(page: str, data: dict) -> str:
@@ -145,7 +143,7 @@ def prerender(page: str, data: dict) -> str:
         page = _fill(page, "wx-day", t(w["t_max"]))
     if f.get("level"):
         wd, dm = _day(f["target_date"])
-        page = _fill(page, "tomorrow-title", f"Що буде завтра, {wd}, {dm}")
+        page = _fill(page, "target-date", f"Завтра, {wd}, {dm} · весь Київ")
         page = _fill(page, "level", LEVEL[f["level"]])
         page = _fill(page, "percent", f"≈{_pc(f['probability'])}%")
         page = _fill(page, "hint", html.escape(f.get("hint") or ""))
@@ -158,11 +156,10 @@ def prerender(page: str, data: dict) -> str:
         for el, text in zip(("wk-state", "wk-skill"), week_basis(w)):
             page = _fill(page, el, text)
         if w.get("week"):
-            lv, p = w["week"]["level"], _pc(w["week"]["p"])
+            lv = w["week"]["level"]
             page = _fill(page, "wk-sum-t", {"low": "Тиждень, найімовірніше, мине без екстрених відключень",
                                             "medium": "Цього тижня можливі екстрені відключення",
                                             "high": "Цього тижня екстрені відключення ймовірні"}[lv])
-            page = _fill(page, "wk-sum-d", f"Шанс, що хоча б один день буде з відключеннями понад графік: ≈{p}%.")
     page = _fill(page, "nerd", html.escape(nerd(data)))
     if data.get("updated_at"):   # шапка: замість «Завантажуємо дані…»
         from datetime import datetime

@@ -170,7 +170,11 @@
     });
     $("map-allday").addEventListener("change", function (e) { state.allday = e.target.checked; render(); });
     $("map-official").addEventListener("change", function (e) { state.official = e.target.checked; render(); });
+    $("map-me").disabled = false;   // до цього натискання нічого б не дало
     $("map-me").addEventListener("click", function () {
+      $("map-side").classList.add("on");
+      $("map-hint").textContent = "Ваше місцеперебування використовується лише у вашому браузері й нікуди не надсилається.";
+      setTimeout(function () { map.invalidateSize(); }, 0);   // збоку з'явився список найближчих
       var btn = this;
       if (!navigator.geolocation) { $("map-hint").textContent = "Ваш браузер не вміє визначати місцеперебування."; return; }
       btn.disabled = true; btn.textContent = "Шукаю…";

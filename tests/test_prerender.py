@@ -27,9 +27,9 @@ def text(html):
 def test_main_numbers_in_html_without_js():
     out = prerender(PAGE, DATA)
     t = text(out)
-    assert "Що буде завтра, четвер, 17 грудня" in t
+    assert "Завтра, четвер, 17 грудня" in t
     assert "Низький" in t and "≈3%" in t and "Плануйте день за графіком." in t
-    assert '<section id="week" class="card week fold">' in out            # тиждень не схований
+    assert '<section id="week" class="card week">' in out            # тиждень не схований
     assert "пʼятниця" in t and "30%" in t and "Середній" in t
     assert "Бектест walk-forward, 90 днів" in t                       # «Для тих, хто любить цифри» не порожній
     assert 'id="tg-top" href="https://t.me/kyiv_power_bot"' in out
@@ -55,7 +55,7 @@ def test_no_dash_placeholders_without_js():
                            "next_update_at": "2026-12-20T10:26:00Z"})
     assert re.findall(r'id="([\w-]+)"[^>]*>—<', out) == []
     t = text(out)
-    assert "о 12:26" in t and "від 0,5 до 3 черг" in t and "Низький ризик · ≈3%" in t
+    assert "о 12:26" in t and "від 0,5 до 3 черг" in t and "≈3%" in t
 
 
 def test_week_basis_is_not_an_empty_heading():
@@ -69,14 +69,12 @@ def test_week_basis_is_not_an_empty_heading():
 
 
 def test_bot_goes_after_the_answers():
-    assert PAGE.index('id="tm-risk-t"') < PAGE.index('id="tg-top"') < PAGE.index('id="week"')
+    assert PAGE.index('id="level"') < PAGE.index('id="hours"') < PAGE.index('id="tg-top"')
 
 
-def test_only_forecast_scale_and_advice_are_open():
-    """Головне на виду: усі розділи після прогнозу згорнуті, але їхній текст є в HTML і відкривається без скриптів."""
-    top, folds = PAGE.split('<div class="folds">')
-    for el in ("percent", "level", "advice", "reasons", "now"):
-        assert f'id="{el}"' in top
-    ids = re.findall(r'<section id="(\w+)" class="card [^"]*fold"[^>]*>\s*<details>\s*<summary><h2', folds)
-    assert ids == ["tomorrow", "week", "schedule", "charge", "accuracy", "how", "state", "about"]
-    assert folds.count("<section") == len(ids) and "<details open" not in PAGE
+def test_main_blocks_are_open():
+    """Суть сайту видно одразу: у згорнутому лише пошук адреси, джерела й докладні цифри."""
+    opened = re.sub(r"(?s)<details\b.*?</details>", "", PAGE)
+    for el in ("percent", "advice", "reasons", "hours", "windows", "wk-days", "tm-official-t", "map", "days", "how", "state", "about"):
+        assert f'id="{el}"' in opened, el
+    assert "<details open" not in PAGE

@@ -82,26 +82,20 @@
       var t = d.t_min !== null && d.t_min !== undefined ? "Вночі " + temp(d.t_min) + ". " : "";
       var tip = (d.interval ? "Можливі межі: від " + pc(lo) + " до " + pc(hi) + "%. " : "") + t + TIP[d.level] + ".";
       return '<li class="wk-row' + (d.main ? " main" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + "</p></div>" +
-        '<div class="wk-lvl"><span class="wk-chip" style="background:' + L.bar + '">' + L.label + "</span></div>" +
+        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + (d.level !== "low" ? ' <span class="wk-chip" style="background:' + L.bar + '">' + L.lower + "</span>" : "") + "</p></div>" +
         '<div class="wk-scale" role="img" aria-label="' + esc(L.label + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", можливо від " + pc(lo) + " до " + pc(hi) + "%" : "")) + '">' +
         '<span class="z lo"></span><span class="z mid"></span><span class="z hi"></span>' +
         '<span class="wk-range" style="left:' + pc(lo) + "%;width:" + Math.max(1, pc(hi) - pc(lo)) + '%"></span>' +
         '<span class="wk-mark" style="left:' + pc(d.p) + '%"></span></div>' +
         '<div class="wk-pct"><span class="num">' + pc(d.p) + "%</span></div></li>";
     }).join("");
-    var top = w.days.reduce(function (a, b) { return b.p > a.p ? b : a; });
-    $("wk-peek").textContent = "Найвищий ризик — " + (top.main ? "завтра" : fmt(top.date + "T12:00:00Z", { weekday: "short", day: "numeric", month: "long" })) + ", ≈" + pc(top.p) + "%";
     if (w.week) {
       var lv = w.week.level, wp = pc(w.week.p);
-      $("wk-sum").className = "wk-sum " + lv;
-      $("wk-sum-dot").style.background = LEVEL[lv].bar;
       $("wk-sum-t").textContent = lv === "low" ? "Тиждень, найімовірніше, мине без екстрених відключень"
         : lv === "medium" ? "Цього тижня можливі екстрені відключення" : "Цього тижня екстрені відключення ймовірні";
-      $("wk-sum-d").textContent = "Шанс, що хоча б один день буде з відключеннями понад графік: ≈" + wp + "%" +
+      $("wk-info").dataset.tip = "Шанс, що хоча б один із 7 днів буде з відключеннями понад графік: ≈" + wp + "%" +
         (w.week.interval ? " (від " + pc(w.week.interval[0]) + " до " + pc(w.week.interval[1]) + "%)" : "") +
-        ". Зазвичай у 2026 році так було в " + pc(w.week.base) + "% тижнів — " +
-        (w.week.p < w.week.base * 0.8 ? "зараз спокійніше." : w.week.p > w.week.base * 1.2 ? "зараз напруженіше." : "зараз приблизно так само.");
+        ". Зазвичай у 2026 році так було в " + pc(w.week.base) + "% тижнів. Наведіть на день або торкніться його — покажемо межі, погоду й пораду.";
     }
     var st = w.state || {};
     $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +
@@ -173,7 +167,7 @@
     if (!g) {
       html = '<div class="now-ask"><div><h2>Коли у вас вимкнуть і коли дадуть світло?</h2><p>Оберіть свою групу — покажемо відлік. Її запам\'ятає лише цей браузер.</p></div>' +
         '<div class="now-pick"><select id="now-group" aria-label="Ваша група"><option value="">Моя група…</option>' +
-        d.schedule.groups.map(function (x) { return "<option>" + esc(x.name) + "</option>"; }).join("") + '</select><a href="#schedule">Не знаю — знайти за адресою</a></div></div>';
+        d.schedule.groups.map(function (x) { return "<option>" + esc(x.name) + "</option>"; }).join("") + '</select><a href="#find">Не знаю — знайти за адресою</a></div></div>';
     } else {
       var s = nowState(g.days, new Date()), sig = d.forecast.signals || {}, age = (Date.now() - new Date(d.updated_at)) / 60000;
       var warn = sig.emergency_today || sig.kyiv_emergency_announced ? "У Києві повідомляли про екстрені відключення: графік зараз може не діяти."
@@ -219,40 +213,17 @@
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
   initInstall();
 
-  function renderTomorrow(d, groupName) {
-    var f = d.forecast, off = f.official || {}, L = LEVEL[f.level];
-    var target = fmt(f.target_date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" });
-    $("tomorrow-title").textContent = "Що буде завтра, " + target;
+  function renderTomorrow(d) {
+    var f = d.forecast, off = f.official || {};
 
     var p = off.plan, t = off.plan_today;
     if (p) {
       $("tm-official-t").textContent = planText(p);
-      $("tm-official-d").innerHTML = "У більшості областей, зокрема в Києві. Повідомлення від " + esc(fmt(p.posted_at, { hour: "2-digit", minute: "2-digit" })) + ' · <a href="' + esc(p.link) + '" rel="noopener" target="_blank">допис Укренерго</a>';
+      $("tm-official-d").innerHTML = "Оголосили о " + esc(fmt(p.posted_at, { hour: "2-digit", minute: "2-digit" })) + ' · <a href="' + esc(p.link) + '" rel="noopener" target="_blank">допис Укренерго</a>';
     } else {
-      $("tm-official-t").textContent = "План на завтра ще не оголосили";
-      $("tm-official-d").innerHTML = "Укренерго зазвичай публікує його ввечері, близько 19:30–20:00." + (t ? " Сьогодні діє: " + esc(planText(t).toLowerCase()) + ' · <a href="' + esc(t.link) + '" rel="noopener" target="_blank">допис</a>' : "");
+      $("tm-official-t").textContent = "Ще не оголосили";
+      $("tm-official-d").innerHTML = "Зазвичай близько 19:30–20:00." + (t ? " Сьогодні: " + esc(planText(t).toLowerCase()) + ' · <a href="' + esc(t.link) + '" rel="noopener" target="_blank">допис</a>' : "");
     }
-
-    var g = (d.schedule.groups || []).filter(function (x) { return x.name === groupName; })[0];
-    if (g) {
-      var mine = myGroup() === g.name;
-      $("tm-group-k").textContent = mine ? "Ваша група " + g.name + " · YASNO" : "Приклад: група " + g.name + " · YASNO";
-      var spans = g.off.map(function (o) { return hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00"); });
-      var total = g.off.reduce(function (a, o) { return a + o[1] - o[0]; }, 0);
-      // Графік саме на дату прогнозу (після опівночі YASNO ще віддає сьогоднішній день як tomorrow)
-      if (g.date ? g.date === f.target_date : g.day === "tomorrow") {
-        $("tm-group-t").textContent = spans.length ? "Без світла: " + spans.join(", ") : "Відключень за графіком немає";
-        $("tm-group-d").textContent = spans.length ? "Разом " + Math.floor(total / 60) + " год" + (total % 60 ? " " + total % 60 + " хв" : "") + " за графіком." : "";
-      } else {
-        $("tm-group-t").textContent = "Графік на завтра ще не опублікували";
-        $("tm-group-d").textContent = (mine ? "Сьогодні у вашої групи: " : "Сьогодні в цієї групи: ") + (spans.length ? spans.join(", ") : "без відключень") + ". Групу можна змінити нижче, у «Мій графік».";
-      }
-    }
-
-    $("tm-risk-t").innerHTML = L.label + " ризик · ≈" + Math.round(f.probability * 100) + "%" + (f.interval ? ' <span style="white-space:nowrap">(' + Math.round(f.interval[0] * 100) + "–" + Math.round(f.interval[1] * 100) + "%)</span>" : "");
-    $("tm-risk-t").style.color = L.text;
-    $("tm-peek").textContent = "Укренерго: " + (p ? planText(p).charAt(0).toLowerCase() + planText(p).slice(1) : "план ще не оголосили");
-    $("tm-risk-d").textContent = "Чи вимикатимуть світло понад графік (екстрені відключення). " + f.advice;
 
     var news = [];
     if (off.emergency) news.push(["Екстрені відключення в Києві", off.emergency]);
@@ -261,7 +232,7 @@
       ? '<p class="strong">За останню добу</p>' + news.map(function (n) {
           return '<p class="tm-q"><b>' + esc(n[0]) + ".</b> «" + esc(n[1].quote) + '» <a href="' + esc(n[1].link) + '" rel="noopener" target="_blank">' + esc(n[1].source) + ", " + esc(fmt(n[1].posted_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) + "</a></p>";
         }).join("")
-      : '<p class="muted small">За останню добу Укренерго й КМДА не повідомляли про знеструмлення чи екстрені відключення в Києві.</p>';
+      : "";
 
     // Удари по енергетиці з новин медіа за 48 год — три картки, без назв об'єктів.
     // Картка є завжди, навіть коли тихо: так одним поглядом видно, де щось сталося.
@@ -279,8 +250,7 @@
       var t = fmt(iso, { hour: "2-digit", minute: "2-digit" });
       return (day === today ? "сьогодні" : day === yday ? "учора" : fmt(iso, { day: "numeric", month: "long" })) + " о " + t;
     }
-    $("tm-media").innerHTML = '<p class="strong">Удари по енергетиці за 48 годин</p>' +
-      '<div class="nw">' + [["kyiv", "Київ"], ["kyiv_region", "Київщина"], ["ukraine", "Інші області"]].map(function (a) {
+    $("tm-media").innerHTML = '<div class="nw">' + [["kyiv", "Київ"], ["kyiv_region", "Київщина"], ["ukraine", "Інші області"]].map(function (a) {
         var n = by[a[0]];
         if (!n) return '<div class="nw-c calm"><p class="nw-where">' + a[1] + '</p><p class="nw-state">Не повідомляли</p></div>';
         var st = STATE[n.summary] || ["Повідомляли про удар", "warm"];
@@ -288,8 +258,7 @@
         return '<div class="nw-c ' + tone + '"><p class="nw-where">' + a[1] + '</p><p class="nw-state">' + st[0] + '</p>' +
           '<p class="nw-meta">' + when(n.posted_at) + (n.count > 1 ? " · " + n.count + " " + plural(n.count, "повідомлення", "повідомлення", "повідомлень") : "") +
           '</p><p class="nw-meta"><a class="nw-src" href="' + esc(n.link) + '" rel="noopener" target="_blank">' + esc(n.source) + " ↗</a></p></div>";
-      }).join("") + "</div>" +
-      '<p class="muted small">За новинами Української правди й Суспільного Київ. Перевіряємо кожні 10 хвилин — востаннє ' + esc(fmt(d.updated_at, { hour: "2-digit", minute: "2-digit" })) + ".</p>";
+      }).join("") + "</div>";
   }
 
   // Тривога зараз. КМДА пише допис тієї ж секунди, що й сирена, тож усе залежить від того, як часто
@@ -565,18 +534,11 @@
 
   function renderSchedule(s, f, bot) {
     var sel = $("group"), saved = localStorage.getItem("kpo-group");
-    // Ризик — з нашого прогнозу, він є завжди, навіть коли YASNO не віддає графіків
-    var R = LEVEL[f.level];
-    $("risk-box").style.background = R.box;
-    $("risk-title").textContent = "Ризик понад графік — " + R.lower;
-    $("risk-title").style.color = R.text;
-    $("risk-note").textContent = R.note;
     // Без графіків не лишаємо порожніх сітки й карток: ховаємо все, що від графіка залежить
     $("schedule").classList.toggle("no-sched", !s.groups.length);
     if (!s.groups.length) {
       $("schedule-warn").hidden = false;
       $("schedule-warn").textContent = "YASNO зараз не віддає графіків — покажемо, щойно відповість (перевіряємо кожні 10 хвилин). Чергу за адресою знайти вже можна.";
-      $("risk-note").textContent = R.note.replace("в ці години", "за графіком YASNO");   // годин на екрані зараз немає
       return;
     }
     sel.innerHTML = s.groups.map(function (g) { return '<option value="' + esc(g.name) + '">' + esc(g.name) + "</option>"; }).join("");
@@ -605,11 +567,8 @@
       g.off.forEach(function (o) { spans.push(hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00")); total += o[1] - o[0]; });
       $("hours").innerHTML = cells.join("");
       var h = Math.floor(total / 60), mm = total % 60;
-      $("off-text").textContent = spans.length ? "Без світла за графіком: " + spans.join(", ") : "За графіком відключень немає";
-      $("off-total").textContent = spans.length ? "Разом " + h + " год" + (mm ? " " + mm + " хв" : "") + ". Сірі клітинки — світло має бути." : "Усі клітинки сірі: світло має бути весь день.";
+      $("off-text").textContent = spans.length ? "Без світла " + spans.join(", ") + " · разом " + h + " год" + (mm ? " " + mm + " хв" : "") : "За графіком відключень немає";
       $("hours").setAttribute("aria-label", $("off-text").textContent);
-      $("sch-peek").textContent = myGroup() === g.name ? "Група " + g.name + (isTomorrow ? ", завтра " : ", сьогодні ") + (spans.length ? "без світла " + spans.join(", ") : "без відключень")
-        : "Оберіть свою групу або знайдіть її за адресою";
       renderWindows(g, isTomorrow, f);
       if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
         $("tg-top").hidden = false;
@@ -809,14 +768,9 @@
         live: !!d.level, pending: d.pending || null,
         label: fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" }) + ": " + (d.level ? "прогноз " + LEVEL[d.level].lower : "прогнозу не було") + (d.actual === true ? ", були екстрені відключення" : d.actual === false ? ", лише за графіком" : "") };
     }), "прогноз");
-    var pct = Math.min(100, Math.round(100 * t.collected_days / t.days_needed));
-    $("learn-bar").style.width = Math.max(pct, 1) + "%";
-    if (t.collected_days >= t.days_needed) {
-      $("learn-title").textContent = "Модель навчена на " + t.collected_days + " " + plural(t.collected_days, "дні", "днях", "днях") + " з відомим результатом";
-      $("learn-sub").textContent = "Цього вистачає, щоб чесно порівняти її з простим правилом «завтра як сьогодні». Що більше днів, то точніша модель — вона перенавчається щоразу, коли дізнаємося новий результат.";
-    } else {
-      $("learn-title").textContent = "Модель ще вчиться: " + t.collected_days + " " + plural(t.collected_days, "день", "дні", "днів") + " з відомим результатом із " + t.days_needed;
-    }
+    $("learn-title").textContent = t.collected_days >= t.days_needed
+      ? "Вчиться на " + t.collected_days + " " + plural(t.collected_days, "дні", "днях", "днях") + " з відомим результатом"
+      : "Ще вчиться: " + t.collected_days + " " + plural(t.collected_days, "день", "дні", "днів") + " з відомим результатом із " + t.days_needed;
     if (!t.checked) {
       $("track-empty").hidden = false;
       $("track-empty").textContent = "Перевірених днів ще немає. Проєкт почав збирати дані 15 грудня 2026 року: перший прогноз перевіримо, щойно мине доба, на яку його зробили. Тут нічого не приховано — ця сторінка заповнюватиметься щодня.";
@@ -908,7 +862,7 @@
       };
       $("compare").hidden = false;
       var prevCmp = $("compare").querySelector("details.cmp");   // автооновлення не згортає й не розгортає таблицю саме
-      $("compare").innerHTML = '<details class="cmp"' + ((prevCmp ? prevCmp.open : matchMedia("(min-width: 641px)").matches) ? " open" : "") + '><summary><h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3></summary>" +
+      $("compare").innerHTML = '<details class="cmp"' + (prevCmp && prevCmp.open ? " open" : "") + '><summary><h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3></summary>" +
         '<p class="tbl-hint">Таблицю можна гортати вбік →</p><div class="tbl"><table><thead><tr><th></th><th>Попередили вчасно</th><th>Даремні тривоги</th><th>Перші дні епізодів</th><th>Помилка ймовірності (Brier)</th></tr></thead><tbody>' +
         row("«Завтра як сьогодні»", mc.inertia) + row("Формула", mc.formula, "(для порівняння)") + row("Навчена модель", mc.model, "(зараз на сайті)") +
         "</tbody></table></div>" +
@@ -937,7 +891,7 @@
   // Лінія — 40% екрана, але не нижче початку першого розділу: інакше на високих моніторах
   // угорі сторінки підсвічувалося «Завтра» замість «Зараз».
   function spy() {
-    var ids = ["now", "forecast", "tomorrow", "week", "schedule", "charge", "accuracy", "how", "about"], cur = null, wait = false;
+    var ids = ["now", "forecast", "schedule", "week", "tomorrow", "charge", "accuracy", "how", "about"], cur = null, wait = false;
     function mark() {
       wait = false;
       var secs = ids.map($).filter(function (el) { return el && el.offsetParent; });
@@ -946,7 +900,9 @@
       var line = Math.min(innerHeight * 0.4, top(secs[0]) + scrollY + 20), id = secs[0].id;
       secs.forEach(function (el) { if (top(el) <= line) id = el.id; });
       // згорнуті розділи внизу не дотягуються до лінії: у самому кінці сторінки віримо натиснутому посиланню
-      var want = location.hash.slice(1), end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+      var pair = { week: 1, tomorrow: 1 }, hash = location.hash.slice(1);
+      if (pair[id] && pair[hash] && Math.abs(top($("week")) - top($("tomorrow"))) < 4) id = hash;
+      var want = hash, end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
       if (end && secs.some(function (el) { return el.id === want && top(el) < innerHeight; })) id = want;
       if (id === cur) return;
       cur = id;
@@ -1203,9 +1159,9 @@
     renderNext(d);
     renderForecast(d.forecast);
     renderWeek(d.week);
-    window.KPO_ON_GROUP = function (name) { renderTomorrow(d, name); renderNext(d); renderNow(); };
+    window.KPO_ON_GROUP = function (name) { renderNext(d); renderNow(); };
     renderNow();
-    renderTomorrow(d, myGroup() || ((d.schedule.groups[0] || {}).name));
+    renderTomorrow(d);
     renderSchedule(d.schedule, d.forecast, d.bot);
     initAddress(d.address_api);
     initLiveAlert(d.address_api);
@@ -1259,16 +1215,12 @@
   // Посилання на розділ (меню, сповіщення, адреса з #) одразу його відкриває.
   function openFold(id) {
     var el = id && $(id); if (!el) return;
-    var d = el.classList.contains("fold") && el.querySelector("details"); if (d) d.open = true;
+    if (el.tagName === "DETAILS") el.open = true;
     var up = el.closest("details"); if (up) up.open = true;       // ціль усередині згорнутого розділу
   }
   document.addEventListener("click", function (e) {
     var a = e.target.closest('a[href^="#"]'); if (a) openFold(a.getAttribute("href").slice(1));
   }, true);
-  document.querySelectorAll(".fold > details").forEach(function (d) {
-    d.addEventListener("toggle", function () { window.dispatchEvent(new Event("resize")); });   // мапа й меню рахують розміри заново
-  });
-
   // ---------- Підказки ----------
   // Одна на всю сторінку: показує data-tip елемента, на який навели, якого торкнулися або до якого
   // дійшли клавішею Tab. Лежить поруч із ним у розмітці, тож посилання всередині теж доступне з клавіатури.
