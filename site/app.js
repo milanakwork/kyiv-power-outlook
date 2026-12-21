@@ -102,7 +102,7 @@
     $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +
       "; за останній тиждень — " + st.emergency_days_week + " " + plural(st.emergency_days_week, "день", "дні", "днів") + " з екстреними" +
       (st.days_since !== null && st.days_since !== undefined ? "; останні були " + st.days_since + " " + plural(st.days_since, "день", "дні", "днів") + " тому" : "") +
-      ", скільки тривог було за тиждень і чи буде мороз. Що далі в майбутнє, то ближче прогноз до звичайної частоти: сьогоднішній стан дедалі менше каже про той день.";
+      ". Ще модель дивиться, чи буде мороз. Що далі в майбутнє, то ближче прогноз до звичайної частоти: сьогоднішній стан дедалі менше каже про той день.";
     var sk = w.days.map(function (d) { return d.skill; }).filter(function (x) { return x !== null && x !== undefined; });
     if (sk.length) {
       var near = w.days.filter(function (d) { return d.h <= 2 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });

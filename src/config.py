@@ -44,6 +44,12 @@ SIRENS_URL = os.getenv(
     "https://raw.githubusercontent.com/Vadimkin/ukrainian-air-raid-sirens-dataset/"
     "main/datasets/official_data_en.csv",
 )
+# Другий файл того ж датасету (волонтерський, eTryvoga): лише щоб закрити прогалини першого.
+SIRENS_FILL_URL = os.getenv(
+    "SIRENS_FILL_URL",
+    "https://raw.githubusercontent.com/Vadimkin/ukrainian-air-raid-sirens-dataset/"
+    "main/datasets/volunteer_data_en.csv",
+)
 SIRENS_REGION = os.getenv("SIRENS_REGION", "Kyiv City")
 # Зведення Міненерго «Ситуація в енергосистемі» (PDF). Список адрес беремо з
 # відкритого індексу Wayback Machine, бо каталог на сайті закритий перевіркою «чи ви не бот».

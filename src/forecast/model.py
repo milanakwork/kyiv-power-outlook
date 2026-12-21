@@ -23,7 +23,7 @@ from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
 LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
-H1_VERSION = "horizon-h1-v2"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
+H1_VERSION = "horizon-h1-v3"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
@@ -288,11 +288,9 @@ def model_reasons(sig: Signals, parts: dict, trained: dict) -> list[dict]:
     rest = [r for r in reasons(sig, parts) if r["kind"] != "emergency"]
     in_model = trained.get("in_model")  # для моделі на 1 день: які типи сигналів у ній є
     for r in rest:
-        if in_model is not None and r["kind"] in ("official", "damage"):
+        if in_model is not None and r["kind"] in ("official", "damage", "alerts"):
             r["detail"] += " У прогноз не входить: A/B-тест не довів, що це його покращує."
             r["weight"] = -1.0
-        elif in_model is not None and r["kind"] == "alerts":
-            r["detail"] += " У модель входять тривоги за тиждень — так прогноз точніший, ніж за одну добу."
         elif abs(r["weight"]) < 0.05:
             r["detail"] += " На прогноз моделі майже не впливає."
     if in_model is not None:
@@ -348,10 +346,10 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
         version = H1_VERSION
         contrib = [w * (xi - mu) / sd for w, xi, mu, sd in zip(hm.w, x, hm.mu, hm.sd)]
         parts = {k: 0.0 for k in ("alerts", "weather", "schedule", "emergency", "official", "damage")}
-        kinds = {0: "emergency", 1: "emergency", 2: "emergency", 3: "alerts", horizon.FROST: "weather"}
+        kinds = {0: "emergency", 1: "emergency", 2: "emergency", horizon.FROST: "weather"}
         for i, c in zip(idx, contrib):
             parts[kinds[i]] += c
-        trained = dict(trained or {}, in_model={"emergency", "alerts", "weather"})
+        trained = dict(trained or {}, in_model={"emergency", "weather"})
     elif m is not None:
         x = logreg.features(sig)
         p = m.predict(x)

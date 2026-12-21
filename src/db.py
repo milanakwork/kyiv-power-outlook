@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS weather_daily (
 CREATE TABLE IF NOT EXISTS sirens (
     started_at   TEXT PRIMARY KEY,
     finished_at  TEXT,
-    level        TEXT,                -- oblast | raion
+    level        TEXT,                -- oblast | raion | volunteer (заповнена прогалина)
     alert_level  TEXT                 -- red | yellow | NULL (до вересня 2026 невідомо)
 );
 

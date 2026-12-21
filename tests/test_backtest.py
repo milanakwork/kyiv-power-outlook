@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from src import db
-from src.forecast import backtest
+from src.forecast import backtest, horizon
 
 
 def test_metrics_counts():
@@ -113,3 +113,11 @@ def test_logreg_reaches_the_minimum_even_when_newton_overshoots():
         err = [logreg._sig(sum(b * v for b, v in zip(beta, z))) - t for z, t in zip(Z, y)]
         grad = [sum(e * z[c] for e, z in zip(err, Z)) + (l2 * beta[c] if c else 0) for c in range(6)]
         assert max(abs(g) for g in grad) < 1e-5, (l2, m.w)
+
+
+def test_weekly_alerts_are_not_in_the_model():
+    """Прибрано за A/B-тестом на повних даних (docs/ab_test.md); мороз лишається."""
+    names = [horizon.ALL_FEATURES[i] for i in horizon.model_idx("1")]
+    assert names == ["екстрені сьогодні", "днів з екстреними за тиждень",
+                     "днів від останніх екстрених (log)", "мороз завтра, °"]
+    assert not any("тривоги" in horizon.ALL_FEATURES[i] for i in horizon.model_idx("any7"))
