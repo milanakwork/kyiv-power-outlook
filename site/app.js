@@ -54,7 +54,8 @@
     $("level").textContent = L.label;
     $("level").style.color = L.text;
     $("hint").textContent = f.hint;
-    $("advice").textContent = f.advice;
+    $("advice-card").dataset.level = f.level;
+    $("advice").innerHTML = (f.advice || "").split(/\. +/).map(function (x) { return "<li>" + esc(x.replace(/\.$/, "")) + "</li>"; }).join("");  // кожне речення — окрема дія
     $("reasons").innerHTML = f.reasons.map(function (r) {
       return '<button type="button" class="reason ' + esc(r.kind) + '" data-tip="' + esc(r.detail) + '"' + (r.link ? ' data-tip-href="' + esc(r.link) + '"' : "") + '><span class="ic">' + (ICONS[r.kind] || "") + "</span><span>" + esc(r.title) + "</span></button>";
     }).join("");

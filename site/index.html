@@ -191,9 +191,9 @@
       <div class="bars" aria-hidden="true"><span class="lo" data-tip="Низький ризик, до 25%. Плануйте день за своїм графіком. Павербанк — як завжди."></span><span class="mid" data-tip="Середній ризик, 25–60%. Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн."></span><span class="hi" data-tip="Високий ризик, понад 60%. Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг."></span></div>
       <div class="labels"><button type="button" data-tip="Низький ризик, до 25%. Плануйте день за своїм графіком. Павербанк — як завжди.">Низький<span class="sfx"> · до 25%</span></button><button type="button" data-tip="Середній ризик, 25–60%. Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн.">Середній<span class="sfx"> · 25–60%</span></button><button type="button" data-tip="Високий ризик, понад 60%. Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг.">Високий<span class="sfx"> · понад 60%</span></button></div>
     </div>
-    <div class="advice">
-      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D4F34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M10 10v4"/></svg>
-      <p id="advice"></p>
+    <div class="advice" id="advice-card" data-level="low">
+      <p class="advice-k"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Порада на завтра</p>
+      <ul id="advice"></ul>
     </div>
     <div class="why"><p class="muted small" id="why-t">Чому так</p><div id="reasons" class="reasons" role="group" aria-labelledby="why-t"></div></div>
   </div>

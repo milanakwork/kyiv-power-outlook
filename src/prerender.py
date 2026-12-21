@@ -147,7 +147,9 @@ def prerender(page: str, data: dict) -> str:
         page = _fill(page, "level", LEVEL[f["level"]])
         page = _fill(page, "percent", f"≈{_pc(f['probability'])}%")
         page = _fill(page, "hint", html.escape(f.get("hint") or ""))
-        page = _fill(page, "advice", html.escape(f.get("advice") or ""))
+        page = _attr(page, "advice-card", "data-level", f["level"])
+        page = _fill(page, "advice", "".join(f"<li>{html.escape(x.rstrip('.'))}</li>"      # кожне речення — окрема дія
+                                             for x in re.split(r"\. +", f.get("advice") or "")))
         page = tomorrow_cards(page, f)
     w = data.get("week") or {}
     if w.get("days"):

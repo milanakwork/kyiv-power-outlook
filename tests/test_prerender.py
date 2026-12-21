@@ -28,7 +28,7 @@ def test_main_numbers_in_html_without_js():
     out = prerender(PAGE, DATA)
     t = text(out)
     assert "Завтра, четвер, 17 грудня" in t
-    assert "Низький" in t and "≈3%" in t and "Плануйте день за графіком." in t
+    assert "Низький" in t and "≈3%" in t and "Плануйте день за графіком" in t
     assert '<section id="week" class="card week">' in out            # тиждень не схований
     assert "пʼятниця" in t and "30%" in t and "Середній" in t
     assert "Бектест walk-forward, 90 днів" in t                       # «Для тих, хто любить цифри» не порожній
@@ -78,3 +78,10 @@ def test_main_blocks_are_open():
     for el in ("percent", "advice", "reasons", "hours", "windows", "wk-days", "tm-official-t", "map", "days", "how", "state", "about"):
         assert f'id="{el}"' in opened, el
     assert "<details open" not in PAGE
+
+
+def test_advice_is_a_list_of_actions():
+    page = '<div class="advice" id="advice-card" data-level="low"><ul id="advice"></ul></div>'
+    f = {"level": "high", "target_date": "2026-12-22", "probability": 0.7, "advice": "Зарядіть усе. Важливе зробіть заздалегідь."}
+    out = prerender(page, {"forecast": f})
+    assert 'data-level="high"' in out and "<li>Зарядіть усе</li><li>Важливе зробіть заздалегідь</li>" in out
