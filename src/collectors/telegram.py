@@ -4,6 +4,8 @@
   Y черг)» — офіційний прогноз режиму на завтра; зранку — наслідки атак
   («знеструмлена частина споживачів у м. Києві…»).
 - КМДА (офіційний канал): київські новини, зокрема про екстрені відключення.
+- ДТЕК: прямо пише, коли екстрені відключення в Києві почалися й коли їх скасували
+  (мітки днів — src/processing/outcomes_from_dtek.py).
 
 Без ключа й без входу: публічна сторінка t.me/s/<канал> показує останні ~20
 дописів; старіші — через ?before=<id>. Запитуємо ввічливо (пауза між сторінками).
@@ -25,7 +27,7 @@ from src.collectors.common import FetchError, fetch, iso, rel, save_raw, utc_now
 
 log = logging.getLogger(__name__)
 SOURCE = "telegram"
-CHANNELS = ("Ukrenergo", "KyivCityOfficial")
+CHANNELS = ("Ukrenergo", "KyivCityOfficial", "dtek_ua")
 
 POST_RE = re.compile(r'data-post="([^"/]+)/(\d+)"(.*?)(?=data-post="|\Z)', re.S)
 TEXT_RE = re.compile(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', re.S)

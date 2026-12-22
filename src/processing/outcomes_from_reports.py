@@ -81,7 +81,7 @@ def apply(conn: sqlite3.Connection) -> dict:
             "INSERT INTO outcomes (date, regime, emergency_flag, source, note) VALUES (?, ?, ?, ?, ?)"
             " ON CONFLICT(date) DO UPDATE SET regime=excluded.regime,"
             " emergency_flag=excluded.emergency_flag, source=excluded.source, note=excluded.note"
-            " WHERE outcomes.source NOT IN ('yasno', 'manual')",
+            " WHERE outcomes.source NOT IN ('yasno', 'manual', 'dtek_review', 'dtek_rule_v1')",
             (d, {1: "emergency", 0: "schedule", None: "unclear"}[lab["emergency"]],
              lab["emergency"], RULE_VERSION, lab["quote"][:500]),
         )

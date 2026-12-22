@@ -23,7 +23,7 @@ from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
 LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
-H1_VERSION = "horizon-h1-v3"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
+H1_VERSION = "horizon-h1-v4"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
@@ -74,8 +74,11 @@ def update_outcomes(conn: sqlite3.Connection, today: date) -> None:
         o = outcome_for_day(conn, d)
         if o:
             conn.execute(
-                "INSERT OR REPLACE INTO outcomes (date, regime, emergency_flag, source, note)"
-                " VALUES (?, ?, ?, 'yasno', ?)",
+                "INSERT INTO outcomes (date, regime, emergency_flag, source, note) VALUES (?, ?, ?, 'yasno', ?)"
+                " ON CONFLICT(date) DO UPDATE SET regime=excluded.regime, emergency_flag=excluded.emergency_flag,"
+                " source=excluded.source, note=excluded.note"
+                # YASNO ще жодного разу не показав статусу екстрених, тож його 0 не скасовує допису ДТЕК
+                " WHERE outcomes.source NOT IN ('manual', 'dtek_review', 'dtek_rule_v1')",
                 (o["date"], "emergency" if o["emergency"] else "schedule", int(o["emergency"]),
                  f"знімків: {o['snapshots']}"),
             )
@@ -150,8 +153,8 @@ def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
     since = (now - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
     first_id = conn.execute("SELECT MIN(id) FROM schedule_snapshots").fetchone()[0]
     sig.schedule_changes_24h = conn.execute(
-        "SELECT COUNT(*) FROM schedule_snapshots WHERE changed = 1 AND ts_fetched >= ? AND id != ?",
-        (since, first_id or -1),
+        "SELECT COUNT(*) FROM schedule_snapshots WHERE changed = 1 AND ts_fetched >= ? AND ts_fetched <= ? AND id != ?",
+        (since, now.strftime("%Y-%m-%dT%H:%M:%SZ"), first_id or -1),  # верхня межа: бектест не бачить майбутніх змін
     ).fetchone()[0]
 
     # Екстрені сьогодні: наш збір YASNO, а для минулих днів — таблиця outcomes
@@ -159,7 +162,9 @@ def signals(conn: sqlite3.Connection, now: datetime) -> Signals:
     o = outcome_for_day(conn, today)
     row = conn.execute("SELECT emergency_flag FROM outcomes WHERE date = ?",
                        (today.isoformat(),)).fetchone()
-    sig.emergency_today = bool((o and o["emergency"]) or (row and row[0]))
+    from src.processing import outcomes_from_dtek  # тут, щоб уникнути циклічного імпорту
+    sig.extra["dtek_emergency"] = outcomes_from_dtek.on_day(conn, today, now)
+    sig.emergency_today = bool((o and o["emergency"]) or (row and row[0]) or sig.extra["dtek_emergency"])
 
     from src.processing import announcements  # тут, щоб уникнути циклічного імпорту
     off = announcements.official(conn, now, today + timedelta(days=1))
@@ -283,7 +288,7 @@ def model_reasons(sig: Signals, parts: dict, trained: dict) -> list[dict]:
         "title": "Сьогодні в Києві екстрені відключення" if emerg else "Сьогодні екстрених не було",
         "detail": (f"Модель зважає на це найбільше. За історією, після такого дня екстрені наступного дня були "
                    f"в {share} випадків ({hit} з {n})."),
-        "link": src.get("link"),
+        "link": src.get("link") or sig.extra.get("dtek_emergency"),
     }
     rest = [r for r in reasons(sig, parts) if r["kind"] != "emergency"]
     in_model = trained.get("in_model")  # для моделі на 1 день: які типи сигналів у ній є

@@ -121,3 +121,14 @@ def test_weekly_alerts_are_not_in_the_model():
     assert names == ["екстрені сьогодні", "днів з екстреними за тиждень",
                      "днів від останніх екстрених (log)", "мороз завтра, °"]
     assert not any("тривоги" in horizon.ALL_FEATURES[i] for i in horizon.model_idx("any7"))
+
+
+def test_backtest_does_not_see_future_schedule_changes(tmp_path):
+    from datetime import datetime, timezone
+    from src.forecast import model
+    conn = db.connect(tmp_path / "t.db")
+    for ts in ("2026-12-15T10:00:00Z", "2026-12-20T10:00:00Z", "2026-12-20T12:00:00Z"):
+        conn.execute("INSERT INTO schedule_snapshots (ts_fetched, changed, raw_path, content_hash) VALUES (?, 1, '', '')", (ts,))
+    at = lambda *a: model.signals(conn, datetime(*a, tzinfo=timezone.utc)).schedule_changes_24h
+    assert at(2026, 3, 1, 18) == 0
+    assert at(2026, 12, 20, 18) == 2

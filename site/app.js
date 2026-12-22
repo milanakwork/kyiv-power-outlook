@@ -96,7 +96,7 @@
         : lv === "medium" ? "Цього тижня можливі екстрені відключення" : "Цього тижня екстрені відключення ймовірні";
       $("wk-info").dataset.tip = "Шанс, що хоча б один із 7 днів буде з відключеннями понад графік: ≈" + wp + "%" +
         (w.week.interval ? " (від " + pc(w.week.interval[0]) + " до " + pc(w.week.interval[1]) + "%)" : "") +
-        ". Зазвичай у 2026 році так було в " + pc(w.week.base) + "% тижнів. Наведіть на день або торкніться його — покажемо межі, погоду й пораду.";
+        ". Зазвичай у 2025–2026 роках так було в " + pc(w.week.base) + "% тижнів. Наведіть на день або торкніться його — покажемо межі, погоду й пораду.";
     }
     var st = w.state || {};
     $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +
@@ -107,7 +107,7 @@
     if (sk.length) {
       var near = w.days.filter(function (d) { return d.h <= 2 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
       var far = w.days.filter(function (d) { return d.h >= 3 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
-      $("wk-skill").textContent = "Наскільки цьому вірити: на історії 2026 року прогноз на " + (near.length ? "1–2 дні був точнішим за просту «звичайну частоту» на " + near.join(" і ") + "%" : "") +
+      $("wk-skill").textContent = "Наскільки цьому вірити: на історії 2025–2026 років прогноз на " + (near.length ? "1–2 дні був точнішим за просту «звичайну частоту» на " + near.join(" і ") + "%" : "") +
         (far.length ? ", на 3–7 днів — лише на " + Math.min.apply(null, far) + "–" + Math.max.apply(null, far) + "%" : "") +
         ". Тобто на найближчі дні прогноз корисний, на кінець тижня — орієнтир. Атаки модель не передбачає.";
     }
@@ -716,7 +716,7 @@
         (pc !== null ? '<div class="cc-scale" aria-hidden="true"><i style="left:' + Math.min(100, Math.max(0, pc)) + '%"></i></div>' : "") +
         '<div class="cc-row"><span>Що було насправді</span><b>' + (x.actual === true ? "Відключення понад графік" : x.actual === false ? "Лише за графіком" : x.pending === "tomorrow" ? "День ще не настав" : "Ще невідомо") + "</b></div>" +
         '<div class="cc-row"><span>Звідки прогноз</span><b>' + (x.pending === "tomorrow" ? "Живий — оновлюється до опівночі" : x.live ? "Живий — збережений напередодні" : "Перевірка на історії") + "</b></div>" +
-        (x.verified === false && x.actual !== null && x.actual !== undefined ? '<p class="cc-note">Мітка попередня — з повідомлень Укренерго, чекає ручної перевірки.</p>' : "");
+        (x.verified === false && x.actual !== null && x.actual !== undefined ? '<p class="cc-note">Мітка попередня — з дописів ДТЕК або Укренерго, чекає ручної перевірки.</p>' : "");
     }
     function filter(f) {
       CAL.filter = f;
@@ -863,11 +863,11 @@
       };
       $("compare").hidden = false;
       var prevCmp = $("compare").querySelector("details.cmp");   // автооновлення не згортає й не розгортає таблицю саме
-      $("compare").innerHTML = '<details class="cmp"' + (prevCmp && prevCmp.open ? " open" : "") + '><summary><h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long" }) + ")</h3></summary>" +
+      $("compare").innerHTML = '<details class="cmp"' + (prevCmp && prevCmp.open ? " open" : "") + '><summary><h3 class="sub">Хто передбачає краще: ' + mc.n + " " + plural(mc.n, "день", "дні", "днів") + " (" + fmt(mc.period[0] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" }) + " – " + fmt(mc.period[1] + "T12:00:00Z", { day: "numeric", month: "long", year: "numeric" }) + ")</h3></summary>" +
         '<p class="tbl-hint">Таблицю можна гортати вбік →</p><div class="tbl"><table><thead><tr><th></th><th>Попередили вчасно</th><th>Даремні тривоги</th><th>Перші дні епізодів</th><th>Помилка ймовірності (Brier)</th></tr></thead><tbody>' +
         row("«Завтра як сьогодні»", mc.inertia) + row("Формула", mc.formula, "(для порівняння)") + row("Навчена модель", mc.model, "(зараз на сайті)") +
         "</tbody></table></div>" +
-        '<p class="muted small">Головне: перший день епізоду — найцінніший і найважчий. Інерція його не бачить ніколи; формула ловить частину, але ціною багатьох даремних тривог; навчена модель точніша за інерцію в імовірностях (менша помилка Brier) завдяки історії відключень і морозу, але перших днів епізодів теж не передбачає. Тож гіпотезу «зовнішні сигнали попереджають про початок епізоду заздалегідь» на цих даних не підтверджено. Мітки після лютого — попередні, з повідомлень Укренерго, і чекають ручної перевірки.</p></details>';
+        '<p class="muted small">Головне: перший день епізоду — найцінніший і найважчий. Інерція його не бачить ніколи; формула ловить частину, але ціною багатьох даремних тривог; навчена модель точніша за інерцію в імовірностях (менша помилка Brier) завдяки історії відключень і морозу, але перших днів епізодів майже не передбачає. Тож гіпотезу «зовнішні сигнали попереджають про початок епізоду заздалегідь» на цих даних не підтверджено. Мітки днів — зі зведень Міненерго та дописів ДТЕК і Укренерго; частина чекає ручної перевірки.</p></details>';
     }
     var eps = b.days.filter(function (d) { return d.start && (!useModel || d.date >= mc.period[0]); }).length;
     $("nerd").textContent = "Бектест walk-forward, " + b.n + " " + plural(b.n, "день", "дні", "днів") + " (" + b.period[0] + " – " + b.period[1] + "): на кожен день модель вчиться лише на тому, що було відомо до вечора напередодні. " +

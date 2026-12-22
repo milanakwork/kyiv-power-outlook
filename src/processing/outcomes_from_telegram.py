@@ -113,7 +113,8 @@ def apply(conn: sqlite3.Connection, since: str, until: str) -> dict:
             "INSERT INTO outcomes (date, regime, emergency_flag, source, note) VALUES (?, ?, ?, ?, ?)"
             " ON CONFLICT(date) DO UPDATE SET regime=excluded.regime, emergency_flag=excluded.emergency_flag,"
             " source=excluded.source, note=excluded.note"
-            " WHERE outcomes.source NOT IN ('yasno', 'manual', 'mev_rule_v1', 'mev_rule_v2')",
+            " WHERE outcomes.source NOT IN ('yasno', 'manual', 'mev_rule_v1', 'mev_rule_v2',"
+            " 'dtek_review', 'dtek_rule_v1')",
             (key, "emergency" if flag else "schedule", flag, RULE_VERSION, note[:500]),
         )
     conn.commit()
