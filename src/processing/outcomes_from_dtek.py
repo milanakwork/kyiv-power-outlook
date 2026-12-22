@@ -37,7 +37,9 @@ REVIEWED = Path(__file__).resolve().parents[2] / "docs" / "label_dtek.csv"
 
 CITY = re.compile(r"\bКи[єї]в(?!ськ|щин)\w*|\bстолиц\w*", re.I)
 EMERG = re.compile(r"екстрен\w*\s+(?:\w+\s+){0,2}?відключен\w*", re.I)
-ACTIVE = re.compile(r"застосов(?:ан|ує)\w*|запровадж\w*|введен\w*|трива(?:є|ють)\b|ді(?:ють|яти)\b", re.I)
+# «застосовуються», «введені», «розпорядження дає Укренерго» (2024: заголовок без дієслова)
+ACTIVE = re.compile(r"застосов(?:ан|ує|ую)\w*|запровадж\w*|введен\w*|розпорядж\w*|трива(?:є|ють)\b|ді(?:ють|яти)\b", re.I)
+NOT = re.compile(r"\bне\s+(?:\w+\s+)?(?:застосов|запровадж|вводит|діят)", re.I)
 END = re.compile(r"скасован\w*|поверта\w*\s+(?:\w+\s+){0,2}?до\s+(?:\w+\s+){0,2}?графік", re.I)
 
 
@@ -49,7 +51,7 @@ def kind(text: str) -> str | None:
             continue
         if END.search(s):
             found = found or "end"
-        elif ACTIVE.search(s):
+        elif ACTIVE.search(s) and not NOT.search(s):
             return "emergency"
     return found
 

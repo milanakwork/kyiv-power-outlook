@@ -68,7 +68,7 @@ main { display: flex; flex-direction: column; gap: 20px; }
 .why { display: flex; flex-direction: column; gap: 8px; }
 .reasons { display: flex; flex-wrap: wrap; gap: 8px; }
 .reason { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 14px 8px 10px; border: 0; border-radius: 14px; background: var(--bg); color: var(--ink); font: 600 14px/1.3 Inter, sans-serif; text-align: left; }
-.reason.alerts, .reason.emergency { background: #FFF4EC; } .reason.weather { background: #F2F8DC; }
+.reason.alerts, .reason.emergency { background: #FFF4EC; } .reason.weather, .reason.season { background: #F2F8DC; }
 .reason .ic { display: flex; flex-shrink: 0; }
 .reason:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 

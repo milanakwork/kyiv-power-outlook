@@ -119,7 +119,8 @@ def test_weekly_alerts_are_not_in_the_model():
     """Прибрано за A/B-тестом на повних даних (docs/ab_test.md); мороз лишається."""
     names = [horizon.ALL_FEATURES[i] for i in horizon.model_idx("1")]
     assert names == ["екстрені сьогодні", "днів з екстреними за тиждень",
-                     "днів від останніх екстрених (log)", "мороз завтра, °"]
+                     "днів від останніх екстрених (log)", "мороз завтра, °",
+                     "сезон (косинус дня року)", "сезон (синус дня року)"]
     assert not any("тривоги" in horizon.ALL_FEATURES[i] for i in horizon.model_idx("any7"))
 
 
@@ -132,3 +133,10 @@ def test_backtest_does_not_see_future_schedule_changes(tmp_path):
     at = lambda *a: model.signals(conn, datetime(*a, tzinfo=timezone.utc)).schedule_changes_24h
     assert at(2026, 3, 1, 18) == 0
     assert at(2026, 12, 20, 18) == 2
+
+
+def test_season_is_continuous_over_new_year():
+    from datetime import date
+    a, b = horizon.season(date(2026, 12, 31)), horizon.season(date(2027, 1, 1))
+    assert abs(a[0] - b[0]) < 0.01 and abs(a[1] - b[1]) < 0.03
+    assert horizon.season(date(2026, 7, 2))[0] < -0.99   # середина літа — протилежна точка кола

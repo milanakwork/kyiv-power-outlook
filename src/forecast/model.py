@@ -23,7 +23,7 @@ from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
 LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
-H1_VERSION = "horizon-h1-v4"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
+H1_VERSION = "horizon-h1-v5"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
@@ -291,6 +291,14 @@ def model_reasons(sig: Signals, parts: dict, trained: dict) -> list[dict]:
         "link": src.get("link") or sig.extra.get("dtek_emergency"),
     }
     rest = [r for r in reasons(sig, parts) if r["kind"] != "emergency"]
+    if abs(parts.get("season", 0.0)) >= 0.05:
+        up = parts["season"] > 0
+        month = MONTHS_NOM[(sig.extra.get("target") or date.today()).month]
+        rest.append({"kind": "season", "weight": parts["season"],
+                     "title": f"{month}: у цю пору екстрені " + ("частіші" if up else "рідші"),
+                     "detail": "За 2024–2026 роками восени й узимку екстрені відключення бувають частіше, "
+                               "навесні й на початку літа — рідше. Пора року трохи зсуває прогноз, "
+                               "але головне — що відбувається зараз."})
     in_model = trained.get("in_model")  # для моделі на 1 день: які типи сигналів у ній є
     for r in rest:
         if in_model is not None and r["kind"] in ("official", "damage", "alerts"):
@@ -303,6 +311,8 @@ def model_reasons(sig: Signals, parts: dict, trained: dict) -> list[dict]:
     return [first] + rest[:2]
 
 
+MONTHS_NOM = [None, "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень",
+              "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень"]
 MONTHS = [None, "січня", "лютого", "березня", "квітня", "травня", "червня", "липня",
           "серпня", "вересня", "жовтня", "листопада", "грудня"]
 
@@ -328,6 +338,7 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
     from src.forecast import logreg  # тут, щоб уникнути циклічного імпорту
 
     sig = signals(conn, now)
+    sig.extra["target"] = now.astimezone(KYIV).date() + timedelta(days=1)
     p_formula, parts = score(sig)
     m = (trained or {}).get("model")
     version, p, interval = MODEL_VERSION, p_formula, None
@@ -350,11 +361,12 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
             interval = [round(boot[int(0.05 * (len(boot) - 1))], 3), round(boot[int(0.95 * (len(boot) - 1))], 3)]
         version = H1_VERSION
         contrib = [w * (xi - mu) / sd for w, xi, mu, sd in zip(hm.w, x, hm.mu, hm.sd)]
-        parts = {k: 0.0 for k in ("alerts", "weather", "schedule", "emergency", "official", "damage")}
-        kinds = {0: "emergency", 1: "emergency", 2: "emergency", horizon.FROST: "weather"}
+        parts = {k: 0.0 for k in ("alerts", "weather", "schedule", "emergency", "official", "damage", "season")}
+        kinds = {0: "emergency", 1: "emergency", 2: "emergency", horizon.FROST: "weather",
+                 **{i: "season" for i in horizon.SEASON}}
         for i, c in zip(idx, contrib):
             parts[kinds[i]] += c
-        trained = dict(trained or {}, in_model={"emergency", "weather"})
+        trained = dict(trained or {}, in_model={"emergency", "weather", "season"})
     elif m is not None:
         x = logreg.features(sig)
         p = m.predict(x)

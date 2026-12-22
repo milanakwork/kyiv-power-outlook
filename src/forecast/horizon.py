@@ -15,6 +15,8 @@
 Тривоги за тиждень були в моделі до 22.12.2026. У датасеті тоді бракувало записів
 за 6.09–1.11.2026, і модель бачила там нулі. З повними даними тривоги на завтра
 нічого не дають, а на 2–7 днів збільшують помилку, тож їх прибрано (docs/ab_test.md).
+З 22.12.2026 у моделі ще й плавний сезон (косинус і синус дня року): на 2024–2026
+роках він значуще покращив прогноз «хоча б один день за тиждень» (docs/ab_test.md).
 Погоду на дальні дні в модель не беремо: архіву прогнозів із заблаговременністю
 2–7 днів немає, тож бектест був би нечесним. На сайті вона показана як контекст.
 
@@ -54,7 +56,14 @@ def _hist(outcomes: dict[str, int], d0: date) -> tuple[float, float]:
 ALL_FEATURES = FEATURES + ["тривоги за тиждень, год/добу", "тривоги за 24 год, год", "червоні тривоги за 24 год", "мороз завтра, °",
                            "черги Укренерго на завтра", "атака на Київ за добу",
                            "новини: удар по енергетиці Києва/Київщини за 48 год",
-                           "новини: удари по енергетиці України за добу (log)"]
+                           "новини: удари по енергетиці України за добу (log)",
+                           "сезон (косинус дня року)", "сезон (синус дня року)"]
+
+
+def season(d: date) -> list[float]:
+    """Пора року як точка на колі: 31 грудня й 1 січня поруч, стрибка немає."""
+    a = 2 * math.pi * d.timetuple().tm_yday / 365.25
+    return [math.cos(a), math.sin(a)]
 
 
 def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:
@@ -71,18 +80,20 @@ def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -
         sig.plan_queues_max or 0.0,
         1.0 if sig.kyiv_damage else 0.0,
         *news.features(conn, now),
+        *season(d0 + timedelta(days=1)),  # для всіх горизонтів — завтрашній день: так перевірено в бектесті
     ]
 
 
 # Модель на сайті (рішення за A/B-тестом, docs/ab_test.md): денні горизонти — історія
 # + мороз завтра (значуще краще на 2–7 днів); «тиждень загалом» — лише історія
-# (мороз там нічого не дав).
+# (мороз там нічого не дав). Сезон — в усіх горизонтах.
 FROST = 6
+SEASON = [len(ALL_FEATURES) - 2, len(ALL_FEATURES) - 1]
 
 
 def model_idx(key: str) -> list[int]:
     base = list(range(len(FEATURES)))
-    return base if key == "any7" else base + [FROST]
+    return base + SEASON if key == "any7" else base + [FROST] + SEASON
 
 
 def features(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:
