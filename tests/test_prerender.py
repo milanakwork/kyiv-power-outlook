@@ -77,7 +77,7 @@ def test_bot_goes_after_the_answers():
 def test_main_blocks_are_open():
     """Суть сайту видно одразу: у згорнутому лише пошук адреси, джерела й докладні цифри."""
     opened = re.sub(r"(?s)<details\b.*?</details>", "", PAGE)
-    for el in ("percent", "advice", "reasons", "hours", "windows", "wk-days", "tm-official-t", "map", "days", "how", "state", "about"):
+    for el in ("percent", "advice", "reasons", "hours", "windows", "wk-days", "tm-sum-h", "map", "days", "how", "state", "about"):
         assert f'id="{el}"' in opened, el
     assert "<details open" not in PAGE
 

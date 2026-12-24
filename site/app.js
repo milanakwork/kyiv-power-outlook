@@ -80,18 +80,28 @@
     $("week").hidden = false;
     var pc = function (p) { return Math.round(p * 100); };
     var TIP = { low: "Живіть за звичайним графіком", medium: "Тримайте павербанк зарядженим", high: "Готуйтеся до довших відключень" };
+    // Один рядок на день: день · шкала ризику · відсоток з рівнем · шанс графіків (колонка, якщо є прогноз).
+    var sc = (DATA && DATA.sched && DATA.sched.days) || [], scBy = {};
+    sc.forEach(function (x) { scBy[x.date] = x; });
+    var hasSc = sc.length > 0;
+    $("wk-days").classList.toggle("no-sc", !hasSc); $("wk-hd").classList.toggle("no-sc", !hasSc);
     $("wk-days").innerHTML = w.days.map(function (d) {
       var L = LEVEL[d.level], lo = d.interval ? d.interval[0] : d.p, hi = d.interval ? d.interval[1] : d.p;
       var wd = fmt(d.date + "T12:00:00Z", { weekday: "long" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" });
       var t = d.t_min !== null && d.t_min !== undefined ? "Вночі " + temp(d.t_min) + ". " : "";
-      var tip = (d.interval ? "Можливі межі: від " + pc(lo) + " до " + pc(hi) + "%. " : "") + t + TIP[d.level] + ".";
+      var s = scBy[d.date], sp = s ? Math.min(99, Math.max(1, Math.round(s.p * 100))) : null;
+      var tip = (d.interval ? "Можливі межі: від " + pc(lo) + " до " + pc(hi) + "%. " : "") + t + TIP[d.level] + "." +
+        (s ? " Графіки цього дня: ≈" + sp + "%." : "");
       return '<li class="wk-row' + (d.main ? " main" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + ' <span class="wk-chip" style="background:' + L.bar + '">' + L.lower + "</span>" + "</p></div>" +
+        '<div class="wk-day"><span class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</span><span class="muted small">' + esc(dm) + "</span></div>" +
         '<div class="wk-scale" role="img" aria-label="' + esc(L.label + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", можливо від " + pc(lo) + " до " + pc(hi) + "%" : "")) + '">' +
         '<span class="z lo"></span><span class="z mid"></span><span class="z hi"></span>' +
         '<span class="wk-range" style="left:' + pc(lo) + "%;width:" + Math.max(1, pc(hi) - pc(lo)) + '%"></span>' +
         '<span class="wk-mark" style="left:' + pc(d.p) + '%"></span></div>' +
-        '<div class="wk-pct"><span class="num">' + pc(d.p) + "%</span></div></li>";
+        '<div class="wk-pct"><span class="num">' + pc(d.p) + '%</span><span class="wk-lv" style="color:' + L.text + '">' + L.lower + "</span></div>" +
+        (hasSc ? '<div class="wk-sc' + (s && s.p < 0.2 ? " low" : "") + '" aria-label="' + (s ? "графіки близько " + sp + "%" : "") + '">' +
+          (s ? '<span class="num">' + sp + '%</span><span class="sc-bar"><i style="width:' + sp + '%"></i></span>' : "") + "</div>" : "") +
+        "</li>";
     }).join("");
     if (w.week) {
       var lv = w.week.level, wp = pc(w.week.p);
@@ -124,24 +134,23 @@
     if (!s || !s.days || !s.days.length) return;
     $("sc").hidden = false;
     var pc = function (p) { return Math.min(99, Math.max(1, Math.round(p * 100))); };
-    var t = s.days[0], pl = s.plan || {}, sum;
-    if (pl.known) {
-      sum = "Завтра графіки: їх уже оголосили" + (pl.hours >= 23.9 ? " на всю добу" : pl.hours ? ", вікно до " + Math.round(pl.hours) + " год" : "") +
-        (pl.link ? ' (<a href="' + esc(pl.link) + '" rel="noopener" target="_blank">допис</a>)' : "") + ".";
-    } else {
-      sum = { sure: "Завтра графіки майже напевно", likely: "Завтра графіки ймовірні", maybe: "Завтра графіки можливі",
-              unlikely: "Завтра графіків, найімовірніше, не буде" }[t.level] + " (≈" + pc(t.p) + "%). План на завтра зазвичай оголошують о 19:00–21:00.";
+    // Один короткий висновок. Сім плашок — лише коли дні різняться: однакові «81–89%» нічого не додають,
+    // а час оголошення плану вже є в «Що відомо про завтра».
+    var t = s.days[0], pl = s.plan || {};
+    var ps = s.days.map(function (d) { return pc(d.p); }), lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
+    var all = s.days.every(function (d) { return d.p >= 0.8; }), none = s.days.every(function (d) { return d.p < 0.2; });
+    var range = lo === hi ? "≈" + lo + "%" : lo + "–" + hi + "%";
+    var head, note;
+    if (all) { head = "найімовірніше, діятимуть увесь тиждень"; note = range + " щодня"; }
+    else if (none) { head = "цього тижня, найімовірніше, не буде"; note = range + " щодня"; }
+    else {
+      head = { sure: "завтра майже напевно", likely: "завтра ймовірні", maybe: "завтра можливі",
+               unlikely: "завтра, найімовірніше, не буде" }[t.level];
+      note = "≈" + pc(t.p) + "%" + (s.week ? ", хоча б один день тижня ≈" + pc(s.week.p) + "%" : "");
     }
-    var w = s.week, all = s.days.every(function (d) { return d.p >= 0.8; }), none = s.days.every(function (d) { return d.p < 0.2; });
-    sum += " " + (all ? "Найімовірніше, графіки триватимуть увесь тиждень." : none ? "Цього тижня графіків, найімовірніше, не буде."
-      : w ? "Шанс, що графіки будуть хоча б один день тижня, ≈" + pc(w.p) + "%." : "");
-    $("sc-sum").innerHTML = sum;
-    $("sc-days").innerHTML = s.days.map(function (d) {
-      var wd = fmt(d.date + "T12:00:00Z", { weekday: "short" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric" });
-      var lbl = { sure: "майже напевно", likely: "ймовірно", maybe: "можливо", unlikely: "навряд" }[d.level];
-      return '<li class="sc-d ' + d.level + '" aria-label="' + esc(fmt(d.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) + ": графіки " + lbl + ", близько " + pc(d.p) + "%") + '">' +
-        '<span class="sc-w">' + esc(d.h === 1 ? "завтра" : wd + " " + dm) + '</span><span class="num">' + pc(d.p) + "%</span></li>";
-    }).join("");
+    if (pl.known) note = "на завтра вже оголосили" + (pl.hours >= 23.9 ? " на всю добу" : "") +
+      (pl.link ? ' (<a href="' + esc(pl.link) + '" rel="noopener" target="_blank">допис</a>)' : "") + " · " + note;
+    $("sc-sum").innerHTML = "<b>Графіки:</b> " + esc(head) + ' <span class="muted">· ' + note + "</span>";
     if (t.brier && t.brier_inertia) {
       $("sc-info").dataset.tip = "Чи вимикатимуть у Києві світло за графіками (або екстрено) хоча б частину доби. Це прогноз для міста, а не години вашої групи: їх показує блок «Ваш графік». " +
         "Модель дивиться, чи були графіки останні дні, чи оголосили план на завтра, на мороз і пору року. На 2024–2026 роках прогноз на завтра помилявся менше, ніж правило «завтра як сьогодні» (похибка " +
@@ -199,7 +208,16 @@
   }
   function renderNow() {
     var d = DATA, box = $("now");
-    if (!d || !d.schedule.groups.length) { box.hidden = true; return; }
+    if (!d) { box.hidden = true; return; }
+    // YASNO не віддало графіків: блок не ховаємо (на нього веде «Зараз» у меню), а чесно пояснюємо
+    if (!d.schedule.groups.length) {
+      box.className = "card now";
+      box.innerHTML = '<p class="now-k">Зараз</p><h2 class="now-t">Графіки груп поки недоступні</h2>' +
+        '<p class="now-a">YASNO зараз не віддає графіків — покажемо, щойно відповість (перевіряємо кожні 10 хвилин). ' +
+        'Прогноз відключень понад графік — <a href="#forecast">нижче</a>, чергу за адресою можна <a href="#find">знайти вже зараз</a>.</p>';
+      box.hidden = false;
+      return;
+    }
     var name = myGroup(), g = d.schedule.groups.filter(function (x) { return x.name === name; })[0], html, cls = "card now";
     if (!g) {
       // Кнопка — це нативний список, накритий кнопкою: на телефоні відкривається системний вибір

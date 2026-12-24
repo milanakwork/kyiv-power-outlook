@@ -260,17 +260,18 @@
   <section id="week" class="card week" hidden>
     <h2>Тиждень наперед <button type="button" class="info" id="wk-info" data-tip="Ризик відключень понад графік на кожен із 7 днів. Наведіть на день або торкніться його — покажемо межі прогнозу, погоду й пораду." aria-label="Пояснення: тиждень">i</button></h2>
     <p class="muted" id="wk-sum-t"></p>
-    <ol class="wk-list" id="wk-days"></ol>
+    <div class="wk-hd no-sc" id="wk-hd" aria-hidden="true"><span></span><span>Відключення понад графік</span><span></span><span class="wk-hd-sc">Графіки</span></div>
+    <ol class="wk-list no-sc" id="wk-days"></ol>
     <div class="sc" id="sc" hidden>
-      <h3 class="sub">Графіки відключень <button type="button" class="info" id="sc-info" data-tip="Чи вимикатимуть у Києві світло за графіками (або екстрено) хоча б частину доби. Це прогноз для міста, а не години вашої групи: їх показує блок «Ваш графік»." aria-label="Пояснення: графіки">i</button></h3>
       <p id="sc-sum"></p>
-      <ol class="sc-days" id="sc-days"></ol>
+      <button type="button" class="info" id="sc-info" data-tip="Чи вимикатимуть у Києві світло за графіками (або екстрено) хоча б частину доби. Це прогноз для міста, а не години вашої групи: їх показує блок «Ваш графік»." aria-label="Пояснення: графіки">i</button>
     </div>
   </section>
   <section id="tomorrow" class="card tomorrow">
     <h2>Що відомо про завтра <button type="button" class="info" data-tip="Збираємо з офіційних повідомлень Укренерго й КМДА, прогнозу погоди Open-Meteo та новин Української правди й Суспільного Київ. Перевіряємо кожні 10 хвилин." aria-label="Пояснення: звідки дані">i</button></h2>
     <div class="tm-sum" id="tm-sum" hidden><p class="tm-sum-h" id="tm-sum-h"></p><ul class="tm-sum-l" id="tm-sum-l"></ul></div>
-    <p class="tm-more" id="tm-more" hidden>Подробиці й джерела</p>
+    <details class="tm-det" id="tm-more">
+    <summary>Подробиці й джерела</summary>
     <div class="tm-grid">
       <div class="tm-tile tm-plan" id="tm-official">
         <p class="tm-h"><svg class="tm-ic" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Офіційний план на завтра</p>
@@ -286,6 +287,7 @@
         <div id="tm-media"></div><div class="tm-news" id="tm-news"></div>
       </div>
     </div>
+    </details>
     <p class="muted small kn-next">Наступне оновлення <span id="next">—</span></p>
   </section>
 </div>

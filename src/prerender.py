@@ -83,13 +83,11 @@ def week_rows(days: list[dict]) -> str:
         t = f" · вночі {round(d['t_min'])}°" if d.get("t_min") is not None else ""
         rows.append(
             f'<li class="wk-row{" main" if d.get("main") else ""}">'
-            f'<div class="wk-day"><p class="strong">{"Завтра" if d.get("main") else wd}</p>'
-            f'<p class="muted small">{dm}{t}</p></div>'
-            f'<div class="wk-lvl"><span class="wk-chip" style="background:{BAR[d["level"]]}">{LEVEL[d["level"]]}</span>'
-            f'<span class="muted small">{TIP[d["level"]]}</span></div>'
+            f'<div class="wk-day"><span class="strong">{"Завтра" if d.get("main") else wd}</span>'
+            f'<span class="muted small">{dm}{t}</span></div>'
+            f'<div class="wk-lvl"><span class="muted small">{TIP[d["level"]]}</span></div>'
             f'<div class="wk-pct"><span class="num">{_pc(d["p"])}%</span>'
-            + (f'<span class="muted small">{_pc(lo)}–{_pc(hi)}%</span>' if d.get("interval") else "")
-            + "</div></li>")
+            f'<span class="wk-lv">{LEVEL[d["level"]].lower()}</span></div></li>')
     return "".join(rows)
 
 
