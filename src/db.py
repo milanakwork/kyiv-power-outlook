@@ -153,6 +153,19 @@ CREATE TABLE IF NOT EXISTS outcomes (
     note            TEXT
 );
 
+-- Тип дня в Києві (src/processing/day_types.py): екстрені / графіки / без відключень /
+-- невідомо / тихо. hours — вікно, коли графіки можуть діяти (по країні), а не години без світла.
+CREATE TABLE IF NOT EXISTS day_types (
+    date     TEXT PRIMARY KEY,
+    type     TEXT NOT NULL,
+    hours    REAL,
+    queues   REAL,
+    source   TEXT,
+    link     TEXT,
+    plan_eve   INTEGER,          -- графіки на цей день оголосили до 20:00 напередодні
+    plan_hours REAL              -- вікно з того плану, год
+);
+
 CREATE TABLE IF NOT EXISTS features_daily (
     date  TEXT PRIMARY KEY
     -- колонки ознак додамо на етапі 4, коли побачимо реальні дані

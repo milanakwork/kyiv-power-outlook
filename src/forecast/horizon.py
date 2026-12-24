@@ -17,6 +17,9 @@
 нічого не дають, а на 2–7 днів збільшують помилку, тож їх прибрано (docs/ab_test.md).
 З 22.12.2026 у моделі ще й плавний сезон (косинус і синус дня року): на 2024–2026
 роках він значуще покращив прогноз «хоча б один день за тиждень» (docs/ab_test.md).
+З 24.12.2026 модель вчиться й на історії осені 2022 — 2023 (src/processing/history_2022.py):
++18 нових хвиль. На тих самих днях 2024–2026 вона попередила про 47 з 83 екстрених днів замість 41
+і про 5 з 40 перших днів хвиль замість 3; даремних тривог 49 замість 33; похибка Brier 0,0659 проти 0,0662.
 Погоду на дальні дні в модель не беремо: архіву прогнозів із заблаговременністю
 2–7 днів немає, тож бектест був би нечесним. На сайті вона показана як контекст.
 
@@ -139,9 +142,11 @@ def _boot(X, y, n=BOOT, block=7, seed=2026):
 
 
 def run(conn, outcomes: dict[str, int], feats_in: dict[str, list[float]], keep: dict | None = None,
-        preds: dict | None = None, select=None) -> dict:
+        preds: dict | None = None, select=None, refit: int = 1) -> dict:
     """feats: D0 (iso) → ознаки на вечір D0. Повертає перевірку по горизонтах;
-    у keep кладе моделі, навчені на всій історії (для живого прогнозу)."""
+    у keep кладе моделі, навчені на всій історії (для живого прогнозу).
+    refit — раз на скільки днів перевчати модель у перевірці (між цим — попередня,
+    навчена лише на ще старіших днях: так само чесно, але швидше)."""
     d0s = sorted(feats_in)
     res = {"features": FEATURES, "horizons": {}}
     for key in KEYS:
@@ -150,13 +155,15 @@ def run(conn, outcomes: dict[str, int], feats_in: dict[str, list[float]], keep: 
         pairs = [(d, label(outcomes, date.fromisoformat(d), key)) for d in d0s]
         pairs = [(d, y) for d, y in pairs if y is not None]
         ps, cs, ins, ys, tested = [], [], [], [], []
+        m, m_at = None, None
         for d, y in pairs:
             cut = (date.fromisoformat(d) - timedelta(days=span + 1)).isoformat()  # ціль ≤ D0−1
             train = [(dd, yy) for dd, yy in pairs if dd <= cut]
             ev = sum(yy for _, yy in train)
             if len(train) < MIN_TRAIN or ev < MIN_EVENTS or ev == len(train):
                 continue
-            m = logreg.Model().fit([feats[dd] for dd, _ in train], [yy for _, yy in train])
+            if m is None or (date.fromisoformat(d) - m_at).days >= refit:
+                m, m_at = logreg.Model().fit([feats[dd] for dd, _ in train], [yy for _, yy in train]), date.fromisoformat(d)
             ps.append(m.predict(feats[d]))
             tested.append(d)
             cs.append(ev / len(train))

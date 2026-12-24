@@ -66,7 +66,11 @@ def test_evening_once_then_on_change():
     assert not [m for _, m in notifications(st, utc("2026-12-16T17:10"), FC, SCHED) if "Завтра" in m["text"]]
     changed = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 120], [960, 1200]]}}
     n = notifications(st, utc("2026-12-16T18:00"), FC, changed)
-    assert any("Графік змінився" in m["text"] for _, m in n)
+    # лише змінені години: 15:00–16:00 світло повернули, 19:00–20:00 — забрали
+    msg = [m["text"] for _, m in n if "змінили" in m["text"]]
+    assert len(msg) == 1 and "Графік групи 3.2 змінили" in msg[0]
+    assert "15:00–16:00: було без світла → стало <b>світло є</b>" in msg[0]
+    assert "19:00–20:00: було світло є → стало <b>без світла</b>" in msg[0] and "00:00–02:00" not in msg[0]
 
 
 def test_reminder_about_30_min_before_and_silent_at_night():
@@ -233,7 +237,8 @@ def test_schedule_published_after_midnight_is_still_delivered():
     assert notifications(st, utc("2026-12-17T00:25"), fc_next, late) == []      # без дублів
     changed = {"3.2": {"2026-12-17": [[420, 780], [960, 1320]]}}
     n = notifications(st, utc("2026-12-17T09:00"), fc_next, changed)
-    assert len(n) == 1 and "Графік змінився · сьогодні" in n[0][1]["text"] and not n[0][1]["silent"]
+    assert len(n) == 1 and "Графік групи 3.2 змінили" in n[0][1]["text"] and "<b>Сьогодні" in n[0][1]["text"]
+    assert "12:30–13:00: було світло є → стало <b>без світла</b>" in n[0][1]["text"] and not n[0][1]["silent"]
 
 
 def test_old_state_format_is_migrated():
@@ -242,3 +247,102 @@ def test_old_state_format_is_migrated():
     fc_next = {"target_date": "2026-12-18", "level": "low", "probability": 0.03}
     n = notifications(st, utc("2026-12-17T13:40"), fc_next, SCHED)
     assert len(n) == 1 and n[0][1]["text"].startswith("<b>Сьогодні") and "evening" not in st["subs"]["1"]["sent"]
+
+
+def test_important_mode_skips_calm_evenings_but_keeps_changes_and_reminders():
+    """Режим «лише важливе»: низький ризик — увечері тиша; зміна графіка, ріст ризику
+    й нагадування за 30 хв — надсилаються."""
+    st = {"offset": 0, "subs": {}}
+    now = utc("2026-12-16T10:00")
+    low = {**FC, "level": "low", "probability": 0.1}
+    handle("3.2", "1", st, GROUPS, now, low, SCHED)
+    r = handle("/important", "1", st, GROUPS, now, low, SCHED)[0]["text"]
+    assert "лише важливе" in r and st["subs"]["1"]["mode"] == "important"
+    st["subs"]["1"]["sent"] = {}                      # як у людини, що підписалась раніше
+    # вечір, ризик низький — графік на завтра не надсилаємо
+    assert not [m for _, m in notifications(st, utc("2026-12-16T17:00"), low, SCHED) if "Завтра" in m["text"]]
+    # YASNO змінило графік на завтра — пишемо
+    changed = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 120], [960, 1200]]}}
+    n = notifications(st, utc("2026-12-16T18:00"), low, changed)
+    assert any("Графік групи 3.2 змінили" in m["text"] and "<b>Завтра" in m["text"] for _, m in n)
+    # ризик зріс до середнього — пишемо один раз
+    n = notifications(st, utc("2026-12-16T19:00"), FC, changed)
+    assert [m for _, m in n if "Ризик зріс" in m["text"] and "середній" in m["text"]]
+    assert not [m for _, m in notifications(st, utc("2026-12-16T19:10"), FC, changed) if "Ризик зріс" in m["text"]]
+    # нагадування перед відключенням лишаються (сьогодні 10:00 за графіком → о 09:35)
+    n = notifications(st, utc("2026-12-16T09:35"), low, SCHED)
+    assert any("⏰" in m["text"] for _, m in n)
+
+
+def test_important_mode_sends_medium_risk_evening_and_survives_group_change():
+    st = {"offset": 0, "subs": {}}
+    now = utc("2026-12-16T10:00")
+    handle("3.2", "1", st, GROUPS, now, FC, SCHED)
+    handle("/important", "1", st, GROUPS, now, FC, SCHED)
+    st["subs"]["1"]["sent"] = {}
+    n = notifications(st, utc("2026-12-16T17:00"), FC, SCHED)   # ризик середній — вечірнє повідомлення є
+    assert any(m["text"].startswith("<b>Завтра") for _, m in n)
+    r = handle("1.1", "1", st, GROUPS, now, FC, SCHED)[0]["text"]
+    assert st["subs"]["1"]["mode"] == "important" and "лише важливе" in r     # нова черга не скидає режим
+    assert "мовчки" not in r
+    handle("/all", "1", st, GROUPS, now, FC, SCHED)
+    assert "mode" not in st["subs"]["1"]
+    assert "Спершу" in handle("/important", "2", st, GROUPS, now, FC, SCHED)[0]["text"]
+
+
+def test_schedule_diff_shows_only_changed_hours():
+    from src.bot.run import schedule_diff
+    old = [[600, 840], [1320, 1440]]                     # 10:00–14:00, 22:00–24:00
+    new = [[660, 900], [1320, 1440]]                     # зсув на годину; нічне — без змін
+    assert schedule_diff(old, new) == [(600, 660, True, False), (840, 900, False, True)]
+    assert schedule_diff(old, old) == []                 # однакові — різниці немає
+    assert schedule_diff([], [[0, 120]]) == [(0, 120, False, True)]
+    assert schedule_diff([[0, 120]], []) == [(0, 120, True, False)]
+    # сусідні відрізки з однаковою зміною зливаються в один
+    assert schedule_diff([[0, 60], [60, 120]], []) == [(0, 120, True, False)]
+
+
+def test_change_alert_once_rate_limited_and_can_be_turned_off():
+    st = {"offset": 0, "subs": {}}
+    handle("3.2", "1", st, GROUPS, utc("2026-12-16T17:00"), FC, SCHED)   # бачив обидва дні
+    v1 = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 120], [960, 1200]]}}
+    n = notifications(st, utc("2026-12-16T18:00"), FC, v1)
+    assert len([m for _, m in n if "змінили" in m["text"]]) == 1 and "Оновлено о 18:00" in n[-1][1]["text"]
+    # графік не змінився — повторно не пишемо
+    assert not [m for _, m in notifications(st, utc("2026-12-16T18:03"), FC, v1) if "змінили" in m["text"]]
+    # ще дві зміни за 10 хв: одразу — тиша, через 10 хв — одне повідомлення з різницею від v1
+    v2 = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 120], [1020, 1200]]}}
+    v3 = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 180], [1020, 1200]]}}
+    assert notifications(st, utc("2026-12-16T18:05"), FC, v2) == []
+    assert notifications(st, utc("2026-12-16T18:08"), FC, v3) == []
+    n = notifications(st, utc("2026-12-16T18:11"), FC, v3)
+    assert len(n) == 1
+    t = n[0][1]["text"]
+    assert "16:00–17:00: було без світла → стало <b>світло є</b>" in t and "02:00–03:00: було світло є → стало <b>без світла</b>" in t
+    # вимкнули — зміни лише запам'ятовуємо; увімкнули — пишемо знову, без «старих» змін
+    assert "більше не писатиму" in handle("/changes_off", "1", st, GROUPS, utc("2026-12-16T18:40"), FC, v3)[0]["text"]
+    v4 = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 180]]}}
+    assert notifications(st, utc("2026-12-16T18:50"), FC, v4) == []
+    handle("/changes_on", "1", st, GROUPS, utc("2026-12-16T18:55"), FC, v4)
+    assert notifications(st, utc("2026-12-16T19:10"), FC, v4) == []
+    v5 = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 240]]}}
+    n = notifications(st, utc("2026-12-16T19:20"), FC, v5)
+    assert len(n) == 1 and "03:00–04:00: було світло є → стало <b>без світла</b>" in n[0][1]["text"]
+    assert "/changes_off" in handle("/help", "1", st, GROUPS, utc("2026-12-16T19:30"), FC, v5)[0]["text"]
+
+
+def test_change_alert_uses_time_when_yasno_changed(tmp_path):
+    """«Оновлено о» — час знімка YASNO зі зміною, а не коли бот її помітив."""
+    import sqlite3
+    from src.bot.run import schedule_time
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE schedule_snapshots (ts_fetched TEXT, raw_path TEXT, content_hash TEXT, changed INTEGER)")
+    conn.executemany("INSERT INTO schedule_snapshots VALUES (?, '', '', ?)",
+                     [("2026-12-16T15:52:00Z", 1), ("2026-12-16T16:02:00Z", 0)])
+    upd = schedule_time(conn)
+    assert upd == utc("2026-12-16T17:52")
+    st = {"offset": 0, "subs": {}}
+    handle("3.2", "1", st, GROUPS, utc("2026-12-16T17:00"), FC, SCHED)
+    v1 = {"3.2": {**SCHED["3.2"], "2026-12-17": [[0, 120], [960, 1200]]}}
+    n = notifications(st, utc("2026-12-16T18:04"), FC, v1, upd)
+    assert "Оновлено о 17:52" in n[0][1]["text"]

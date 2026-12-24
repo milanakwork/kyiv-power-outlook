@@ -42,11 +42,14 @@
     $("target-date").textContent = "Завтра, " + fmt(target.toISOString(), { weekday: "long", day: "numeric", month: "long" }) + " · весь Київ";
     $("percent").textContent = "≈" + pct + "%";
     var iv = f.interval;
-    $("ring-tip").dataset.tip = "Наша оцінка шансу, що завтра світло вимикатимуть понад графік хоча б десь у Києві: близько " + pct + "%" +
+    $("ring-tip").dataset.tip = (f.method === "model" ? "Це оцінка моделі, а не офіційні дані: " : "Це оцінка за формулою, а не офіційні дані: ") + "шанс, що завтра світло вимикатимуть понад графік хоча б десь у Києві, близько " + pct + "%" +
       (iv ? ", можливі межі — від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "") + ". Це прогноз для міста, а не для вашої адреси.";
     $("method").textContent = f.method === "model"
-      ? (iv ? "від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "за моделлю")
-      : "за формулою";
+      ? (iv ? "від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "оцінка моделі")
+      : "оцінка за формулою";
+    // Кнопка читається вголос як одне речення, а не «≈40%за моделлю?»
+    $("ring-tip").setAttribute("aria-label", "≈" + pct + "%, " + (f.method === "model" ? "оцінка моделі" : "оцінка за формулою") +
+      (iv ? ", можливі межі від " + Math.round(iv[0] * 100) + " до " + Math.round(iv[1] * 100) + "%" : "") + ". Пояснення");
     $("ring").setAttribute("aria-label", "Імовірність близько " + pct + " відсотків, ризик " + L.lower);
     var c = 2 * Math.PI * 70, arc = $("ring-arc");
     arc.setAttribute("stroke", L.ring);
@@ -65,7 +68,7 @@
   function planText(p) {
     if (!p) return null;
     if (p.outages === false) return "Відключень не планують";
-    if (p.outages) return "Графіки погодинних відключень, від " + q(p.queues_min) + " до " + q(p.queues_max) + " черг";
+    if (p.outages) return "Світло вимикатимуть за графіком: одночасно від " + q(p.queues_min) + " до " + q(p.queues_max) + " черги";
     return "Є повідомлення про завтра, але без кількості черг";
   }
 
@@ -83,7 +86,7 @@
       var t = d.t_min !== null && d.t_min !== undefined ? "Вночі " + temp(d.t_min) + ". " : "";
       var tip = (d.interval ? "Можливі межі: від " + pc(lo) + " до " + pc(hi) + "%. " : "") + t + TIP[d.level] + ".";
       return '<li class="wk-row' + (d.main ? " main" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + (d.level !== "low" ? ' <span class="wk-chip" style="background:' + L.bar + '">' + L.lower + "</span>" : "") + "</p></div>" +
+        '<div class="wk-day"><p class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</p><p class="muted small">' + esc(dm) + ' <span class="wk-chip" style="background:' + L.bar + '">' + L.lower + "</span>" + "</p></div>" +
         '<div class="wk-scale" role="img" aria-label="' + esc(L.label + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", можливо від " + pc(lo) + " до " + pc(hi) + "%" : "")) + '">' +
         '<span class="z lo"></span><span class="z mid"></span><span class="z hi"></span>' +
         '<span class="wk-range" style="left:' + pc(lo) + "%;width:" + Math.max(1, pc(hi) - pc(lo)) + '%"></span>' +
@@ -96,20 +99,53 @@
         : lv === "medium" ? "Цього тижня можливі екстрені відключення" : "Цього тижня екстрені відключення ймовірні";
       $("wk-info").dataset.tip = "Шанс, що хоча б один із 7 днів буде з відключеннями понад графік: ≈" + wp + "%" +
         (w.week.interval ? " (від " + pc(w.week.interval[0]) + " до " + pc(w.week.interval[1]) + "%)" : "") +
-        ". Зазвичай у 2024–2026 роках так було в " + pc(w.week.base) + "% тижнів. Наведіть на день або торкніться його — покажемо межі, погоду й пораду.";
+        ". Зазвичай у 2022–2026 роках так було в " + pc(w.week.base) + "% тижнів. Наведіть на день або торкніться його — покажемо межі, погоду й пораду.";
     }
     var st = w.state || {};
     $("wk-state").textContent = "На чому тримається прогноз: " + (st.emergency_today ? "сьогодні в Києві екстрені відключення" : "сьогодні екстрених не було") +
       "; за останній тиждень — " + st.emergency_days_week + " " + plural(st.emergency_days_week, "день", "дні", "днів") + " з екстреними" +
       (st.days_since !== null && st.days_since !== undefined ? "; останні були " + st.days_since + " " + plural(st.days_since, "день", "дні", "днів") + " тому" : "") +
       ". Ще модель дивиться, чи буде мороз, і зважає на пору року. Що далі в майбутнє, то ближче прогноз до звичайної частоти: сьогоднішній стан дедалі менше каже про той день.";
-    var sk = w.days.map(function (d) { return d.skill; }).filter(function (x) { return x !== null && x !== undefined; });
-    if (sk.length) {
-      var near = w.days.filter(function (d) { return d.h <= 2 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
-      var far = w.days.filter(function (d) { return d.h >= 3 && d.skill !== null; }).map(function (d) { return Math.round(d.skill * 100); });
-      $("wk-skill").textContent = "Наскільки цьому вірити: на історії 2024–2026 років прогноз на " + (near.length ? "1–2 дні був точнішим за просту «звичайну частоту» на " + near.join(" і ") + "%" : "") +
-        (far.length ? ", на 3–7 днів — лише на " + Math.min.apply(null, far) + "–" + Math.max.apply(null, far) + "%" : "") +
-        ". Тобто на найближчі дні прогноз корисний, на кінець тижня — орієнтир. Атаки модель не передбачає.";
+    // Brier skill на історії 2024–2026 — інша метрика й інші дні, ніж recall у таблиці точності
+    // (живі перевірені дні). Щоб цифри не суперечили одна одній, поки живих днів мало — не показуємо.
+    $("wk-skill").textContent = skillText((DATA && DATA.track) || {});
+  }
+
+  var LIVE_MIN = 30;   // скільки живих перевірених днів треба, щоб говорити про точність
+  function skillText(t) {
+    var n = t.checked || 0;
+    return n < LIVE_MIN
+      ? "Наскільки цьому вірити: оцінимо, коли буде " + LIVE_MIN + "+ перевірених днів (зараз — " + n + ")."
+      : "Наскільки цьому вірити: метрика — recall, частка днів з екстреними відключеннями, про які попередили напередодні; рахуємо на " + n + " перевірених днях, ті самі цифри — у таблиці вище.";
+  }
+
+  // ---------- Чи будуть графіки відключень (src/forecast/sched.py) ----------
+  function renderSched(s) {
+    if (!s || !s.days || !s.days.length) return;
+    $("sc").hidden = false;
+    var pc = function (p) { return Math.min(99, Math.max(1, Math.round(p * 100))); };
+    var t = s.days[0], pl = s.plan || {}, sum;
+    if (pl.known) {
+      sum = "Завтра графіки: їх уже оголосили" + (pl.hours >= 23.9 ? " на всю добу" : pl.hours ? ", вікно до " + Math.round(pl.hours) + " год" : "") +
+        (pl.link ? ' (<a href="' + esc(pl.link) + '" rel="noopener" target="_blank">допис</a>)' : "") + ".";
+    } else {
+      sum = { sure: "Завтра графіки майже напевно", likely: "Завтра графіки ймовірні", maybe: "Завтра графіки можливі",
+              unlikely: "Завтра графіків, найімовірніше, не буде" }[t.level] + " (≈" + pc(t.p) + "%). План на завтра зазвичай оголошують о 19:00–21:00.";
+    }
+    var w = s.week, all = s.days.every(function (d) { return d.p >= 0.8; }), none = s.days.every(function (d) { return d.p < 0.2; });
+    sum += " " + (all ? "Найімовірніше, графіки триватимуть увесь тиждень." : none ? "Цього тижня графіків, найімовірніше, не буде."
+      : w ? "Шанс, що графіки будуть хоча б один день тижня, ≈" + pc(w.p) + "%." : "");
+    $("sc-sum").innerHTML = sum;
+    $("sc-days").innerHTML = s.days.map(function (d) {
+      var wd = fmt(d.date + "T12:00:00Z", { weekday: "short" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric" });
+      var lbl = { sure: "майже напевно", likely: "ймовірно", maybe: "можливо", unlikely: "навряд" }[d.level];
+      return '<li class="sc-d ' + d.level + '" aria-label="' + esc(fmt(d.date + "T12:00:00Z", { weekday: "long", day: "numeric", month: "long" }) + ": графіки " + lbl + ", близько " + pc(d.p) + "%") + '">' +
+        '<span class="sc-w">' + esc(d.h === 1 ? "завтра" : wd + " " + dm) + '</span><span class="num">' + pc(d.p) + "%</span></li>";
+    }).join("");
+    if (t.brier && t.brier_inertia) {
+      $("sc-info").dataset.tip = "Чи вимикатимуть у Києві світло за графіками (або екстрено) хоча б частину доби. Це прогноз для міста, а не години вашої групи: їх показує блок «Ваш графік». " +
+        "Модель дивиться, чи були графіки останні дні, чи оголосили план на завтра, на мороз і пору року. На 2024–2026 роках прогноз на завтра помилявся менше, ніж правило «завтра як сьогодні» (похибка " +
+        String(t.brier).replace(".", ",") + " проти " + String(t.brier_inertia).replace(".", ",") + ").";
     }
   }
 
@@ -166,16 +202,17 @@
     if (!d || !d.schedule.groups.length) { box.hidden = true; return; }
     var name = myGroup(), g = d.schedule.groups.filter(function (x) { return x.name === name; })[0], html, cls = "card now";
     if (!g) {
-      html = '<div class="now-ask"><div><h2>Коли у вас вимкнуть і коли дадуть світло?</h2><p>Оберіть свою групу — покажемо відлік. Її запам\'ятає лише цей браузер.</p></div>' +
-        '<div class="now-pick"><select id="now-group" aria-label="Ваша група"><option value="">Моя група…</option>' +
-        d.schedule.groups.map(function (x) { return "<option>" + esc(x.name) + "</option>"; }).join("") + '</select><a href="#find">Не знаю — знайти за адресою</a></div></div>';
+      // Кнопка — це нативний список, накритий кнопкою: на телефоні відкривається системний вибір
+      html = '<div class="now-ask"><div><h2>Коли у вас вимкнуть і коли дадуть світло?</h2><p>Оберіть свою групу — покажемо графік на сьогодні й завтра та відлік. Її запам\'ятає лише цей браузер.</p></div>' +
+        '<div class="now-pick"><label class="now-pickbtn"><span aria-hidden="true">Обрати групу</span><select id="now-group" aria-label="Обрати групу"><option value="">Обрати групу</option>' +
+        d.schedule.groups.map(function (x) { return "<option>" + esc(x.name) + "</option>"; }).join("") + '</select></label><a href="#find">Не знаю — знайти за адресою</a></div></div>';
     } else {
       var s = nowState(g.days, new Date()), sig = d.forecast.signals || {}, age = (Date.now() - new Date(d.updated_at)) / 60000;
       var warn = sig.emergency_today || sig.kyiv_emergency_announced ? "У Києві повідомляли про екстрені відключення: графік зараз може не діяти."
         : age > 40 ? "Немає свіжих даних: показуємо графік, збережений " + fmt(d.updated_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + "." : "";
       var head = '<p class="now-k">Зараз · група ' + esc(name) + ' <a href="#schedule">змінити</a></p>';
       if (!s) {
-        html = head + '<h2 class="now-t">Графіка на сьогодні немає</h2><p class="now-a">YASNO не показує чинного графіка для вашої групи. Перевіряємо кожні 10 хвилин.</p>';
+        html = head + '<h2 class="now-t">Графіка на сьогодні немає</h2><p class="now-a">YASNO не показує чинного графіка для вашої групи. Перевіряємо кожні 10 хвилин.</p>' + nowDays(g, new Date());
       } else {
         cls += s.off ? " is-off" : " is-on";
         var wait = s.until === null ? null : s.until - s.now;
@@ -185,14 +222,82 @@
           (wait === null ? "" : '<p class="now-c"><span>через</span><b>' + (wait >= 60 ? Math.floor(wait / 60) + "<small> год </small>" : "") + (wait % 60 || wait < 60 ? (wait % 60) + "<small> хв</small>" : "") + "</b></p>") + "</div>" +
           '<div class="now-bar" aria-hidden="true">' + s.today.map(function (o) { return '<span style="left:' + o[0] / 14.4 + "%;width:" + (o[1] - o[0]) / 14.4 + '%"></span>'; }).join("") +
           '<b style="left:' + s.now / 14.4 + '%"></b></div><div class="now-ax" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>' +
+          nowDays(g, new Date()) + nowChanges(g, new Date()) +
           '<p class="now-a"><b>Порада.</b> ' + esc(nowAdvice(s)) + "</p>";
       }
       html += (warn ? '<p class="now-w">' + esc(warn) + "</p>" : "") + '<p class="now-f">Це графік YASNO, а не датчик: насправді можуть вимкнути чи дати в інший час.</p>';
+      html += nowBot(d.bot, name);
     }
     box.className = cls; box.hidden = false;
     if (box.dataset.html === html) return;      // не перемальовуємо дарма: відкритий список груп не закриється
     box.dataset.html = html; $("now-body").innerHTML = html;
     var sel = $("now-group"); if (sel) sel.onchange = function () { if (sel.value) chooseGroup(sel.value); };
+    var tg = $("now-tg-go"); if (tg) tg.onclick = function () { try { localStorage.setItem("kpo_tg_" + name, "1"); } catch (e) {} };
+  }
+  // Графік групи на сьогодні й завтра двома рядками — одразу на першому екрані.
+  // «Немає графіка» і «немає відключень» — різні речі: статус YASNO кажемо прямо.
+  function nowDays(g, date) {
+    var today = isoKyiv(date), tom = isoKyiv(new Date(date.getTime() + 864e5)), days = g.days || {};
+    // Діапазон часу не розриваємо між рядками (nowrap), тому HTML, а не текст
+    var spans = function (off) { return off.length ? "без світла " + off.map(function (o) { return '<span class="now-tr">' + hhmm(o[0]) + "–" + hhmm(o[1]).replace("24:00", "00:00") + "</span>"; }).join(", ") : "відключень немає"; };
+    var emerg = function (st) { return st === "EmergencyShutdowns"; };
+    var tSt = g.day === "today" ? g.status : null;
+    var row = function (label, iso, text, muted) {
+      return '<li' + (muted ? ' class="is-none"' : "") + '><span class="now-dl">' + label + " · " + esc(fmt(iso + "T12:00:00Z", { weekday: "short", day: "numeric", month: "long" })) + "</span> <b>" + text + "</b></li>";
+    };
+    return '<ul class="now-days" aria-label="Графік групи ' + esc(g.name) + '">' +
+      row("Сьогодні", today, days[today] ? spans(days[today]) : emerg(tSt) ? "графік не діє: екстрені відключення" : "чинного графіка немає", !days[today]) +
+      row("Завтра", tom, days[tom] ? spans(days[tom]) : emerg(g.tomorrow_status) ? "графік не діє: екстрені відключення" : "ще не опублікували — зазвичай увечері", !days[tom]) +
+      "</ul>";
+  }
+  // Опитування: 7 з 40 хочуть графік у календарі. build_site кладе cal/<група>.ics для кожної групи;
+  // календар підписується на адресу й сам її перечитує.
+  function renderCal(g) {
+    var box = $("cal-add");
+    if (!g || !g.days || location.protocol === "file:") { box.hidden = true; return; }
+    var https = new URL("cal/" + g.name.replace(".", "-") + ".ics", location.href).href;
+    var webcal = https.replace(/^https?:/, "webcal:");
+    $("cal-g").textContent = g.name;
+    $("cal-google").href = "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal);
+    $("cal-apple").href = webcal;
+    $("cal-done").hidden = true;
+    $("cal-copy").onclick = function () {
+      var done = function (ok) { var p = $("cal-done"); p.hidden = false; p.textContent = ok ? "Посилання скопійовано. Додайте його в календарі як «підписку за URL»." : https; };
+      try { navigator.clipboard.writeText(https).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+    };
+    box.hidden = false;
+  }
+  // Опитування: довіра до графіка — 2,9 з 5. Чесно кажемо, скільки разів графік групи на сьогодні
+  // вже змінювали після публікації: що більше змін, то менше варто покладатися на відлік.
+  function nowChanges(g, date) {
+    var n = (g.changes || {})[isoKyiv(date)];
+    if (n === undefined && !g.changes) return "";
+    n = n || 0;
+    var word = n % 10 === 1 && n % 100 !== 11 ? "раз" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "рази" : "разів";
+    return n ? '<p class="now-ch is-ch"><span><b>Графік на сьогодні змінювали ' + n + " " + word + ".</b> " +
+        (n >= 2 ? "Час може зсунутися знову — тримайте павербанк зарядженим." : "Відлік уже враховує зміну, але вона може бути не останньою.") + "</span></p>"
+      : '<p class="now-ch"><span>Графік на сьогодні не змінювали від публікації.</span></p>';
+  }
+  // Опитування: 28 з 36 дізналися про відключення, коли світло вже зникло, хоча бот попереджає
+  // про зміну графіка й нагадує за 30 хв. Тому пропонуємо бота одразу після вибору групи —
+  // посилання /start gX_Y підписує на цю групу без зайвих кроків. Після натискання — компактний рядок.
+  function tgLinks(bot, group) {
+    var start = "g" + group.replace(".", "_");
+    var app = "https://t.me/" + encodeURIComponent(bot) + "?start=" + start;
+    var web = "https://web.telegram.org/a/#?tgaddr=" + encodeURIComponent("tg://resolve?domain=" + bot + "&start=" + start);
+    var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    return { main: phone ? app : web, alt: phone ? web : app, altText: phone ? "Немає Telegram? Відкрийте у браузері" : "Відкрити в застосунку Telegram" };
+  }
+  function nowBot(bot, group) {
+    if (!bot) return "";
+    var l = tgLinks(bot, group), done = false;
+    try { done = localStorage.getItem("kpo_tg_" + group) === "1"; } catch (e) {}
+    if (done) return '<p class="now-tg-s">Сповіщення для групи ' + esc(group) + ' — у <a href="' + esc(l.main) + '" rel="noopener" target="_blank">Telegram-боті</a>.</p>';
+    return '<div class="now-tg"><a class="now-tg-go" id="now-tg-go" href="' + esc(l.main) + '" rel="noopener" target="_blank">' +
+      '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 3.6 2.9 10.7c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.6Zm-3.6 3.2-8.6 7.8-.3 3.6-1.6-5 10.5-6.6Z"/></svg>' +
+      "Сповіщати мене в Telegram</a>" +
+      '<p><b>Бот напише сам</b>, коли графік групи ' + esc(group) + ' змінять, і нагадає за 30 хв до відключення. Підписка в один клік, без адреси.</p>' +
+      '<div class="now-tg-altw"><a class="now-tg-alt" href="' + esc(l.alt) + '" rel="noopener" target="_blank">' + l.altText + "</a></div></div>";
   }
 
   // ---------- На головний екран ----------
@@ -214,8 +319,38 @@
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
   initInstall();
 
+  // Висновок простими словами над картками: що все це означає для завтра (одне речення + до 3 фактів).
+  function tmSummary(d) {
+    var f = d.forecast, off = f.official || {}, s = f.signals || {}, p = off.plan, by = {};
+    (d.news || []).forEach(function (n) { by[n.scope] = n; });
+    var emerg = !!(s.emergency_today || s.kyiv_emergency_announced), hit = by.kyiv || by.kyiv_region;
+    var tmin = s.t_min, frost = tmin !== null && tmin !== undefined && tmin <= -10;
+    var head, tone;
+    if (emerg) { head = "Сьогодні в Києві аварійні відключення, тож завтра вони можуть тривати"; tone = "hot"; }
+    else if (by.kyiv) { head = "Була атака на енергетику Києва: завтра можливі відключення понад графік"; tone = "hot"; }
+    else if (p && p.outages) { head = "Завтра діятимуть графіки відключень"; tone = "warm"; }
+    else if (frost) { head = "Сильний мороз: мережа під більшим навантаженням"; tone = "warm"; }
+    else if (p && p.outages === false) { head = "На завтра відключень не планують"; tone = "calm"; }
+    else { head = "Поки нічого не вказує на відключення понад графік"; tone = "calm"; }
+    var facts = [];
+    if (p) facts.push(p.outages === false ? "Укренерго не планує відключень на завтра." :
+      p.outages ? "Укренерго вже оголосило графіки на завтра (до " + q(p.queues_max) + " черги одночасно)." : "Укренерго написало про завтра, але без подробиць.");
+    else facts.push("Офіційного плану на завтра ще немає: зазвичай його публікують близько 19:30–20:00." +
+      (off.plan_today && off.plan_today.outages ? " Сьогодні графіки діяли." : ""));
+    if (tmin !== null && tmin !== undefined)
+      facts.push("Вночі " + temp(tmin) + (tmin <= -10 ? ": сильний мороз, мережа під навантаженням." : tmin <= -3 ? ": мороз, навантаження трохи вище." : ": сильного морозу немає."));
+    facts.push(hit ? "За останні 48 годин повідомляли про удар по енергетиці " + (by.kyiv ? "Києва" : "Київщини") + "."
+      : "Про удари по енергетиці Києва й Київщини за 48 годин не повідомляли.");
+    return { head: head, tone: tone, facts: facts };
+  }
+
   function renderTomorrow(d) {
     var f = d.forecast, off = f.official || {};
+    var sm = tmSummary(d);
+    $("tm-sum").className = "tm-sum " + sm.tone;
+    $("tm-sum-h").textContent = sm.head;
+    $("tm-sum-l").innerHTML = sm.facts.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
+    $("tm-sum").hidden = false; $("tm-more").hidden = false;
 
     var p = off.plan, t = off.plan_today;
     if (p) {
@@ -223,14 +358,14 @@
       $("tm-official-d").innerHTML = "Оголосили о " + esc(fmt(p.posted_at, { hour: "2-digit", minute: "2-digit" })) + ' · <a href="' + esc(p.link) + '" rel="noopener" target="_blank">допис Укренерго</a>';
     } else {
       $("tm-official-t").textContent = "Ще не оголосили";
-      $("tm-official-d").innerHTML = "Зазвичай близько 19:30–20:00." + (t ? " Сьогодні: " + esc(planText(t).toLowerCase()) + ' · <a href="' + esc(t.link) + '" rel="noopener" target="_blank">допис</a>' : "");
+      $("tm-official-d").innerHTML = "Зазвичай близько 19:30–20:00." + (t ? " Сьогодні " + (t.outages === false ? "відключень не планували" : t.outages ? "діяли графіки, до " + q(t.queues_max) + " черги одночасно" : "було повідомлення без подробиць") + ' · <a href="' + esc(t.link) + '" rel="noopener" target="_blank">допис</a>' : "");
     }
 
     var news = [];
     if (off.emergency) news.push(["Екстрені відключення в Києві", off.emergency]);
     if (off.damage) news.push(["Атака на енергетику", off.damage]);
     $("tm-news").innerHTML = news.length
-      ? '<p class="strong">За останню добу</p>' + news.map(function (n) {
+      ? '<p class="strong">Офіційні повідомлення за добу</p>' + news.map(function (n) {
           return '<p class="tm-q"><b>' + esc(n[0]) + ".</b> «" + esc(n[1].quote) + '» <a href="' + esc(n[1].link) + '" rel="noopener" target="_blank">' + esc(n[1].source) + ", " + esc(fmt(n[1].posted_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })) + "</a></p>";
         }).join("")
       : "";
@@ -569,8 +704,20 @@
       $("hours").innerHTML = cells.join("");
       var h = Math.floor(total / 60), mm = total % 60;
       $("off-text").textContent = spans.length ? "Без світла " + spans.join(", ") + " · разом " + h + " год" + (mm ? " " + mm + " хв" : "") : "За графіком відключень немає";
+      // Статус не «графік діє» (екстрені відключення, «чекаємо на графік»): порожні слоти — це НЕ
+      // «світло весь день». Ховаємо сітку й вікна, кажемо прямо, що графіка немає.
+      var applies = !g.status || g.status === "ScheduleApplies";
+      $("schedule").classList.toggle("no-plan", !applies);
+      if (!applies) {
+        warn.hidden = false;
+        warn.textContent = g.status === "EmergencyShutdowns"
+          ? "У Києві екстрені відключення: графік YASNO для групи " + g.name + " зараз не діє. Світло можуть вимкнути будь-коли — тримайте павербанк зарядженим."
+          : "YASNO ще не опублікувало графік для групи " + g.name + ". Покажемо, щойно з'явиться: перевіряємо кожні 10 хвилин.";
+        $("off-text").textContent = "Чинного графіка немає";
+      }
       $("hours").setAttribute("aria-label", $("off-text").textContent);
       renderWindows(g, isTomorrow, f);
+      renderCal(g);
       if (bot) {   // кнопка відкриває бота й одразу підписує на вибрану чергу (/start g1_1)
         $("tg-top").hidden = false;
         $("tg-top-name").textContent = "@" + bot;
@@ -759,8 +906,54 @@
     '<span class="cal-lg"><span class="cal-c live" style="background:#E4F59A"></span>живий прогноз, збережений напередодні</span>';
 
   // Поки живих перевірених днів менше за місяць, календар — це історія, а живі дні лягають поверх.
-  var LIVE_MIN = 30;
+  // Опитування: ті, хто не довіряє графіку, просять «відсоток правильних відповідей».
+  // Тому під ризиком — ті самі цифри, що й у картках «Точності» (ACC заповнюють renderTrack/renderBacktest).
+  var ACC = null;
+  // Два питання замість одного відсотка (src/forecast/regime.py, A/B-тест 24.12.2026):
+  // модель добре бачить, чи ТРИВАТИМУТЬ відключення, і майже не бачить ПОЧАТКУ нової хвилі.
+  // Тому показуємо обидва, підсвічуємо те, що актуальне зараз, і кожному — його точність.
+  function rgTimes(r) {
+    if (r === null || r === undefined) return "";
+    if (r >= 1.5) return "у " + q(r) + " раза вище, ніж у звичайний тихий день";
+    if (r <= 0.67) return "нижче, ніж у звичайний тихий день";
+    return "приблизно як у звичайний тихий день";
+  }
+  function renderRegime(rg, f) {
+    var box = $("regime");
+    if (!rg || !rg.cont || !rg.new || !rg.cont.events || !rg.new.events) { box.hidden = true; return false; }
+    var pct = Math.round(f.probability * 100), c = rg.cont, n = rg.new, now = rg.now;
+    var pc = function (x) { return Math.round(x * 100) + "%"; };
+    $("question").textContent = now === "cont" ? "Чи триватимуть екстрені відключення завтра?" : "Чи почнуться завтра нові екстрені відключення?";
+    var tile = function (on, title, body) {
+      return '<div class="rg-t' + (on ? " is-on" : "") + '"><p class="rg-h">' + (on ? '<span class="rg-now">Зараз</span>' : "") + title + "</p>" + body + "</div>";
+    };
+    var contBody = now === "cont"
+      ? '<p class="rg-v"><b>≈' + pct + "%</b>, що триватимуть і завтра</p>" +
+        '<p class="rg-a">Це модель оцінює добре: на історії вона попередила про ' + c.caught + " з " + c.events + " таких днів" +
+        (c.false_alarms ? ", даремно — " + c.false_alarms + " " + plural(c.false_alarms, "раз", "рази", "разів") : "") + ". Зазвичай після дня з екстреними вони тривали в " + pc(c.base) + " випадків.</p>"
+      : '<p class="rg-a">Сьогодні екстрених не було. Коли вони вже йдуть, модель добре оцінює, чи триватимуть: ' + c.caught + " з " + c.events + " днів на історії.</p>";
+    var newBody = now === "new"
+      ? '<p class="rg-v"><b>≈' + pct + "%</b> — " + esc(rgTimes(rg.ratio)) + " (зазвичай " + pc(n.base) + ")</p>" +
+        '<p class="rg-a">Нові хвилі передбачити важко: їх запускають раптові удари. На історії модель попередила лише про ' + n.caught + " з " + n.events +
+        ". Тому дивіться на порівняння зі звичайним днем, а не лише на відсоток.</p>"
+      : '<p class="rg-a">Зараз відключення вже йдуть, тож питання — чи триватимуть. Початок нових хвиль модель бачить погано: ' + n.caught + " з " + n.events + " на історії.</p>";
+    box.innerHTML = tile(now === "cont", "Чи триватимуть відключення", contBody) + tile(now === "new", "Чи почнеться нова хвиля", newBody) +
+      '<p class="rg-f">Історія ' + esc(fmt(rg.period[0] + "T12:00:00Z", { month: "long", year: "numeric" })) + " – " + esc(fmt(rg.period[1] + "T12:00:00Z", { month: "long", year: "numeric" })) +
+      ', прогноз щодня «наосліп», лише з того, що було відомо напередодні. <a href="#accuracy">Як ми рахуємо</a></p>';
+    box.hidden = false;
+    return true;
+  }
+  function renderAccLine() {
+    var el = $("acc-line");
+    if (!$("regime").hidden) { el.hidden = true; return; }   // точність уже в блоці двох питань
+    if (!ACC || !ACC.ev) { el.hidden = true; return; }
+    el.innerHTML = "<b>Як ми вгадували.</b> Із " + ACC.ev + " " + plural(ACC.ev, "дня", "днів", "днів") + ", коли світло вимикали понад графік, про " +
+      ACC.hit + " попередили напередодні; даремних тривог — " + ACC.fa + ". За " + ACC.n + " " + plural(ACC.n, "день", "дні", "днів") +
+      (ACC.live ? "" : ", разом з перевіркою на історії") + '. <a href="#accuracy">Як ми рахуємо</a>';
+    el.hidden = false;
+  }
   function renderTrack(t) {
+    ACC = null;
     $("t-boxes").hidden = false;
     $("track-empty").hidden = true;
     var map = { low: LEVEL.low.bar, medium: LEVEL.medium.bar, high: LEVEL.high.bar };
@@ -779,6 +972,7 @@
       $("nerd").textContent = "Метрика — recall: частка днів з екстреними відключеннями, про які попередили напередодні (рівень «середній» або «високий»). Порівнюємо з інерцією «завтра як сьогодні». Порахуємо, щойно з'являться перевірені дні. Прогнози зберігаються до появи фактичних даних, тож підігнати результат заднім числом неможливо.";
       return;
     }
+    ACC = { ev: t.events, hit: t.caught, fa: t.false_alarms, n: t.checked, live: true };
     $("t-caught").textContent = t.events ? t.caught + " з " + t.events : "—";
     $("t-caught-sub").textContent = t.events ? "Із " + t.events + " " + plural(t.events, "дня", "днів", "днів") + ", коли світло вимикали понад графік, про " + t.caught + " ми попередили напередодні." : "Днів з екстреними відключеннями поки не було.";
     $("t-false").textContent = t.false_alarms + " " + plural(t.false_alarms, "день", "дні", "днів");
@@ -848,6 +1042,7 @@
     $("days-sum").textContent = "За ці " + Nw + ": світло вимикали понад графік " + ev.length + " " + plural(ev.length, "день", "дні", "днів") +
       ", " + who + " попередила напередодні про " + hit.length + "; даремних тривог — " + fa.length + ".";
     $("days-legend").innerHTML = '<span class="muted small">Колір — прогноз напередодні ввечері, крапка — що сталося насправді. Торкніться дня, щоб побачити подробиці.</span><span class="cal-legend">' + CAL_LEGEND + '</span>';
+    ACC = { ev: ev.length, hit: hit.length, fa: fa.length, n: N, live: nLive >= N };
     $("t-caught").textContent = hit.length + " з " + ev.length;
     $("t-caught-sub").textContent = "Днів з відключеннями понад графік за " + Nw + "." +
       (firsts.length ? " Перші дні серій: передбачено " + firstHit + " з " + firsts.length + " — удари стаються раптово." : "");
@@ -916,6 +1111,14 @@
     addEventListener("scroll", ask, { passive: true });
     addEventListener("resize", ask);
     addEventListener("hashchange", ask);
+    // Планшет: меню ширше за екран. Згасання по краю показує, що його можна гортати, а не що воно обрізане.
+    var pills = document.querySelector(".pills");
+    function edges() {
+      if (!pills) return;
+      pills.classList.toggle("fade-r", pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 2);
+      pills.classList.toggle("fade-l", pills.scrollLeft > 2);
+    }
+    if (pills) { pills.addEventListener("scroll", edges, { passive: true }); addEventListener("resize", edges); edges(); }
     mark();
   }
 
@@ -1014,7 +1217,7 @@
         if (!has) return out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графіка для неї зараз немає в даних YASNO.", "ok");
         sel.value = name;
         sel.onchange();
-        out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графік нижче вже для неї.", "ok");
+        out("За адресою " + addr + " — <b>черга " + esc(name) + "</b>. Графік вище вже для неї, і «Зараз» теж.", "ok");
       });
     }
 
@@ -1159,7 +1362,9 @@
     renderAlert(d);
     renderNext(d);
     renderForecast(d.forecast);
+    renderRegime(d.regime, d.forecast);
     renderWeek(d.week);
+    renderSched(d.sched);
     window.KPO_ON_GROUP = function (name) { renderNext(d); renderNow(); };
     renderNow();
     renderTomorrow(d);
@@ -1168,6 +1373,7 @@
     initLiveAlert(d.address_api);
     renderTrack(d.track);
     if (d.track.checked < LIVE_MIN && d.backtest && d.backtest.n) renderBacktest(d.backtest, d.track);
+    renderAccLine();
     renderWeather(d.weather);
     stamps();
   }

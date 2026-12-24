@@ -25,7 +25,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from src import config, db
 from src.collectors.common import FetchError, fetch
-from src.forecast import horizon, logreg, model
+from src.forecast import horizon, logreg, model, sched
 
 log = logging.getLogger(__name__)
 ISSUED_MARK = "hist"
@@ -154,8 +154,12 @@ def run(conn, keep_model: dict | None = None) -> dict:
         "days": days,
     }
     result["horizon"] = hres
+    # Прогноз графіків (src/forecast/sched.py): ті самі вечори, мороз і сезон — з hall
+    skeep: dict = {}
+    result["sched"] = sched.run(conn, hall, keep=skeep)
     if keep_model is not None:
         keep_model["horizon"] = hkeep
+        keep_model["sched"] = skeep
         keep_model["ab_inputs"] = (outcomes, hall)  # для A/B-тесту зовнішніх факторів
     if keep_model is not None and days:
         sts = sum(1 for y in days if y["start"])

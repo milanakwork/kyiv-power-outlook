@@ -93,7 +93,19 @@ def week_rows(days: list[dict]) -> str:
     return "".join(rows)
 
 
-def week_basis(w: dict) -> tuple[str, str]:
+LIVE_MIN = 30   # той самий поріг, що й LIVE_MIN у site/app.js
+
+
+def skill_text(checked: int) -> str:
+    """Brier skill на історії — інша метрика й інші дні, ніж recall у таблиці точності (живі дні).
+    Поки живих перевірених днів менше LIVE_MIN, цифр не показуємо."""
+    if checked < LIVE_MIN:
+        return f"Наскільки цьому вірити: оцінимо, коли буде {LIVE_MIN}+ перевірених днів (зараз — {checked})."
+    return ("Наскільки цьому вірити: метрика — recall, частка днів з екстреними відключеннями, про які попередили "
+            f"напередодні; рахуємо на {checked} перевірених днях, ті самі цифри — у таблиці вище.")
+
+
+def week_basis(w: dict, checked: int = 0) -> tuple[str, str]:
     """«На чому тримається прогноз»: ті самі два абзаци, що й renderWeek у app.js."""
     st = w.get("state") or {}
     days = lambda n: f"{n} {plural(n, 'день', 'дні', 'днів')}"
@@ -105,13 +117,7 @@ def week_basis(w: dict) -> tuple[str, str]:
                  + f"; за останній тиждень — {days(st['emergency_days_week'])} з екстреними{since}"
                  ". Ще модель дивиться, чи буде мороз, і зважає на пору року. Що далі в майбутнє, то ближче прогноз до звичайної "
                  "частоти: сьогоднішній стан дедалі менше каже про той день.")
-    sk = [(d["h"], _pc(d["skill"])) for d in w.get("days", []) if d.get("skill") is not None and d.get("h")]
-    near, far = [v for h, v in sk if h <= 2], [v for h, v in sk if h >= 3]
-    skill = ""
-    if near:
-        skill = ("Наскільки цьому вірити: на історії 2024–2026 років прогноз на 1–2 дні був точнішим за просту «звичайну частоту» на "
-                 + " і ".join(map(str, near)) + "%" + (f", на 3–7 днів — лише на {min(far)}–{max(far)}%" if far else "")
-                 + ". Тобто на найближчі дні прогноз корисний, на кінець тижня — орієнтир. Атаки модель не передбачає.")
+    skill = skill_text(checked) if w.get("days") else ""
     return state, skill
 
 
@@ -127,7 +133,7 @@ def tomorrow_cards(page: str, f: dict) -> str:
     elif p.get("outages") is False:
         text = "Відключень не планують"
     elif p.get("queues_max") is not None:
-        text = f"Графіки погодинних відключень, від {_q(p['queues_min'])} до {_q(p['queues_max'])} черг"
+        text = f"Світло вимикатимуть за графіком: одночасно від {_q(p['queues_min'])} до {_q(p['queues_max'])} черги"
     else:
         text = "Є повідомлення про завтра, але без кількості черг"
     return _fill(page, "tm-official-t", text)
@@ -150,11 +156,15 @@ def prerender(page: str, data: dict) -> str:
         page = _fill(page, "advice", "".join(f"<li>{html.escape(x.rstrip('.'))}</li>"      # кожне речення — окрема дія
                                              for x in re.split(r"\. +", f.get("advice") or "")))
         page = tomorrow_cards(page, f)
+    rg = data.get("regime") or {}
+    if rg.get("now") in ("cont", "new"):   # те саме питання, що й renderRegime у app.js
+        page = _fill(page, "question", "Чи триватимуть екстрені відключення завтра?" if rg["now"] == "cont"
+                     else "Чи почнуться завтра нові екстрені відключення?")
     w = data.get("week") or {}
     if w.get("days"):
         page = _unhide(page, "week")
         page = _fill(page, "wk-days", week_rows(w["days"]))
-        for el, text in zip(("wk-state", "wk-skill"), week_basis(w)):
+        for el, text in zip(("wk-state", "wk-skill"), week_basis(w, (data.get("track") or {}).get("checked") or 0)):
             page = _fill(page, el, text)
         if w.get("week"):
             lv = w["week"]["level"]

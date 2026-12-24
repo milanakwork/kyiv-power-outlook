@@ -51,6 +51,7 @@ def live(token: str, minutes: float, state_path: Path, clock=time.time, tg=None)
     fc = forecast()
     with db.connect() as conn:
         sched = bot.schedules(conn)
+        updated = bot.schedule_time(conn)
     groups = set(sched)
     stats = {"sent": 0, "replies": 0}
     end = clock() + minutes * 60
@@ -85,7 +86,7 @@ def live(token: str, minutes: float, state_path: Path, clock=time.time, tg=None)
                 deliver(chat, msg)
             stats["replies"] += 1
         if clock() - last_notify >= NOTIFY_EVERY:
-            for chat, msg in bot.notifications(st, datetime.now(timezone.utc), fc, sched):
+            for chat, msg in bot.notifications(st, datetime.now(timezone.utc), fc, sched, updated):
                 deliver(chat, msg)
             last_notify = clock()
         if ups or stats["sent"]:

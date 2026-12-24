@@ -64,7 +64,9 @@ def test_week_basis_is_not_an_empty_heading():
          "days": [{"h": 1, "skill": 0.4}, {"h": 2, "skill": 0.2}, {"h": 3, "skill": 0.1}, {"h": 7, "skill": 0.02}]}
     state, skill = week_basis(w)
     assert "2 дні з екстреними; останні були 5 днів тому" in state
-    assert "на 40 і 20%" in skill and "лише на 2–10%" in skill
+    # Brier skill з історії не показуємо поряд із recall живих днів: інша метрика, інші дні
+    assert "40" not in skill and "оцінимо, коли буде 30+ перевірених днів (зараз — 0)" in skill
+    assert "recall" in week_basis(w, 31)[1] and "31 перевірених" in week_basis(w, 31)[1]
     assert week_basis({}) == ("", "")
 
 

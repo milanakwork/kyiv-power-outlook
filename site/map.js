@@ -191,10 +191,57 @@
     });
   }
 
+  // Чому карта могла «зависнути» на «Завантажуємо карту…»: Promise.all чекав і Leaflet, і перелік
+  // місць без жодного обмеження в часі. На ледь живому зв'язку (а під час відключень він саме такий)
+  // запит не падає й не завершується — і напис висів назавжди. Тепер через 8 с показуємо простий
+  // список адрес із тих самих даних; якщо Leaflet усе ж довантажиться — карта з'явиться замість списку.
+  var MAP_WAIT_MS = 8000, data = null, mapReady = false, listShown = false;
+
+  function fallbackList() {
+    if (mapReady || listShown || !data) return;
+    listShown = true;
+    var list = (data.places || []).slice().sort(function (a, b) {
+      return (a.district || "").localeCompare(b.district || "", "uk") || (a.address || "").localeCompare(b.address || "", "uk");
+    });
+    var n = list.length, SHOW = 40;
+    var row = function (p) {
+      return '<li><b>' + esc(p.name) + '</b><span>' + esc([p.district ? p.district + " р-н" : "", p.address].filter(Boolean).join(", ")) + '</span>' +
+        '<span class="muted small">' + (p.allday ? "Цілодобово" : esc(p.hours || "За графіком")) + ' · <a href="' + route(p) + '" target="_blank" rel="noopener">маршрут</a></span></li>';
+    };
+    var box = document.createElement("div");
+    box.className = "map-list"; box.id = "map-list";
+    box.innerHTML = '<p class="map-list-h">Карта не завантажилась, тож ось список пунктів незламності.</p>' +
+      '<ul>' + list.slice(0, SHOW).map(row).join("") + '</ul>' +
+      (n > SHOW ? '<button type="button" class="btn-ghost" id="map-list-more">Показати всі ' + n + '</button>' : "");
+    $("map").hidden = true;
+    var tools = document.querySelector("#charge .map-tools"); if (tools) tools.hidden = true;   // фільтри — лише для карти
+    $("map").parentNode.insertBefore(box, $("map"));
+    $("map-count").textContent = n + " " + plural(n, "пункт незламності", "пункти незламності", "пунктів незламності") + " · список без карти";
+    var more = $("map-list-more");
+    if (more) more.onclick = function () { box.querySelector("ul").innerHTML = list.map(row).join(""); more.remove(); };
+  }
+
   function init() {
     loadCss("vendor/leaflet/leaflet.css");
-    Promise.all([loadScript("vendor/leaflet/leaflet.js"), loadPlaces()]).then(function (res) {
+    var started = Date.now(), placesP = loadPlaces();   // один запит на обидва шляхи
+    var timer = setTimeout(function () {
+      if (mapReady) return;
+      if (data) fallbackList();
+      else $("map-count").textContent = "Карта довго завантажується — покажемо список, щойно прийдуть адреси…";
+    }, MAP_WAIT_MS);
+    placesP.then(function (d) {
+      data = d;
+      if (!mapReady && Date.now() - started >= MAP_WAIT_MS) fallbackList();
+    }).catch(function (err) {
+      console.error(err);
+      clearTimeout(timer);
+      $("map-count").textContent = "Не вдалося завантажити пункти незламності. Перевірте зв'язок і оновіть сторінку.";
+    });
+    Promise.all([loadScript("vendor/leaflet/leaflet.js"), placesP]).then(function (res) {
       var d = res[1];
+      clearTimeout(timer);
+      mapReady = true;
+      if (listShown) { var l = $("map-list"); if (l) l.remove(); $("map").hidden = false; var tl = document.querySelector("#charge .map-tools"); if (tl) tl.hidden = false; }
       places = d.places || [];
       extra = (d.osm || []).map(function (r, i) {
         return { id: "o" + i, osm: true, lat: r[0], lon: r[1], name: r[2], type: r[3], kind: r[4], address: r[5], hours: r[6], allday: /24\/7/.test(r[6] || "") };
@@ -220,7 +267,10 @@
       render();
     }).catch(function (err) {
       console.error(err);
-      $("map-count").textContent = "Не вдалося завантажити карту.";
+      clearTimeout(timer);
+      // Leaflet не завантажився (часто миттєво, ще до адрес) — чекаємо адреси й показуємо список
+      placesP.then(function (d) { data = d; fallbackList(); },
+                   function () { $("map-count").textContent = "Не вдалося завантажити карту."; });
     });
   }
 

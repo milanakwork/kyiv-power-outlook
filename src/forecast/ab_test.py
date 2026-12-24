@@ -56,6 +56,42 @@ ABLATIONS = {
 KEYS = horizon.KEYS
 N_BOOT = 2000
 
+# ---------- Нові сигнали «система під навантаженням» (24.12.2026) ----------
+# Модель на сайті майже не бачить ПЕРШИХ днів нових хвиль екстрених (3 з 40 на історії): усі її
+# ознаки — про те, що вже сталося. Тут перевіряємо сигнали, що могли б передувати новій хвилі.
+# Усі — лише те, що відомо ввечері D0 (без підглядання в майбутнє):
+NEW = ["графіки сьогодні", "днів з графіками за тиждень", "план відключень на завтра оголошено",
+       "похолодання завтра, °"]
+
+
+def stress_features(conn, d0s) -> dict[str, list[float]]:
+    """{D0: [графіки сьогодні, днів з графіками за 7 днів, план на завтра, похолодання]}.
+    Графіки — тип дня «графіки» або «екстрені» з docs/day_types.csv (src/processing/day_types.py);
+    план на завтра — графіки на D0+1 оголосили до 20:00 D0 (plan_eve);
+    похолодання — наскільки нічна температура завтра нижча за середню трьох останніх ночей."""
+    from datetime import timedelta
+    kinds, plan = {}, {}
+    try:
+        for d, t, pe in conn.execute("SELECT date, type, plan_eve FROM day_types"):
+            kinds[d] = 1.0 if t in ("графіки", "екстрені") else 0.0
+            plan[d] = float(pe or 0)
+    except Exception:   # таблиці ще немає — ознаки нульові, тест не падає
+        pass
+    tmin = {}
+    for d, t in conn.execute("SELECT date, t_min FROM weather_daily w WHERE forecast_issued_at ="
+                             " (SELECT MAX(forecast_issued_at) FROM weather_daily x WHERE x.date = w.date)"):
+        if t is not None:
+            tmin[d] = t
+    out = {}
+    for iso in d0s:
+        d0 = date.fromisoformat(iso)
+        day = lambda i: (d0 + timedelta(days=i)).isoformat()
+        past = [tmin[day(-i)] for i in range(3) if day(-i) in tmin]
+        drop = max(0.0, sum(past) / len(past) - tmin[day(1)]) if past and day(1) in tmin else 0.0
+        out[iso] = [kinds.get(iso, 0.0), sum(kinds.get(day(-i), 0.0) for i in range(7)),
+                    plan.get(day(1), 0.0), min(drop, 12.0)]
+    return out
+
 
 def _auc(p, y):
     pos = [a for a, t in zip(p, y) if t]
@@ -102,6 +138,24 @@ def paired_bootstrap(d0s, pa, pb, y, n=N_BOOT, seed=7) -> dict:
             "significant": hi < 0 or lo > 0}
 
 
+def starts_of(outcomes: dict[str, int]):
+    """Перший день хвилі: екстрені того дня, а напередодні — точно без них."""
+    from datetime import timedelta
+    return lambda target: bool(outcomes.get(target)) and outcomes.get(
+        (date.fromisoformat(target) - timedelta(days=1)).isoformat()) == 0
+
+
+def start_metrics(pool, is_start) -> dict:
+    """Скільки перших днів хвиль модель попередила (поріг 25%) і скільки всього даремних тривог."""
+    st = [i for i, t in enumerate(pool["target"]) if is_start(t)]
+    caught = sum(1 for i in st if pool["p"][i] >= 0.25)
+    warned = sum(1 for p in pool["p"] if p >= 0.25)
+    ev_caught = sum(1 for p, y in zip(pool["p"], pool["y"]) if y and p >= 0.25)
+    return {"starts": len(st), "starts_caught": caught, "events": sum(pool["y"]), "caught": ev_caught,
+            "false_alarms": warned - ev_caught,
+            "start_p_mean": round(sum(pool["p"][i] for i in st) / len(st), 3) if st else None}
+
+
 def _preds(conn, outcomes, hall, idx):
     feats = {d: [v[i] for i in idx] for d, v in hall.items()}
     pr: dict = {}
@@ -111,11 +165,21 @@ def _preds(conn, outcomes, hall, idx):
 
 def _pool(pr):
     """Усі горизонти 1–7 разом (без «тижня»), з ключем (горизонт, дата)."""
-    out = {"key": [], "d0": [], "p": [], "clim": [], "y": []}
+    from datetime import timedelta
+    out = {"key": [], "d0": [], "p": [], "clim": [], "y": [], "target": []}
     for k in KEYS[:-1]:
         for d, p, c, t in zip(pr[k]["d0"], pr[k]["p"], pr[k]["clim"], pr[k]["y"]):
             out["key"].append((k, d)); out["d0"].append(d); out["p"].append(p); out["clim"].append(c); out["y"].append(t)
+            out["target"].append((date.fromisoformat(d) + timedelta(days=int(k))).isoformat())
     return out
+
+
+def _one(pr, k="1"):
+    """Лише горизонт k (за замовчуванням — завтра), у форматі _pool."""
+    from datetime import timedelta
+    x = pr[k]
+    return {"key": [(k, d) for d in x["d0"]], "d0": list(x["d0"]), "p": list(x["p"]), "clim": list(x["clim"]),
+            "y": list(x["y"]), "target": [(date.fromisoformat(d) + timedelta(days=int(k))).isoformat() for d in x["d0"]]}
 
 
 def _align(a, b):
@@ -123,7 +187,7 @@ def _align(a, b):
     kb = {k: i for i, k in enumerate(b["key"])}
     ia = [i for i, k in enumerate(a["key"]) if k in kb]
     ib = [kb[a["key"][i]] for i in ia]
-    pick = lambda s, ii: {f: [s[f][i] for i in ii] for f in ("d0", "p", "clim", "y")}
+    pick = lambda s, ii: {f: [s[f][i] for i in ii] for f in ("d0", "p", "clim", "y", "target") if f in s}
     return pick(a, ia), pick(b, ib)
 
 
@@ -146,7 +210,41 @@ def run(conn) -> dict:
         A2, X = _align(_pool(pr["A"]), _pool(pr[name]))
         res["ablation"][name] = {"metrics": metrics(X["p"], X["clim"], X["y"]),
                                  "test": paired_bootstrap(A2["d0"], A2["p"], X["p"], A2["y"])}
+    res["stress"] = stress_test(conn, outcomes, hall)
     return res
+
+
+def stress_test(conn, outcomes, hall) -> dict:
+    """Нові сигнали проти моделі, що вже на сайті (S = історія + мороз + сезон), — завтра й 1–7 днів.
+    Окремо — перші дні хвиль: саме їх модель на сайті майже не бачить."""
+    sf = stress_features(conn, list(hall))
+    h2 = {d: v + sf[d] for d, v in hall.items()}
+    n0 = len(horizon.ALL_FEATURES)
+    NX = {name: n0 + i for i, name in enumerate(NEW)}
+    S = BASE + [horizon.FROST] + horizon.SEASON
+    variants = {
+        "S (на сайті)": S,
+        "S + графіки сьогодні й за тиждень": S + [NX["графіки сьогодні"], NX["днів з графіками за тиждень"]],
+        "S + план на завтра": S + [NX["план відключень на завтра оголошено"]],
+        "S + похолодання": S + [NX["похолодання завтра, °"]],
+        "S + новини про удари": S + [EXT["новини: удар по енергетиці Києва/Київщини за 48 год"],
+                                     EXT["новини: удари по енергетиці України за добу (log)"]],
+        "S + усі нові": S + list(NX.values()),
+        "S + усі нові + новини": S + list(NX.values()) + [EXT["новини: удар по енергетиці Києва/Київщини за 48 год"],
+                                                          EXT["новини: удари по енергетиці України за добу (log)"]],
+    }
+    is_start = starts_of(outcomes)
+    pr = {name: _preds(conn, outcomes, h2, idx) for name, idx in variants.items()}
+    out = {"features": NEW, "variants": {}}
+    base = "S (на сайті)"
+    for name in variants:
+        r = {}
+        for scope, get in (("завтра", _one), ("1–7 днів", _pool)):
+            Sb, X = _align(get(pr[base]), get(pr[name]))
+            r[scope] = {"metrics": metrics(X["p"], X["clim"], X["y"]), "starts": start_metrics(X, is_start),
+                        "test": None if name == base else paired_bootstrap(Sb["d0"], Sb["p"], X["p"], Sb["y"])}
+        out["variants"][name] = r
+    return out
 
 
 def _f(x, nd=3):
@@ -188,6 +286,23 @@ def report(r: dict) -> str:
         L.append(f"| {name} | {_f(m['brier'], 4)} | {_f(m['bss'])} | {_f(m['auc'])} | {_f(t['delta'], 5)} "
                  f"[{_f(t['ci95'][0], 5)}; {_f(t['ci95'][1], 5)}] | {round(t['p_b_better'] * 100)}% | "
                  f"{'так' if t['significant'] else 'ні'} |")
+    st = r.get("stress")
+    if st:
+        L += ["", "## Нові сигнали проти моделі на сайті (24.12.2026)", "",
+              "S — модель, що зараз на сайті: історія відключень + мороз + сезон. Нові ознаки: " + ", ".join(st["features"]) + ".",
+              "«Перші дні» — день з екстреними, коли напередодні їх точно не було: головне, чого модель на сайті не бачить.",
+              "Поріг попередження — 25% («середній» ризик).", ""]
+        for scope in ("завтра", "1–7 днів"):
+            L += [f"### {scope.capitalize()}", "",
+                  "| варіант | Brier | AUC | попередили про дні з екстреними | **перші дні хвиль** | серед. ймовірність у перший день | даремні тривоги | ΔBrier проти S [95%] | значуща |",
+                  "|---|---|---|---|---|---|---|---|---|"]
+            for name, x in st["variants"].items():
+                m, s_, t = x[scope]["metrics"], x[scope]["starts"], x[scope]["test"]
+                L.append(f"| {name} | {_f(m['brier'], 4)} | {_f(m['auc'])} | {s_['caught']} з {s_['events']} | "
+                         f"**{s_['starts_caught']} з {s_['starts']}** | {_f(s_['start_p_mean'])} | {s_['false_alarms']} | "
+                         + (f"{_f(t['delta'], 5)} [{_f(t['ci95'][0], 5)}; {_f(t['ci95'][1], 5)}] | {'так' if t['significant'] else 'ні'} |"
+                            if t else "— | — |"))
+            L.append("")
     return "\n".join(L) + "\n"
 
 

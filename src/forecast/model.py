@@ -23,7 +23,7 @@ from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
 LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
-H1_VERSION = "horizon-h1-v5"  # модель на 1 день із тижневого прогнозу: історія + мороз (за A/B-тестом)
+H1_VERSION = "horizon-h1-v6"  # модель на 1 день із тижневого прогнозу: історія + мороз; v6 — навчена й на 2022–2023
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)

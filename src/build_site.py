@@ -16,11 +16,12 @@ import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from src import config, db
+from src import calendar_feed, config, db
 from src.collectors.common import iso, utc_now
 from src.collectors import osm_places
 from src.collectors import places as places_mod
-from src.forecast import backtest, horizon, model, trend
+from src.forecast import backtest, horizon, model, regime, trend
+from src.forecast import sched as sched_fc
 from src.processing import news as news_mod
 from src.prerender import prerender
 
@@ -31,6 +32,51 @@ SITE_SRC = config.ROOT / "site"
 def group_key(name: str) -> tuple[int, int]:
     a, _, b = name.partition(".")
     return int(a), int(b or 0)
+
+
+def _day_versions(payload: dict) -> dict:
+    """{група: {дата: кортеж відключень}} — лише дні з чинним графіком."""
+    out: dict = {}
+    for name, g in payload.items():
+        if not isinstance(g, dict):
+            continue
+        for d in (g.get("today") or {}, g.get("tomorrow") or {}):
+            if d.get("date") and d.get("status") == trend.APPLIES:
+                out.setdefault(name, {})[d["date"][:10]] = tuple(
+                    (s["start"], s["end"]) for s in d.get("slots") or [] if s.get("type") == "Definite")
+    return out
+
+
+def group_changes(conn, until: str | None = None, hours: int = 48) -> dict:
+    """Скільки разів YASNO змінювало графік кожної групи на кожну дату після першої публікації.
+
+    Опитування: довіра до графіка — 2,9 з 5, бо його змінюють. Загальний лічильник у «Чому так»
+    рахує будь-які зміни файла YASNO (зокрема появу графіка на завтра), а тут — лише зміни
+    відключень конкретної групи на конкретний день. Перша поява дня — не зміна.
+    {група: {дата: n}}; знімки за останні `hours` год до `until` (за замовчуванням — останній)."""
+    last = until or (conn.execute("SELECT MAX(ts_fetched) FROM schedule_snapshots").fetchone()[0])
+    if not last:
+        return {}
+    since = (datetime.fromisoformat(last.replace("Z", "+00:00")) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = conn.execute("SELECT raw_path FROM schedule_snapshots WHERE changed = 1 AND ts_fetched >= ? AND ts_fetched <= ?"
+                        " ORDER BY ts_fetched", (since, last)).fetchall()
+    seen: dict = {}
+    out: dict = {}
+    for (raw,) in rows:
+        path = config.DATA_DIR / raw
+        if not path.exists():
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        for name, days in _day_versions(payload).items():
+            for date, ver in days.items():
+                prev = seen.setdefault(name, {}).get(date)
+                if prev is not None and prev != ver:
+                    out.setdefault(name, {})[date] = out.get(name, {}).get(date, 0) + 1
+                seen[name][date] = ver
+    return out
 
 
 def schedules(conn) -> dict:
@@ -47,6 +93,7 @@ def schedules(conn) -> dict:
         return {"groups": [], "fetched_at": row["ts_fetched"]}
     payload = json.loads(path.read_text(encoding="utf-8"))
     groups = []
+    changes = group_changes(conn)
     for name in sorted((k for k in payload if isinstance(payload[k], dict)), key=group_key):
         g = payload[name]
         tomorrow = g.get("tomorrow") or {}
@@ -63,6 +110,8 @@ def schedules(conn) -> dict:
             # День без чинного графіка сюди не потрапляє: «немає графіка» ≠ «немає відключень».
             "days": {d["date"][:10]: [[s["start"], s["end"]] for s in d.get("slots") or [] if s.get("type") == "Definite"]
                      for d in (today, tomorrow) if d.get("date") and d.get("status") == trend.APPLIES},
+            # Скільки разів графік цієї групи на дату змінювали після публікації — для «Зараз».
+            "changes": changes.get(name, {}),
         })
     return {"groups": groups, "fetched_at": row["ts_fetched"]}
 
@@ -108,6 +157,7 @@ def build(out: Path, save: bool) -> dict:
             # Завтра — той самий головний прогноз, що й угорі сторінки (одне число на день)
             week["days"][0].update({"p": fc["probability"], "interval": fc.get("interval"), "level": fc["level"],
                                     "main": True})
+        sched_w = sched_fc.outlook(conn, now, trained.get("sched") or {}, bt.get("sched"))
         if save:
             model.save_forecast(conn, fc, now)
         last_ok = conn.execute("SELECT MAX(ts_fetched) FROM fetch_log WHERE ok = 1").fetchone()[0]
@@ -121,7 +171,11 @@ def build(out: Path, save: bool) -> dict:
             "schedule": schedules(conn),
             "track": model.track_record(conn, today),
             "backtest": bt,
+            # «чи триватимуть» чи «чи почнеться нова хвиля» — і точність кожного (src/forecast/regime.py)
+            "regime": regime.build(bt.get("days") or [], fc),
             "week": week,
+            # чи будуть графіки відключень (src/forecast/sched.py)
+            "sched": sched_w,
             # «стане краще чи гірше» — для сповіщень у дзвіночку
             "trend": trend.build(conn, now, fc),
             "news": news_mod.latest(conn, now),
@@ -161,6 +215,11 @@ def build(out: Path, save: bool) -> dict:
                              for p in extra]},
                     ensure_ascii=False, separators=(",", ":"))
     (out / "places.json").write_text(pl, encoding="utf-8")
+    # Графік кожної групи як календар: підписка в Google чи Apple Календарі (src/calendar_feed.py)
+    (out / "cal").mkdir(exist_ok=True)
+    for g in data["schedule"]["groups"]:
+        (out / "cal" / f"{calendar_feed.slug(g['name'])}.ics").write_bytes(
+            calendar_feed.ics(g["name"], g["days"], now).encode("utf-8"))
     (out / "places.js").write_text(f"window.KPO_PLACES = {pl};\n", encoding="utf-8")
     log.info("сайт: %s, прогноз %s %.0f%% на %s", out, fc["level"], fc["probability"] * 100,
              fc["target_date"])
