@@ -103,7 +103,11 @@ def check(base: str, now: datetime | None = None, max_age_min: int = MAX_AGE_MIN
 
     s = d.get("schedule") or {}
     need(bool(s.get("groups")), "немає графіків груп")
-    need(any(g.get("days") for g in s.get("groups") or []), "немає графіків за датами — блок «Зараз» порожній")
+    groups = s.get("groups") or []
+    # Під час екстрених YASNO не публікує графік (статус EmergencyShutdowns / WaitingForSchedule):
+    # тоді днів і нема, а «Зараз» чесно пише «графік не діє». Помилка — лише коли графік мав би бути.
+    no_plan = bool(groups) and all(g.get("status") and g["status"] != "ScheduleApplies" for g in groups)
+    need(no_plan or any(g.get("days") for g in groups), "немає графіків за датами — блок «Зараз» порожній")
     need(b"icon-512.png" in _get(base, "manifest.webmanifest"), "manifest.webmanifest битий — не встановити на екран")
     need(b"fetch" in _get(base, "sw.js"), "sw.js битий — немає роботи без інтернету")
     bt = d.get("backtest") or {}
