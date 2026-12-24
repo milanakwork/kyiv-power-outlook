@@ -23,7 +23,7 @@ from src import config
 
 KYIV = ZoneInfo(config.TIMEZONE)
 LOGREG_VERSION = "logreg-v1"  # навчена логістична регресія (src/forecast/logreg.py)
-H1_VERSION = "horizon-h1-v6"  # модель на 1 день із тижневого прогнозу: історія + мороз; v6 — навчена й на 2022–2023
+H1_VERSION = "horizon-h1-v7"  # модель на 1 день із тижневого прогнозу: історія + мороз; v6 — + 2022–2023; v7 — + днів поспіль
 MODEL_VERSION = "heuristic-v1"  # v1: + офіційні джерела (Укренерго, КМДА)
 DAYS_NEEDED = 56  # з оцінки проєкту: стільки днів, щоб порівняти модель з інерцією
 EMERGENCY_MARKERS = ("emergency",)
@@ -362,7 +362,7 @@ def make_forecast(conn: sqlite3.Connection, now: datetime, trained: dict | None 
         version = H1_VERSION
         contrib = [w * (xi - mu) / sd for w, xi, mu, sd in zip(hm.w, x, hm.mu, hm.sd)]
         parts = {k: 0.0 for k in ("alerts", "weather", "schedule", "emergency", "official", "damage", "season")}
-        kinds = {0: "emergency", 1: "emergency", 2: "emergency", horizon.FROST: "weather",
+        kinds = {0: "emergency", 1: "emergency", 2: "emergency", horizon.STREAK: "emergency", horizon.FROST: "weather",
                  **{i: "season" for i in horizon.SEASON}}
         for i, c in zip(idx, contrib):
             parts[kinds[i]] += c

@@ -60,7 +60,19 @@ ALL_FEATURES = FEATURES + ["тривоги за тиждень, год/добу"
                            "черги Укренерго на завтра", "атака на Київ за добу",
                            "новини: удар по енергетиці Києва/Київщини за 48 год",
                            "новини: удари по енергетиці України за добу (log)",
-                           "сезон (косинус дня року)", "сезон (синус дня року)"]
+                           "сезон (косинус дня року)", "сезон (синус дня року)",
+                           "екстрені днів поспіль (log)"]
+
+
+def streak(today: bool, outcomes: dict[str, int], d0: date) -> int:
+    """Скільки днів поспіль, до D0 включно, тривають екстрені. Сьогодні — з того самого сигналу,
+    що й «екстрені сьогодні» (наживо мітки дня ще може не бути); минулі дні — з outcomes."""
+    if not today:
+        return 0
+    k = 1
+    while outcomes.get((d0 - timedelta(days=k)).isoformat()) == 1:
+        k += 1
+    return k
 
 
 def season(d: date) -> list[float]:
@@ -73,8 +85,9 @@ def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -
     from src.processing import live_alerts, news
     week, since = _hist(outcomes, d0)
     alerts_week = live_alerts.summary(conn, now, hours=168)[1] / 60 / 7
+    today = bool(sig.emergency_today or sig.kyiv_emergency_announced)
     return [
-        1.0 if (sig.emergency_today or sig.kyiv_emergency_announced) else 0.0,
+        1.0 if today else 0.0,
         week, since,
         min(alerts_week, 8.0),
         min(sig.alerts_minutes / 60, 8.0),
@@ -84,19 +97,23 @@ def features_all(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -
         1.0 if sig.kyiv_damage else 0.0,
         *news.features(conn, now),
         *season(d0 + timedelta(days=1)),  # для всіх горизонтів — завтрашній день: так перевірено в бектесті
+        math.log1p(streak(today, outcomes, d0)),
     ]
 
 
 # Модель на сайті (рішення за A/B-тестом, docs/ab_test.md): денні горизонти — історія
 # + мороз завтра (значуще краще на 2–7 днів); «тиждень загалом» — лише історія
 # (мороз там нічого не дав). Сезон — в усіх горизонтах.
+# З 24.12.2026 денні горизонти бачать і «днів поспіль» (log): на 2022–2026 прогноз на завтра значуще
+# точніший (Brier 0,0587 проти 0,0596), у хвилях від 5 днів — 81% проти факту 81% (було 72%).
 FROST = 6
-SEASON = [len(ALL_FEATURES) - 2, len(ALL_FEATURES) - 1]
+SEASON = [ALL_FEATURES.index("сезон (косинус дня року)"), ALL_FEATURES.index("сезон (синус дня року)")]
+STREAK = ALL_FEATURES.index("екстрені днів поспіль (log)")
 
 
 def model_idx(key: str) -> list[int]:
     base = list(range(len(FEATURES)))
-    return base + SEASON if key == "any7" else base + [FROST] + SEASON
+    return base + SEASON if key == "any7" else base + [FROST] + SEASON + [STREAK]
 
 
 def features(conn, sig, outcomes: dict[str, int], d0: date, now: datetime) -> list[float]:

@@ -90,8 +90,9 @@
       var wd = fmt(d.date + "T12:00:00Z", { weekday: "long" }), dm = fmt(d.date + "T12:00:00Z", { day: "numeric", month: "long" });
       var t = d.t_min !== null && d.t_min !== undefined ? "Вночі " + temp(d.t_min) + ". " : "";
       var s = scBy[d.date], sp = s ? Math.min(99, Math.max(1, Math.round(s.p * 100))) : null;
-      var tip = (d.interval ? "Можливі межі: від " + pc(lo) + " до " + pc(hi) + "%. " : "") + t + TIP[d.level] + "." +
-        (s ? " Графіки цього дня: ≈" + sp + "%." : "");
+      // Підказка дня: два різні шанси — назвати кожен прямо, щоб не плутали 29% і 83%
+      var tip = "Шанс відключень понад графік: ≈" + pc(d.p) + "%" + (d.interval ? " (можливо від " + pc(lo) + " до " + pc(hi) + "%)" : "") + ". " +
+        (s ? "Шанс, що світло взагалі вимикатимуть (за графіком або екстрено): ≈" + sp + "%. " : "") + t + TIP[d.level] + ".";
       return '<li class="wk-row' + (d.main ? " main" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
         '<div class="wk-day"><span class="strong">' + (d.main ? "Завтра" : esc(wd)) + '</span><span class="muted small">' + esc(dm) + "</span></div>" +
         '<div class="wk-scale" role="img" aria-label="' + esc(L.label + " ризик, близько " + pc(d.p) + "%" + (d.interval ? ", можливо від " + pc(lo) + " до " + pc(hi) + "%" : "")) + '">' +
@@ -99,7 +100,7 @@
         '<span class="wk-range" style="left:' + pc(lo) + "%;width:" + Math.max(1, pc(hi) - pc(lo)) + '%"></span>' +
         '<span class="wk-mark" style="left:' + pc(d.p) + '%"></span></div>' +
         '<div class="wk-pct"><span class="num">' + pc(d.p) + '%</span><span class="wk-lv" style="color:' + L.text + '">' + L.lower + "</span></div>" +
-        (hasSc ? '<div class="wk-sc' + (s && s.p < 0.2 ? " low" : "") + '" aria-label="' + (s ? "графіки близько " + sp + "%" : "") + '">' +
+        (hasSc ? '<div class="wk-sc' + (s && s.p < 0.2 ? " low" : "") + '" aria-label="' + (s ? "світло взагалі вимикатимуть, шанс близько " + sp + "%" : "") + '">' +
           (s ? '<span class="num">' + sp + '%</span><span class="sc-bar"><i style="width:' + sp + '%"></i></span>' : "") + "</div>" : "") +
         "</li>";
     }).join("");
@@ -141,18 +142,18 @@
     var all = s.days.every(function (d) { return d.p >= 0.8; }), none = s.days.every(function (d) { return d.p < 0.2; });
     var range = lo === hi ? "≈" + lo + "%" : lo + "–" + hi + "%";
     var head, note;
-    if (all) { head = "найімовірніше, діятимуть увесь тиждень"; note = range + " щодня"; }
-    else if (none) { head = "цього тижня, найімовірніше, не буде"; note = range + " щодня"; }
+    if (all) { head = "найімовірніше, так — увесь тиждень"; note = range + " щодня"; }
+    else if (none) { head = "цього тижня, найімовірніше, ні"; note = range + " щодня"; }
     else {
-      head = { sure: "завтра майже напевно", likely: "завтра ймовірні", maybe: "завтра можливі",
-               unlikely: "завтра, найімовірніше, не буде" }[t.level];
+      head = { sure: "завтра майже напевно", likely: "завтра ймовірно", maybe: "завтра можливо",
+               unlikely: "завтра, найімовірніше, ні" }[t.level];
       note = "≈" + pc(t.p) + "%" + (s.week ? ", хоча б один день тижня ≈" + pc(s.week.p) + "%" : "");
     }
     if (pl.known) note = "на завтра вже оголосили" + (pl.hours >= 23.9 ? " на всю добу" : "") +
       (pl.link ? ' (<a href="' + esc(pl.link) + '" rel="noopener" target="_blank">допис</a>)' : "") + " · " + note;
-    $("sc-sum").innerHTML = "<b>Графіки:</b> " + esc(head) + ' <span class="muted">· ' + note + "</span>";
+    $("sc-sum").innerHTML = "<b>Чи вимикатимуть світло взагалі</b> (за графіком або екстрено): " + esc(head) + ' <span class="muted">· ' + note + "</span>";
     if (t.brier && t.brier_inertia) {
-      $("sc-info").dataset.tip = "Чи вимикатимуть у Києві світло за графіками (або екстрено) хоча б частину доби. Це прогноз для міста, а не години вашої групи: їх показує блок «Ваш графік». " +
+      $("sc-info").dataset.tip = "Чи вимикатимуть у Києві світло взагалі — за графіком або екстрено — хоча б частину доби. Це прогноз для міста, а не години вашої групи: їх показує блок «Ваш графік». " +
         "Модель дивиться, чи були графіки останні дні, чи оголосили план на завтра, на мороз і пору року. На 2024–2026 роках прогноз на завтра помилявся менше, ніж правило «завтра як сьогодні» (похибка " +
         String(t.brier).replace(".", ",") + " проти " + String(t.brier_inertia).replace(".", ",") + ").";
     }

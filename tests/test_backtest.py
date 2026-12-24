@@ -120,8 +120,17 @@ def test_weekly_alerts_are_not_in_the_model():
     names = [horizon.ALL_FEATURES[i] for i in horizon.model_idx("1")]
     assert names == ["екстрені сьогодні", "днів з екстреними за тиждень",
                      "днів від останніх екстрених (log)", "мороз завтра, °",
-                     "сезон (косинус дня року)", "сезон (синус дня року)"]
+                     "сезон (косинус дня року)", "сезон (синус дня року)", "екстрені днів поспіль (log)"]
     assert not any("тривоги" in horizon.ALL_FEATURES[i] for i in horizon.model_idx("any7"))
+    assert horizon.STREAK not in horizon.model_idx("any7")   # для «тижня загалом» не перевіряли
+
+
+def test_streak_counts_days_in_a_row():
+    from datetime import date
+    o = {"2026-12-20": 0, "2026-12-21": 1, "2026-12-22": 1, "2026-12-23": 1}
+    assert horizon.streak(True, o, date(2026, 12, 24)) == 4     # сьогодні + 3 дні поспіль
+    assert horizon.streak(True, o, date(2026, 12, 21)) == 1     # учора без екстрених
+    assert horizon.streak(False, o, date(2026, 12, 24)) == 0    # сьогодні тихо — серії немає
 
 
 def test_backtest_does_not_see_future_schedule_changes(tmp_path):
