@@ -6,15 +6,15 @@
 <title>Kyiv Power Outlook — чи втримається графік відключень завтра</title>
 <meta name="description" content="Неофіційний прогноз ризику екстрених відключень світла в Києві на завтра. Відкриті дані: YASNO, тривоги, погода.">
 <!-- ?v=… — нова адреса, щоб браузери не тримали стару (синю) іконку з кешу -->
-<link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
-<link rel="icon" href="favicon-32.png?v=3" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png?v=4" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <meta name="theme-color" content="#16181D">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Світло Київ">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Kanit:ital,wght@1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="preload" href="style.css" as="style">
 <style>
   /* Заставка вбудована в сторінку: малюється з перших байтів HTML, ще до стилів,
@@ -26,7 +26,7 @@
   .intro-mark, .intro-word, .intro-bar { position: relative; will-change: transform, opacity; }
   .intro-mark svg { display: block; width: 120px; height: 120px; }
   .intro-dot { transform-box: fill-box; transform-origin: center; }
-  .intro-word { margin: 0; font: 700 22px/1 Unbounded, system-ui, sans-serif; letter-spacing: -0.03em; color: #16181D; }
+  .intro-word { margin: 0; font: italic 700 24px/1 Kanit, system-ui, sans-serif; letter-spacing: -0.01em; color: #16181D; }
   .intro-word .o { box-shadow: inset 0 -0.32em 0 #D4F34A; }
   /* «заряд»: тонка смужка під назвою наповнюється, поки вантажаться дані */
   .intro-bar { width: 120px; height: 4px; border-radius: 2px; background: rgba(22, 24, 29, .08); overflow: hidden; }
@@ -41,7 +41,7 @@
 <body>
 <div id="intro" class="intro" aria-hidden="true">
   <div class="intro-bg"></div>
-  <div class="intro-mark" id="intro-mark"><svg width="120" height="120" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#16181D"/><polygon points="25,24 39,24 39,49 52,36 46.5,36 54,24 76,24 64,38.5 71.5,38.5 51.5,54 73.5,76 55,76 39,60 39,76 25,76" fill="#fff"/><circle class="intro-dot" cx="75" cy="75" r="6.2" fill="#D4F34A" stroke="#16181D" stroke-width="2.4"/></svg></div>
+  <div class="intro-mark" id="intro-mark"><svg width="120" height="120" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#16181D"/><polygon points="32.65,21.11 49.37,21.11 31.48,78.71 14.76,78.71" fill="#fff"/><polygon points="56.35,21.11 84.79,21.11 68.43,37.39 78.89,35.60 58.14,50.98 72.45,78.71 56.35,78.71 41.77,52.42 57.07,37.21 46.87,38.28" fill="#fff"/><circle class="intro-dot" cx="74.06" cy="78.00" r="4.11" fill="#D4F34A" stroke="#16181D" stroke-width="1.61"/></svg></div>
   <p class="intro-word">Kyiv Power <span class="o">O</span>utlook</p>
   <span class="intro-bar"><span></span></span>
 </div>
@@ -125,7 +125,7 @@
 
 <header class="top">
   <a href="#forecast" class="brand">
-    <svg role="img" aria-label="Kyiv Power Outlook" width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#16181D"/><polygon points="25,24 39,24 39,49 52,36 46.5,36 54,24 76,24 64,38.5 71.5,38.5 51.5,54 73.5,76 55,76 39,60 39,76 25,76" fill="#fff"/><circle cx="75" cy="75" r="6.2" fill="#D4F34A" stroke="#16181D" stroke-width="2.4"/></svg>
+    <svg role="img" aria-label="Kyiv Power Outlook" width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#16181D"/><polygon points="32.65,21.11 49.37,21.11 31.48,78.71 14.76,78.71" fill="#fff"/><polygon points="56.35,21.11 84.79,21.11 68.43,37.39 78.89,35.60 58.14,50.98 72.45,78.71 56.35,78.71 41.77,52.42 57.07,37.21 46.87,38.28" fill="#fff"/><circle cx="74.06" cy="78.00" r="4.11" fill="#D4F34A" stroke="#16181D" stroke-width="1.61"/></svg>
     <span class="wordmark" aria-hidden="true">Kyiv Power <span class="o">O</span><span class="rest">utlook</span></span>
   </a>
   <div class="status">
