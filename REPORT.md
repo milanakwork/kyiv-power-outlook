@@ -1,6 +1,6 @@
 # Що зібрано
 
-Оновлено 2026-12-25 16:32 (Київ). Збір з 2026-12-15 13:45, день 11 із 56.
+Оновлено 2026-12-25 16:42 (Київ). Збір з 2026-12-15 13:45, день 11 із 56.
 
 ## ⚠ Нові значення в YASNO
 
@@ -11,8 +11,8 @@
 ## Підсумок
 
 - Пропущені години: **2 із 243** (0.8%). Ціль < 5%: ✓ виконано.
-- Останній вдалий запит YASNO: 2026-12-25 16:32
-- Помилок усього: 24.
+- Останній вдалий запит YASNO: 2026-12-25 16:42
+- Помилок усього: 25.
 - Тривоги: ще не збираються (немає ALERTS_TOKEN).
 - Бачені значення: `Definite`, `NotPlanned`, `EmergencyShutdowns`, `ScheduleApplies`, `WaitingForSchedule`.
 
@@ -20,7 +20,7 @@
 
 | Дата | YASNO ✓ | YASNO ✗ | Змін графіка | Погода | Тривоги | Пропущені години |
 |---|---:|---:|---:|---:|---:|---|
-| 2026-12-25 | 100 | 0 | 1 | 5 | 0 | — |
+| 2026-12-25 | 101 | 0 | 1 | 6 | 0 | — |
 | 2026-12-24 | 146 | 0 | 1 | 8 | 0 | — |
 | 2026-12-23 | 146 | 0 | 1 | 8 | 0 | — |
 | 2026-12-22 | 144 | 0 | 3 | 8 | 0 | — |
@@ -34,6 +34,7 @@
 
 ## Останні помилки
 
+- 2026-12-25 16:42 · places · — · підозріло мало пунктів: 4
 - 2026-12-25 16:32 · places · — · підозріло мало пунктів: 4
 - 2026-12-22 21:20 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
 - 2026-12-21 21:07 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
@@ -43,6 +44,5 @@
 - 2026-12-17 20:41 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
 - 2026-12-17 20:31 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
 - 2026-12-17 20:21 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
-- 2026-12-17 20:11 · osm_places · — · https://overpass.kumi.systems/api/interpreter: Expecting value: line 1 column 1 (char 0)
 
 Години за Europe/Kyiv. Пропущена година: жодного вдалого запиту до YASNO.
