@@ -57,18 +57,59 @@
     $("level").textContent = L.label;
     $("level").style.color = L.text;
     $("hint").textContent = f.hint;
-    $("advice-card").dataset.level = f.level;
-    $("advice").innerHTML = (f.advice || "").split(/\. +/).map(function (x) { return "<li>" + esc(x.replace(/\.$/, "")) + "</li>"; }).join("");  // кожне речення — окрема дія
     $("reasons").innerHTML = f.reasons.map(function (r) {
       return '<button type="button" class="reason ' + esc(r.kind) + '" data-tip="' + esc(r.detail) + '"' + (r.link ? ' data-tip-href="' + esc(r.link) + '"' : "") + '><span class="ic">' + (ICONS[r.kind] || "") + "</span><span>" + esc(r.title) + "</span></button>";
     }).join("");
   }
 
+  // «Що робити сьогодні»: поради з site/tips.json (вбудовані в сторінку під час збирання), до 3 на стан.
+  // Лише відображення: рівень бере готовий з прогнозу. Перевірити стан вручну: ?tips=low|medium|high|special
+  var TIPS;
+  function tipsData() {
+    if (TIPS === undefined) { try { TIPS = JSON.parse($("tips-data").textContent); } catch (e) { TIPS = null; } }
+    return TIPS;
+  }
+  function kyivHour() {
+    return +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Kyiv", hour: "numeric", hourCycle: "h23" }).format(new Date());
+  }
+  function tipsState(d) {
+    var force = (location.search.match(/[?&]tips=(low|medium|high|special)\b/) || [])[1];
+    if (force) return force;
+    var f = d.forecast || {}, off = f.official || {}, sig = f.signals || {}, T = tipsData() || {};
+    var deadline = typeof T.plan_deadline_hour === "number" ? T.plan_deadline_hour : 21;   // година — у site/tips.json
+    // екстрені відключення в Києві сьогодні: та сама ознака, що й попередження в блоці «Зараз»
+    if (off.emergency || sig.emergency_today || sig.kyiv_emergency_announced) return "special";
+    if (!off.plan && kyivHour() >= deadline) return "special";     // план на завтра «Ще не оголосили», а вже пізно
+    return f.level;   // тижневе «ймовірні» картку не перемикає — воно окремим рядком під порадами
+  }
+  function tipLi(t) {
+    var text = esc(t.text);
+    if (t.link_text && t.href) text = text.replace(esc(t.link_text), '<a href="' + esc(t.href) + '">' + esc(t.link_text) + "</a>");
+    return "<li><b>" + esc(t.title) + "</b> <span>" + text + "</span></li>";
+  }
+  function renderTips(d) {
+    var T = tipsData(), st = tipsState(d), card = $("advice-card");
+    if (!T || !card || !st) return;
+    var sp = st === "special", list = sp ? T.special.tips : T[st];
+    card.dataset.level = st;
+    $("advice-h").textContent = T.heading || "Що робити сьогодні";
+    $("advice-note").textContent = sp ? T.special.note : "";
+    $("advice-note").hidden = !sp;
+    $("advice").innerHTML = (list || []).slice(0, 3).map(tipLi).join("");
+    var wk = d.week && d.week.week, wkHigh = /[?&]tips_week\b/.test(location.search) || !!(wk && wk.level === "high");
+    var wn = T.week_note || "", i = wn.indexOf("«Тиждень наперед»");
+    $("advice-week").innerHTML = i < 0 ? esc(wn) : esc(wn.slice(0, i)) + '<a href="#week">«Тиждень наперед»</a>' + esc(wn.slice(i + 17));
+    $("advice-week").hidden = !(wkHigh && wn);
+  }
+
   function q(x) { return String(x).replace(".", ","); }
+  // Черг шість, тож N черг одночасно ≈ N/6 доби без світла для однієї групи (3,5 черги ≈ 14 год).
+  function offHours(n) { return Math.round(n * 4); }
   function planText(p) {
     if (!p) return null;
     if (p.outages === false) return "Відключень не планують";
-    if (p.outages) return "Світло вимикатимуть за графіком: одночасно від " + q(p.queues_min) + " до " + q(p.queues_max) + " черги";
+    if (p.outages) return "Світло вимикатимуть за графіком: одночасно від " + q(p.queues_min) + " до " + q(p.queues_max) + " черги" +
+      (p.queues_max ? " — це до ≈" + offHours(p.queues_max) + " год без світла на добу" : "");
     return "Є повідомлення про завтра, але без кількості черг";
   }
 
@@ -352,10 +393,16 @@
     else if (p && p.outages === false) { head = "На завтра відключень не планують"; tone = "calm"; }
     else { head = "Поки нічого не вказує на відключення понад графік"; tone = "calm"; }
     var facts = [];
+    var pt = off.plan_today;
     if (p) facts.push(p.outages === false ? "Укренерго не планує відключень на завтра." :
-      p.outages ? "Укренерго вже оголосило графіки на завтра (до " + q(p.queues_max) + " черги одночасно)." : "Укренерго написало про завтра, але без подробиць.");
+      p.outages ? "Укренерго вже оголосило графіки на завтра: до " + q(p.queues_max) + " черги одночасно, тобто до ≈" +
+        offHours(p.queues_max) + " год без світла на добу для однієї групи." : "Укренерго написало про завтра, але без подробиць.");
+    else if (pt && pt.outages && pt.queues_max)
+      facts.push("Офіційного плану на завтра ще немає (зазвичай близько 19:30–20:00). Якщо буде як сьогодні: до " + q(pt.queues_max) +
+        " черги одночасно, тобто до ≈" + offHours(pt.queues_max) + " год без світла на добу. Зазвичай завтра відрізняється від сьогодні не більш ніж на 1 чергу (≈4 год).");
     else facts.push("Офіційного плану на завтра ще немає: зазвичай його публікують близько 19:30–20:00." +
-      (off.plan_today && off.plan_today.outages ? " Сьогодні графіки діяли." : ""));
+      (pt && pt.outages ? " Сьогодні графіки діяли." : ""));
+    if (emerg && (p && p.outages || pt && pt.outages)) facts.push("У дні з екстреними світла буває менше, ніж за графіком.");
     if (tmin !== null && tmin !== undefined)
       facts.push("Вночі " + temp(tmin) + (tmin <= -10 ? ": сильний мороз, мережа під навантаженням." : tmin <= -3 ? ": мороз, навантаження трохи вище." : ": сильного морозу немає."));
     facts.push(hit ? "За останні 48 годин повідомляли про удар по енергетиці " + (by.kyiv ? "Києва" : "Київщини") + "."
@@ -1105,8 +1152,62 @@
   // Активний пункт меню під час прокрутки: останній розділ, чий верх уже піднявся до лінії.
   // Лінія — 40% екрана, але не нижче початку першого розділу: інакше на високих моніторах
   // угорі сторінки підсвічувалося «Завтра» замість «Зараз».
+  var HOW = { accuracy: 1, how: 1 };
+  // Окремі вигляди тієї ж сторінки: «Як це працює» (#accuracy, #how) і «Павербанк» (#power), «Про сайт» (#about) — щоб не перевантажувати головну
+  var VIEW = { accuracy: "how", how: "how", power: "power", about: "about" };
+  function toTop() { scrollTo({ top: 0, behavior: "instant" }); }
+  function viewNow() { var m = document.documentElement.className.match(/\bview-(how|power|about)\b/); return m ? m[1] : ""; }
+  // «Як це працює» — окремий вигляд тієї ж сторінки: посилання #accuracy і #how перемикають його.
+  // Браузер прокручує до якоря ще до перемикання (ціль тоді схована), тож докручуємо самі.
+  function views() {
+    var root = document.documentElement, burger = $("burger"), menu = $("menu"), scrim = $("menu-scrim");
+    function apply(scroll) {
+      var id = location.hash.slice(1), v = VIEW[id] || "";
+      var was = viewNow();
+      ["how", "power", "about"].forEach(function (k) { root.classList.toggle("view-" + k, v === k); });
+      if (scroll && (was !== v || (v && id !== "how"))) {
+        // перший розділ вигляду — зверху сторінки, разом із шапкою й «До прогнозу»; інші — до самого розділу.
+        // Повтор у наступному кадрі: браузер може ще раз «доскролити» до якоря після зміни вигляду.
+        var to = id && $(id), first = !to || id === "forecast" || (v && id !== "how");
+        var go = function () { if (first) toTop(); else to.scrollIntoView({ behavior: "instant" }); };
+        go(); requestAnimationFrame(go);
+      }
+    }
+    function open(on, kb) {
+      menu.hidden = scrim.hidden = !on;
+      burger.setAttribute("aria-expanded", on ? "true" : "false");
+      // фокус у меню — лише для клавіатури (натиск пальцем не має лишати рамку на пункті)
+      if (on && kb) { var f = menu.querySelector(".on") || menu.querySelector("a"); if (f) f.focus({ preventScroll: true }); }
+    }
+    if (burger && menu) {
+      burger.addEventListener("click", function (e) { open(menu.hidden, e.detail === 0); });
+      scrim.addEventListener("click", function () { open(false); });
+      menu.addEventListener("click", function (e) { if (e.target.closest("a")) open(false); });
+      addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) { open(false); burger.focus(); } });
+    }
+    addEventListener("hashchange", function () { apply(true); });
+    apply(false);
+    // Вкладки перемикаємо самі, без переходу браузера до якоря: інакше він прокручує сторінку водночас із нами,
+    // і вона відкривається то зверху, то трохи нижче, ховаючи «До прогнозу» під шапку.
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var id = a.getAttribute("href").slice(1), tab = a.closest(".topnav, .menu, .back-main, .brand"), other = (VIEW[id] || "") !== viewNow();
+      if (!$(id) || (!tab && !other)) return;             // звичайне посилання всередині тієї ж вкладки — як було
+      e.preventDefault();
+      if (location.hash !== "#" + id) history.pushState(null, "", "#" + id);
+      window.dispatchEvent(new Event("hashchange"));      // перемикає вигляд, підсвітку й калькулятор
+      if (id === "forecast") toTop();
+    });
+    var top = document.querySelector(".top");
+    function stuck() { top.classList.toggle("stuck", scrollY > 8); }
+    // відступ під шапку при переході до розділу = справжня висота шапки (на телефоні вона двоярусна)
+    function pad() { document.documentElement.style.scrollPaddingTop = (top.offsetHeight + 12) + "px"; }
+    if (top) { addEventListener("scroll", stuck, { passive: true }); stuck(); pad(); addEventListener("resize", pad); }
+  }
+
   function spy() {
-    var ids = ["now", "forecast", "schedule", "week", "tomorrow", "charge", "accuracy", "how", "about"], cur = null, wait = false;
+    var ids = ["now", "forecast", "schedule", "power", "week", "tomorrow", "charge", "accuracy", "how", "about"], cur = null, wait = false;
     function mark() {
       wait = false;
       var secs = ids.map($).filter(function (el) { return el && el.offsetParent; });
@@ -1121,24 +1222,92 @@
       if (end && secs.some(function (el) { return el.id === want && top(el) < innerHeight; })) id = want;
       if (id === cur) return;
       cur = id;
-      document.querySelectorAll(".pills a, .tabbar a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + id); });
-      // на планшеті меню ширше за екран: підсунути поточний розділ у видиму частину
-      var nav = document.querySelector(".pills"), on = nav.querySelector(".on");
-      if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+      // шапка: «Прогноз» / «Де зарядитися» / «Як це працює»; меню на телефоні — точний розділ
+      var group = HOW[id] ? "accuracy" : id === "power" || id === "about" ? id : "forecast";   // «Де зарядитися» — частина «Прогнозу», окремої вкладки немає
+      document.querySelectorAll(".topnav a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + group); });
+      document.querySelectorAll(".menu .mi").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + group); });   // розділи головної — це пункт «Прогноз»
     }
     function ask() { if (!wait) { wait = true; requestAnimationFrame(mark); } }
     addEventListener("scroll", ask, { passive: true });
     addEventListener("resize", ask);
     addEventListener("hashchange", ask);
-    // Планшет: меню ширше за екран. Згасання по краю показує, що його можна гортати, а не що воно обрізане.
-    var pills = document.querySelector(".pills");
-    function edges() {
-      if (!pills) return;
-      pills.classList.toggle("fade-r", pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 2);
-      pills.classList.toggle("fade-l", pills.scrollLeft > 2);
-    }
-    if (pills) { pills.addEventListener("scroll", edges, { passive: true }); addEventListener("resize", edges); edges(); }
     mark();
+  }
+
+  // Онбординг у стилі Stories: 3 слайди з анімованими ілюстраціями, смужки прогресу, свайп або тап.
+  // Лише при першому візиті, одразу після заставки. Закрити — хрестик, Esc або тап поза карткою. Показати ще раз: ?tour
+  function tour() {
+    var KEY = "kpo-tour", force = /[?&]tour\b/.test(location.search), root = document.documentElement;
+    try { if (!force && localStorage.getItem(KEY)) return; } catch (e) { if (!force) return; }
+    var still = matchMedia("(prefers-reduced-motion: reduce)").matches, SEC = 6;
+    var hours = "", pattern = "001111000111100001111000";   // 1 — світло є, 0 — за графіком немає
+    for (var h = 0; h < 24; h++) hours += '<rect class="st-h' + (pattern[h] === "1" ? " on" : "") + '" style="--d:' + (h * 30) + 'ms" x="' + (13 + h * 11.5) + '" y="58" width="9" height="46" rx="3"/>';
+    var pins = [[78, 58], [120, 92], [168, 52], [206, 104], [232, 64], [96, 118], [150, 128], [252, 112], [58, 96]], dots = "";
+    pins.forEach(function (p, k) { dots += '<circle class="st-pin" style="--d:' + (150 + k * 90) + 'ms" cx="' + p[0] + '" cy="' + p[1] + '" r="7"/>'; });
+    var slides = [
+      { t: "Ризик на завтра", d: "Щовечора оцінюємо, чи вимикатимуть світло понад графік, — і пояснюємо, чому саме так.",
+        art: '<svg viewBox="0 0 300 170" aria-hidden="true"><circle cx="150" cy="80" r="56" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>' +
+          '<circle class="st-arc" cx="150" cy="80" r="56" fill="none" stroke="#D4F34A" stroke-width="14" stroke-linecap="round" pathLength="100" transform="rotate(-90 150 80)"/>' +
+          '<text class="st-num" x="150" y="90" text-anchor="middle">58%</text><text class="st-cap" x="150" y="160" text-anchor="middle">середній ризик</text></svg>' },
+      { t: "Ваш графік", d: "Оберіть свою групу — покажемо години зі світлом і без, а бот нагадає за 30 хвилин.",
+        art: '<svg viewBox="0 0 300 170" aria-hidden="true">' + hours + '<rect class="st-now" x="128" y="48" width="3" height="66" rx="1.5"/>' +
+          '<text class="st-cap" x="13" y="132">00:00</text><text class="st-cap" x="150" y="132" text-anchor="middle">12:00</text><text class="st-cap" x="287" y="132" text-anchor="end">24:00</text>' +
+          '<rect x="13" y="148" width="10" height="10" rx="3" fill="#D4F34A"/><text class="st-cap" x="29" y="157">світло є</text><rect x="104" y="148" width="10" height="10" rx="3" fill="rgba(255,255,255,.16)"/><text class="st-cap" x="120" y="157">за графіком немає</text></svg>' },
+      { t: "Де зарядитися", d: "Пункти незламності, кафе й коворкінги поруч — на мапі, з кнопкою «Поруч зі мною».",
+        art: '<svg viewBox="0 0 300 170" aria-hidden="true"><rect x="22" y="14" width="256" height="142" rx="22" fill="#23262D"/>' +
+          '<path d="M22 70C90 60 120 110 278 96M120 14C130 70 110 110 140 156M200 14C190 60 230 100 214 156" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="6"/>' +
+          dots + '<circle class="st-ping" cx="150" cy="84" r="9"/><circle cx="150" cy="84" r="7" fill="#fff" stroke="#16181D" stroke-width="3"/></svg>' }
+    ];
+    var i = 0, scrim, card, x0 = null;
+    function close() {
+      try { localStorage.setItem(KEY, "1"); } catch (e) {}
+      removeEventListener("keydown", key);
+      card.classList.add("st-out"); scrim.classList.add("st-out");
+      setTimeout(function () { card.remove(); scrim.remove(); }, still ? 0 : 260);
+    }
+    function key(e) { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(i + 1); else if (e.key === "ArrowLeft") go(i - 1); }
+    function go(n) {
+      if (n < 0) n = 0;
+      if (n >= slides.length) return close();
+      i = n; var s = slides[i], last = i === slides.length - 1;
+      card.querySelectorAll(".st-bars span").forEach(function (b, k) { b.className = k < i ? "done" : k === i ? "now" : ""; });
+      var bar = card.querySelector(".st-bars .now i"); if (bar) { bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = ""; }
+      var body = card.querySelector(".st-body");
+      body.classList.remove("st-in"); void body.offsetWidth; body.classList.add("st-in");
+      card.querySelector(".st-art").innerHTML = s.art;
+      card.querySelector(".st-k").textContent = (i + 1) + " з " + slides.length;
+      card.querySelector(".st-t").textContent = s.t;
+      card.querySelector(".st-d").textContent = s.d;
+      card.querySelector(".st-next").textContent = last ? "Почати" : "Далі";
+    }
+    function start() {
+      if (viewNow()) return;   // покажемо наступного разу на головній
+      scrim = document.createElement("div"); scrim.className = "st-scrim";
+      card = document.createElement("div"); card.className = "st";
+      card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-labelledby", "st-t");
+      card.style.setProperty("--sec", SEC + "s");
+      card.innerHTML = '<div class="st-bars">' + slides.map(function () { return "<span><i></i></span>"; }).join("") + "</div>" +
+        '<button type="button" class="st-x" aria-label="Пропустити"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+        '<div class="st-body"><div class="st-art"></div><p class="st-k"></p><h2 class="st-t" id="st-t"></h2><p class="st-d"></p></div>' +
+        '<button type="button" class="st-next">Далі</button>';
+      document.body.append(scrim, card);
+      scrim.addEventListener("click", close);
+      card.querySelector(".st-x").addEventListener("click", close);
+      card.querySelector(".st-next").addEventListener("click", function () { go(i + 1); });
+      // тап по лівій третині ілюстрації — назад, по решті — вперед (як у Stories)
+      card.querySelector(".st-art").addEventListener("click", function (e) { var r = this.getBoundingClientRect(); go(e.clientX - r.left < r.width / 3 ? i - 1 : i + 1); });
+      card.addEventListener("animationend", function (e) { if (e.animationName === "st-fill" && !still) go(i + 1); });
+      card.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      card.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? i + 1 : i - 1); });
+      addEventListener("keydown", key);
+      go(0);
+      card.querySelector(".st-next").focus({ preventScroll: true });
+    }
+    // чекаємо, поки зникне заставка з логотипом, і ще мить — щоб не накладатися на неї
+    (function wait(t) {
+      if (!root.classList.contains("intro-on")) setTimeout(start, 400);
+      else if (t < 50) setTimeout(function () { wait(t + 1); }, 200);
+    })(0);
   }
 
   function load() {
@@ -1381,10 +1550,11 @@
     renderAlert(d);
     renderNext(d);
     renderForecast(d.forecast);
+    renderTips(d);
     renderRegime(d.regime, d.forecast);
     renderWeek(d.week);
     renderSched(d.sched);
-    window.KPO_ON_GROUP = function (name) { renderNext(d); renderNow(); };
+    window.KPO_ON_GROUP = function (name) { renderNext(d); renderNow(); window.dispatchEvent(new Event("kpo:update")); };
     renderNow();
     renderTomorrow(d);
     renderSchedule(d.schedule, d.forecast, d.bot);
@@ -1395,7 +1565,15 @@
     renderAccLine();
     renderWeather(d.weather);
     stamps();
+    window.dispatchEvent(new Event("kpo:update"));   // калькулятор павербанка перераховує порівняння з графіком
   }
+  // Для калькулятора павербанка (calc.js): графік обраної групи зараз і чи можна йому вірити. Лише читання.
+  window.KPO_PB_CTX = function () {
+    var d = DATA; if (!d) return null;
+    var name = myGroup(), g = name && d.schedule.groups.filter(function (x) { return x.name === name; })[0];
+    return { group: name, s: g ? nowState(g.days, new Date()) : null, level: (d.forecast || {}).level,
+      unreliable: tipsState(d) === "special", hasGroups: d.schedule.groups.length > 0 };
+  };
   // «Оновлено N хв тому» біля кожного блоку — щоб було видно, що дані живі
   function ago(iso) {
     var m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -1543,8 +1721,22 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
     setInterval(function () { stamps(); if (window.KPO_REDRAW_SCHEDULE) window.KPO_REDRAW_SCHEDULE(); }, 60000);
     renderAll(d);
-    if (location.hash) { openFold(location.hash.slice(1)); var to = $(location.hash.slice(1)); if (to) to.scrollIntoView(); }
+    views();
+    if (location.hash) {
+      var h = location.hash.slice(1); openFold(h);
+      var to = $(h);
+      if (VIEW[h] && h !== "how") toTop(); else if (to) to.scrollIntoView();   // перший розділ свого вигляду — зверху, з «До прогнозу»
+      // браузер може ще раз «доскролити» до якоря, коли довантажаться шрифти й калькулятор, — повертаємо вгору, поки людина не гортала сама
+      if (VIEW[h] && h !== "how") {
+        var touched = false, mark = function () { touched = true; };
+        addEventListener("wheel", mark, { once: true, passive: true }); addEventListener("touchstart", mark, { once: true, passive: true });
+        var top0 = function () { if (!touched && location.hash === "#" + h) toTop(); };
+        setTimeout(top0, 0); setTimeout(top0, 400);
+        if (document.readyState !== "complete") addEventListener("load", top0, { once: true });
+      }
+    }
     spy();
+    tour();
     window.dispatchEvent(new Event("kpo:ready"));  // заставка може йти
   }).catch(function (err) {
     window.dispatchEvent(new Event("kpo:ready"));

@@ -10,8 +10,10 @@ app.js: скрипт перемальовує ці блоки, тож для з�
 from __future__ import annotations
 
 import html
+import json
 import re
 from datetime import date
+from pathlib import Path
 
 LEVEL = {"low": "Низький", "medium": "Середній", "high": "Високий"}
 BAR = {"low": "#E4F59A", "medium": "#FFB547", "high": "#FF5A36"}
@@ -32,6 +34,80 @@ def plural(n: int, one: str, few: str, many: str) -> str:
     if 11 <= n <= 14:
         return many
     return one if n % 10 == 1 else few if 2 <= n % 10 <= 4 else many
+
+
+TIPS_FILE = Path(__file__).resolve().parents[1] / "site" / "tips.json"
+
+
+def load_tips(path: Path = TIPS_FILE) -> dict:
+    """Поради «Що робити сьогодні» — з одного файлу site/tips.json (його й редагувати)."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+DEVICES_FILE = Path(__file__).resolve().parents[1] / "site" / "devices.json"
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def load_devices(path: Path = DEVICES_FILE) -> dict:
+    """Налаштування калькулятора павербанка з site/devices.json.
+
+    Порожній чи кривий файл зупиняє збірку з поясненням, що саме виправити, — краще так,
+    ніж сайт із калькулятором, що мовчки рахує нісенітницю."""
+    where = f"{path.name}"
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise ValueError(f"{where}: не вдалося прочитати файл ({e})") from None
+    if not raw.strip():
+        raise ValueError(f"{where}: файл порожній — потрібні voltage, efficiency і список devices")
+    try:
+        cfg = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{where}: зламаний JSON у рядку {e.lineno}, стовпці {e.colno} — {e.msg}. "
+                         "Найчастіше це зайва кома в кінці списку або прямі лапки всередині тексту") from None
+    if not isinstance(cfg, dict):
+        raise ValueError(f"{where}: очікуємо об'єкт {{...}} з налаштуваннями")
+    if not (_num(cfg.get("voltage")) and 0 < cfg["voltage"] <= 60):
+        raise ValueError(f"{where}: voltage має бути числом від 0 до 60 (зараз {cfg.get('voltage')!r})")
+    if not (_num(cfg.get("efficiency")) and 0 < cfg["efficiency"] <= 1):
+        raise ValueError(f"{where}: efficiency (ККД) має бути числом від 0 до 1, напр. 0.85 (зараз {cfg.get('efficiency')!r})")
+    if "spread" in cfg and not (_num(cfg["spread"]) and 0 <= cfg["spread"] < 1):
+        raise ValueError(f"{where}: spread має бути числом від 0 до 1, напр. 0.15")
+    opts = cfg.get("charge_options", [100])
+    if not (isinstance(opts, list) and opts and all(_num(o) and 0 < o <= 100 for o in opts)):
+        raise ValueError(f"{where}: charge_options має бути списком відсотків від 1 до 100, напр. [25, 50, 80, 100]")
+    devs = cfg.get("devices")
+    if not isinstance(devs, list) or not devs:
+        raise ValueError(f"{where}: devices має бути непорожнім списком пристроїв")
+    for i, d in enumerate(devs, 1):
+        name = d.get("name") if isinstance(d, dict) else None
+        tag = f"{where}: пристрій №{i}" + (f" «{name}»" if name else "")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{tag}: немає назви (name)")
+        if d.get("mode") not in ("power", "charge"):
+            raise ValueError(f"{tag}: mode має бути power (живити) або charge (зарядити)")
+        for key in ("power_w", "battery_wh"):
+            if key in d and not (_num(d[key]) and d[key] > 0):
+                raise ValueError(f"{tag}: {key} має бути додатним числом")
+        need = "power_w" if d["mode"] == "power" else "battery_wh"
+        if need not in d:
+            raise ValueError(f"{tag}: для режиму {d['mode']} потрібне поле {need}")
+    return cfg
+
+
+def tips_html(tips: list[dict]) -> str:
+    """Те саме, що tipLi у app.js: жирний заголовок + одне речення; link_text стає посиланням."""
+    out = []
+    for t in tips[:3]:
+        text = html.escape(t["text"])
+        if t.get("link_text") and t.get("href"):
+            lt = html.escape(t["link_text"])
+            text = text.replace(lt, f'<a href="{html.escape(t["href"])}">{lt}</a>', 1)
+        out.append(f"<li><b>{html.escape(t['title'])}</b> <span>{text}</span></li>")
+    return "".join(out)
 
 
 def _pc(p: float) -> int:
@@ -131,13 +207,16 @@ def tomorrow_cards(page: str, f: dict) -> str:
     elif p.get("outages") is False:
         text = "Відключень не планують"
     elif p.get("queues_max") is not None:
-        text = f"Світло вимикатимуть за графіком: одночасно від {_q(p['queues_min'])} до {_q(p['queues_max'])} черги"
+        text = (f"Світло вимикатимуть за графіком: одночасно від {_q(p['queues_min'])} до {_q(p['queues_max'])} черги"
+                f" — це до ≈{round(p['queues_max'] * 4)} год без світла на добу")
     else:
         text = "Є повідомлення про завтра, але без кількості черг"
     return _fill(page, "tm-official-t", text)
 
 
 def prerender(page: str, data: dict) -> str:
+    # калькулятор павербанка: налаштування вбудовуємо в сторінку; кривий файл зупиняє збірку
+    page = _fill(page, "devices-data", json.dumps(load_devices(), ensure_ascii=False).replace("</", "<\\/"))
     f = data.get("forecast") or {}
     w = data.get("weather") or {}
     if w.get("t_min") is not None:   # плитка «Погода завтра»: вночі / вдень
@@ -151,8 +230,10 @@ def prerender(page: str, data: dict) -> str:
         page = _fill(page, "percent", f"≈{_pc(f['probability'])}%")
         page = _fill(page, "hint", html.escape(f.get("hint") or ""))
         page = _attr(page, "advice-card", "data-level", f["level"])
-        page = _fill(page, "advice", "".join(f"<li>{html.escape(x.rstrip('.'))}</li>"      # кожне речення — окрема дія
-                                             for x in re.split(r"\. +", f.get("advice") or "")))
+        tips = load_tips()   # стан «графік ненадійний» уточнює app.js — він знає годину й свіжі новини
+        page = _fill(page, "advice-h", html.escape(tips.get("heading") or "Що робити сьогодні"))
+        page = _fill(page, "advice", tips_html(tips.get(f["level"]) or []))
+        page = _fill(page, "tips-data", json.dumps(tips, ensure_ascii=False).replace("</", "<\\/"))
         page = tomorrow_cards(page, f)
     rg = data.get("regime") or {}
     if rg.get("now") in ("cont", "new"):   # те саме питання, що й renderRegime у app.js

@@ -17,7 +17,7 @@ def test_detects_broken_numbers(tmp_path):
     shutil.copytree(SITE, tmp_path / "s")
     p = tmp_path / "s" / "data.json"
     d = json.loads(p.read_text(encoding="utf-8"))
-    d["forecast"]["probability"] = 0.9            # рівень лишився low → суперечність
+    d["forecast"].update(probability=0.9, level="low")   # суперечність за будь-якого прогнозу дня
     d["week"]["days"] = d["week"]["days"][:5]      # пропали дні
     p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     errs = check_live.check(str(tmp_path / "s"), max_age_min=10**6)

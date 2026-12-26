@@ -21,6 +21,9 @@ from src.processing.outcomes_from_reports import CANCEL, EMERGENCY, KYIV, senten
 MONTHS = {"січня": 1, "лютого": 2, "березня": 3, "квітня": 4, "травня": 5, "червня": 6, "липня": 7,
           "серпня": 8, "вересня": 9, "жовтня": 10, "листопада": 11, "грудня": 12}
 TOMORROW_RE = re.compile(r"Завтра,?\s+(\d{1,2})\s+(" + "|".join(MONTHS) + r")", re.I)
+# Без «Завтра,»: «25 грудня у більшості областей … діятимуть» (так Укренерго написало 24.12.2026).
+DATE_RE = re.compile(r"\b(\d{1,2})\s+(" + "|".join(MONTHS) + r")", re.I)
+PLAN_WORDS = re.compile(r"діятимуть|застосовуватиму", re.I)
 QUEUES_RE = re.compile(r"від\s*([\d.,]+)\s*до\s*([\d.,]+)\s*черг", re.I)
 NONE_RE = re.compile(r"відключен\w*\s+(?:\w+\s+){0,3}?не\s+(?:застосовуват|прогнозу|плану)", re.I)
 DAMAGE_RE = re.compile(r"знеструмлен\w*", re.I)
@@ -35,16 +38,26 @@ def _num(s: str) -> float:
 
 def plan_for_tomorrow(text: str, posted_at: str) -> dict | None:
     """Офіційний план Укренерго на завтра з допису або None, якщо допис не про це."""
-    m = TOMORROW_RE.search(text)
-    if not m:
-        return None
     posted = datetime.fromisoformat(posted_at.replace("Z", "+00:00")).date()
-    month = MONTHS[m.group(2).lower()]
-    year = posted.year + (1 if month < posted.month else 0)  # «Завтра, 1 січня» у грудні
-    try:
-        target = date(year, month, int(m.group(1)))
-    except ValueError:
-        return None
+
+    def day(m) -> date | None:
+        month = MONTHS[m.group(2).lower()]
+        year = posted.year + (1 if month < posted.month else 0)  # «Завтра, 1 січня» у грудні
+        try:
+            return date(year, month, int(m.group(1)))
+        except ValueError:
+            return None
+
+    m = TOMORROW_RE.search(text)
+    target = day(m) if m else None
+    if target is None:
+        # Запасне правило: дата саме на завтра (за київським часом) і слова про графіки.
+        kyiv = (datetime.fromisoformat(posted_at.replace("Z", "+00:00")) + timedelta(hours=2)).date()
+        if not PLAN_WORDS.search(text):
+            return None
+        target = next((t for t in map(day, DATE_RE.finditer(text)) if t == kyiv + timedelta(days=1)), None)
+        if target is None:
+            return None
     q = QUEUES_RE.search(text)
     if q:
         return {"date": target.isoformat(), "outages": True, "queues_min": _num(q.group(1)),

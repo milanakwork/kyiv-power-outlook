@@ -1,7 +1,8 @@
 """Сторінка змістовна й без JavaScript (src/prerender.py)."""
+import json
 import re
 
-from src.prerender import prerender
+from src.prerender import load_tips, prerender, tips_html
 
 PAGE = open("site/index.html", encoding="utf-8").read()
 DATA = {
@@ -28,7 +29,7 @@ def test_main_numbers_in_html_without_js():
     out = prerender(PAGE, DATA)
     t = text(out)
     assert "Завтра, четвер, 17 грудня" in t
-    assert "Низький" in t and "≈3%" in t and "Плануйте день за графіком" in t
+    assert "Низький" in t and "≈3%" in t and "Заряджай за графіком." in t
     assert '<section id="week" class="card week">' in out            # тиждень не схований
     assert "пʼятниця" in t and "30%" in t and "Середній" in t
     assert "Бектест walk-forward, 90 днів" in t                       # «Для тих, хто любить цифри» не порожній
@@ -82,8 +83,30 @@ def test_main_blocks_are_open():
     assert "<details open" not in PAGE
 
 
-def test_advice_is_a_list_of_actions():
-    page = '<div class="advice" id="advice-card" data-level="low"><ul id="advice"></ul></div>'
-    f = {"level": "high", "target_date": "2026-12-22", "probability": 0.7, "advice": "Зарядіть усе. Важливе зробіть заздалегідь."}
+def test_tips_follow_level_from_tips_file():
+    """«Що робити сьогодні»: поради для рівня — з site/tips.json, жирний заголовок + речення, посилання на мапу."""
+    page = ('<div class="advice" id="advice-card" data-level="low"><span id="advice-h"></span><ul id="advice"></ul>'
+            '<script type="application/json" id="tips-data"></script></div>')
+    f = {"level": "high", "target_date": "2026-12-22", "probability": 0.7}
     out = prerender(page, {"forecast": f})
-    assert 'data-level="high"' in out and "<li>Зарядіть усе</li><li>Важливе зробіть заздалегідь</li>" in out
+    assert 'data-level="high"' in out and "Що робити сьогодні" in out
+    assert out.count("<li>") == 3 and "<b>Збережи все для пар і дедлайнів офлайн.</b>" in out
+    assert '<a href="#charge">пункт незламності</a>' in out
+    data = json.loads(re.search(r'id="tips-data">(.*?)</script>', out, re.S).group(1))
+    assert data["special"]["tips"][0]["title"] == "Не покладайся на графік."
+
+
+def test_tips_file_is_complete():
+    tips = load_tips()
+    for lv in ("low", "medium", "high"):
+        assert 1 <= len(tips[lv]) <= 3 and all(t["title"] and t["text"] for t in tips[lv])
+    assert 1 <= len(tips["special"]["tips"]) <= 3 and tips["special"]["note"]
+    assert 0 <= tips["plan_deadline_hour"] <= 23 and tips["week_note"]
+    assert tips_html([{"title": "<x>", "text": "a & b"}]) == "<li><b>&lt;x&gt;</b> <span>a &amp; b</span></li>"
+
+
+def test_plan_shows_hours_without_power():
+    """Черг шість: 3,5 черги одночасно ≈ 14 год без світла на добу для однієї групи."""
+    plan = {"outages": True, "queues_min": 0.5, "queues_max": 3.5}
+    html = prerender(PAGE, {**DATA, "forecast": {**DATA["forecast"], "official": {"plan": plan}}})
+    assert "від 0,5 до 3,5 черги — це до ≈14 год без світла на добу" in html

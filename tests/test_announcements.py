@@ -58,3 +58,14 @@ def test_formula_uses_official_signals():
     p0, _ = model.score(model.Signals(t_min=0))
     p1, parts = model.score(model.Signals(t_min=0, plan_queues_max=3.5, kyiv_damage=True))
     assert p1 > p0 and parts["official"] > 0 and parts["damage"] > 0
+
+
+def test_plan_without_word_tomorrow():
+    """24.12.2026 Укренерго написало план без «Завтра,» і з крапкою в числі черг."""
+    text = ("Знаємо, як усім хочеться провести Різдво з рідними. 25 грудня у більшості областей України протягом "
+            "усієї доби діятимуть: графіки погодинних відключень — від 0.5 до 3.5 черги залежно від регіону.")
+    assert a.plan_for_tomorrow(text, "2026-12-24T17:07:56Z") == \
+        {"date": "2026-12-25", "outages": True, "queues_min": 0.5, "queues_max": 3.5}
+    # та сама дата, але допис учорашній або без слів про план — не план на завтра
+    assert a.plan_for_tomorrow(text, "2026-12-23T17:00:00Z") is None
+    assert a.plan_for_tomorrow("25 грудня ворог атакував енергетику Києва.", "2026-12-24T17:00:00Z") is None

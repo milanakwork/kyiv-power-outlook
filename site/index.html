@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kyiv Power Outlook — чи втримається графік відключень завтра</title>
+<meta name="author" content="Milana Karatash">
 <meta name="description" content="Неофіційний прогноз ризику екстрених відключень світла в Києві на завтра. Відкриті дані: YASNO, тривоги, погода.">
 <!-- ?v=… — нова адреса, щоб браузери не тримали стару (синю) іконку з кешу -->
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
@@ -12,6 +13,10 @@
 <meta name="theme-color" content="#16181D">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Світло Київ">
+<script>/* «Як це працює» — окремий вигляд тієї ж сторінки; клас ставимо до першого кадру, щоб не блимало */
+if (/^#(accuracy|how)\b/.test(location.hash)) document.documentElement.classList.add("view-how");
+if (/^#power\b/.test(location.hash)) document.documentElement.classList.add("view-power");
+if (/^#about\b/.test(location.hash)) document.documentElement.classList.add("view-about");</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Kanit:ital,wght@1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -124,15 +129,11 @@
 <div class="page">
 
 <header class="top">
-  <a href="#forecast" class="brand">
+  <a href="#forecast" class="brand" aria-label="Kyiv Power Outlook — на головну">
     <svg role="img" aria-label="Kyiv Power Outlook" width="44" height="44" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#16181D"/><polygon points="32.65,21.11 49.37,21.11 31.48,78.71 14.76,78.71" fill="#fff"/><polygon points="56.35,21.11 84.79,21.11 68.43,37.39 78.89,35.60 58.14,50.98 72.45,78.71 56.35,78.71 41.77,52.42 57.07,37.21 46.87,38.28" fill="#fff"/><circle cx="74.06" cy="78.00" r="4.11" fill="#D4F34A" stroke="#16181D" stroke-width="1.61"/></svg>
     <span class="wordmark" aria-hidden="true">Kyiv Power <span class="o">O</span><span class="rest">utlook</span></span>
   </a>
-  <div class="status">
-    <span class="dot" aria-hidden="true"></span>
-    <span id="updated">Завантажуємо дані…</span>
-    <span class="badge">Неофіційний прогноз</span>
-  </div>
+  <nav class="topnav" aria-label="Розділи"><a href="#forecast" class="on">Прогноз</a><a href="#power">Павербанк</a><a href="#accuracy">Як це працює</a><a href="#about">Про сайт</a></nav>
   <div class="bell-wrap" id="bell-wrap" hidden>
     <button type="button" class="bell" id="bell" aria-haspopup="dialog" aria-expanded="false" aria-controls="bell-panel" aria-label="Сповіщення">
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9Z"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0"/></svg>
@@ -147,18 +148,16 @@
       <p class="bp-foot">Сайт не замінює сирену й застосунок «Повітряна тривога».</p>
     </div>
   </div>
+<button type="button" class="burger" id="burger" aria-expanded="false" aria-controls="menu" aria-label="Меню"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="l" d="M4 7h16M4 12h16M4 17h10"/><path class="x" d="M6 6l12 12M18 6 6 18"/></svg></button>
 </header>
 
-<nav class="pills" aria-label="Розділи">
-  <a href="#now" class="on">Зараз</a>
-  <a href="#forecast">Ризик</a>
-  <a href="#schedule">Мій графік</a>
-  <a href="#week">Тиждень</a>
-  <a href="#tomorrow">Завтра</a>
-  <a href="#charge">Де зарядитися</a>
-  <a href="#accuracy">Точність</a>
-  <a href="#how">Як це працює</a>
-  <a href="#about">Про сайт</a>
+<div class="menu-scrim" id="menu-scrim" hidden></div>
+<nav class="menu" id="menu" aria-label="Меню" hidden>
+  <a class="mi" href="#forecast"><span class="mi-ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/></svg></span><span><b>Прогноз на завтра</b><small>чи будуть екстрені відключення</small></span></a>
+  <a class="mi" href="#power"><span class="mi-ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M22 11v2M10.5 9.5 8.5 12h4l-2 2.5"/></svg></span><span><b>Калькулятор павербанка</b><small>на скільки вистачить заряду</small></span></a>
+  <a class="mi" href="#accuracy"><span class="mi-ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span><b>Як це працює</b><small>точність прогнозу і модель</small></span></a>
+  <a class="mi" href="#about"><span class="mi-ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z"/></svg></span><span><b>Про сайт</b><small>з турботою до киян</small></span></a>
+  <a class="menu-tg" href="https://t.me/kyiv_power_bot" target="_blank" rel="noopener"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 3.6 2.9 10.7c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.6Zm-3.6 3.2-8.6 7.8-.3 3.6-1.6-5 10.5-6.6Z"/></svg><span><b>Telegram-бот</b><small>графік черги й нагадування за 30 хв</small></span></a>
 </nav>
 
 <main>
@@ -191,11 +190,13 @@
       <div class="bars" aria-hidden="true"><span class="lo" data-tip="Низький ризик, до 25%. Плануйте день за своїм графіком. Павербанк — як завжди."></span><span class="mid" data-tip="Середній ризик, 25–60%. Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн."></span><span class="hi" data-tip="Високий ризик, понад 60%. Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг."></span></div>
       <div class="labels"><button type="button" data-tip="Низький ризик, до 25%. Плануйте день за своїм графіком. Павербанк — як завжди.">Низький<span class="sfx"> · до 25%</span></button><button type="button" data-tip="Середній ризик, 25–60%. Зарядіть телефон і павербанк звечора, наберіть води, завантажте важливе офлайн.">Середній<span class="sfx"> · 25–60%</span></button><button type="button" data-tip="Високий ризик, понад 60%. Готуйтеся до довших відключень: ліхтарик, зарядки, теплий одяг.">Високий<span class="sfx"> · понад 60%</span></button></div>
     </div>
-    <div class="rg" id="regime" hidden></div>
-    <p class="acc-line" id="acc-line" hidden></p>
     <div class="advice" id="advice-card" data-level="low">
-      <p class="advice-k"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Порада на завтра</p>
+      <p class="advice-k"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span id="advice-h">Що робити сьогодні</span></p>
+      <p class="advice-note" id="advice-note" hidden></p>
       <ul id="advice"></ul>
+      <p class="advice-week" id="advice-week" hidden></p>
+      <a class="advice-pb" href="#power">Порахувати, на скільки вистачить павербанка →</a>
+      <script type="application/json" id="tips-data"></script>
     </div>
     <div class="why"><p class="muted small" id="why-t">Чому так</p><div id="reasons" class="reasons" role="group" aria-labelledby="why-t"></div></div>
   </div>
@@ -245,6 +246,16 @@
   </form>
   <p class="muted" id="group-help">Не знаєте свою групу? Її можна знайти за адресою на <a href="https://yasno.ua" rel="noopener">сайті YASNO</a>. Ми запам'ятаємо вибір у цьому браузері.</p>
   </details>
+</section>
+
+<!-- Калькулятор павербанка: окрема вкладка (#power, клас view-power); форма — у calc.js, налаштування й пресети — у devices.json -->
+<section id="power" class="card power">
+  <details id="pb">
+    <summary><span class="pb-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M22 11v2M10.5 9.5 8.5 12h4l-2 2.5"/></svg></span>
+      <span class="pb-h"><b>Калькулятор павербанка</b><small>на скільки вистачить заряду і чи дотягне до світла</small></span></summary>
+    <div class="pb-body" id="pb-body"></div>
+  </details>
+  <script type="application/json" id="devices-data"></script>
 </section>
 
 <div class="tg-row">
@@ -318,9 +329,13 @@
   </details>
 </section>
 
+<a class="back-main" href="#forecast"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>До прогнозу</a>
 <section id="accuracy" class="card">
   <h2>Чи справджується прогноз <button type="button" class="info" data-tip="Кожен прогноз записуємо наперед, а наступного дня перевіряємо, що сталося. Колір клітинки — прогноз, чорна крапка — того дня світло справді вимикали понад графік. Показуємо всі дні, і вдалі, і невдалі." aria-label="Пояснення: точність">i</button></h2>
   <p class="muted" id="days-sum"></p>
+  <!-- два питання моделі й рядок точності: перенесені з головної, щоб «Прогноз» не дублював «Як це працює» -->
+  <div class="rg acc-rg" id="regime" hidden></div>
+  <p class="acc-line" id="acc-line" hidden></p>
   <div class="days" id="days"></div>
   <p class="days-legend" id="days-legend">Кожен стовпчик — один день, колір — наш прогноз за шкалою ризику, сірий — прогнозу ще не було. <span class="dot-dark" aria-hidden="true"></span> під стовпчиком — того дня світло справді вимикали понад графік.</p>
   <details class="find">
@@ -425,16 +440,68 @@
       <h2>З турботою до киян</h2>
     </div>
     <p class="about-l">YASNO показує графік, але ніхто не каже, наскільки йому можна вірити завтра. Ми щодня оцінюємо це, пояснюємо чому й відкрито показуємо, як часто вгадуємо.</p>
+    <!-- історія словами автора -->
+    <div class="about-a">
+      <div class="about-story">
+        <p>Якось я була в кафешці й, поки робила останнє додаткове завдання з програмування, ненавмисно підслуховувала, як інші обговорювали свої справи. Потім дійшло до того, що одна з них каже:</p>
+        <blockquote>«Зараз я нічого не можу спланувати, бо не знаю, що далі буде з графіком».</blockquote>
+        <p>І це дало мені поштовх створити власний проєкт, який вирішить цю проблему для киян. Тому є Kyiv Power Outlook.</p>
+        <p class="about-n"><b lang="en">Milana Karatash</b><span>автор сайту</span></p>
+      </div>
+      <div class="about-p">
+        <p>Ключові принципи мого сайту</p>
+        <ul>
+          <li><b lang="en">Know.</b> Знай про ризики</li>
+          <li><b lang="en">Plan.</b> Сплануй день</li>
+          <li><b lang="en">Outlast.</b> Протримайся</li>
+        </ul>
+        <p>Усе для людей: «З турботою до киян».</p>
+      </div>
+    </div>
     <ul class="about-f">
       <li><b>Неофіційний</b>Дослідницький проєкт. Не замінює ДТЕК, YASNO чи Укренерго.</li>
       <li><b>Лише відкриті дані</b>Кожне джерело може перевірити будь-хто.</li>
       <li><b>Без стеження</b>Ні реєстрації, ні куків. Ваша група зберігається лише у вашому браузері.</li>
     </ul>
+    <div class="about-s">
+      <section>
+        <h3>Навіщо цей сайт</h3>
+        <p>Графік відключень показує план. Але бувають екстрені відключення, коли світло вимикають понад графік, і тоді план не допомагає. Сайт щодня рахує, наскільки це ймовірно завтра, щоб можна було заздалегідь зарядити техніку, набрати води й спланувати день.</p>
+      </section>
+      <section>
+        <h3>Що тут є</h3>
+        <ul>
+          <li><a href="#forecast">Прогноз</a> на завтра й на тиждень, з поясненням причин</li>
+          <li><a href="#schedule">Графік</a> вашої групи за даними YASNO</li>
+          <li>Поради, що робити сьогодні, — за відповідями людей в опитуванні</li>
+          <li><a href="#charge">Мапа</a>, де зарядитися: пункти незламності, кафе, коворкінги</li>
+          <li><a href="#power">Калькулятор павербанка</a></li>
+          <li><a href="https://t.me/kyiv_power_bot" rel="noopener" target="_blank">Telegram-бот</a> з нагадуваннями</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Звідки дані</h3>
+        <p>Графіки YASNO, повідомлення Укренерго, ДТЕК і КМДА, погода Open-Meteo, відкритий датасет тривог. Оновлюємо кожні 10 хвилин. Прогноз записуємо наперед і потім порівнюємо з тим, що сталося: <a href="#accuracy">як це працює</a>. Код і дані відкриті — на <a href="https://github.com/milanakwork/kyiv-power-outlook" rel="noopener" target="_blank">GitHub</a>.</p>
+      </section>
+      <section>
+        <h3>Чого сайт не знає</h3>
+        <ul>
+          <li>Чи є світло саме у вашому будинку: прогноз — для Києва загалом</li>
+          <li>Коли будуть атаки: оцінюємо лише наслідки для світла</li>
+          <li>Коли почнеться нова хвиля відключень: її перший день модель поки вгадує погано</li>
+        </ul>
+      </section>
+    </div>
   </div>
 </section>
 </main>
 
 <footer>
+  <!-- коли оновили дані: унизу, щоб не перевантажувати шапку -->
+  <div class="status">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="updated">Завантажуємо дані…</span>
+  </div>
   <p class="foot-links"><a href="#about">Про проєкт</a></p>
   <p>Неофіційний прогноз на основі відкритих даних. Не є джерелом для рішень щодо безпеки. Актуальна інформація — у ДТЕК, YASNO та Укренерго.</p>
   <p>Графіки: YASNO · Тривоги: <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset" rel="noopener">відкритий датасет тривог (MIT)</a> · <a href="https://open-meteo.com/" rel="noopener">Weather data by Open-Meteo.com</a> · Пункти незламності: КМДА (CC BY) · Карта: © OpenStreetMap</p>
@@ -443,6 +510,7 @@
 
 
 <script src="app.js"></script>
+<script src="calc.js" defer></script>
 <script src="map.js" defer></script>
 </body>
 </html>
